@@ -44,6 +44,7 @@ OBR.onReady(async () => {
       for (const [id, c] of Object.entries(walls)) {
         if (live[id] || !c || typeof c.x !== "number") continue;
         const fresh = Date.now() - (+c.t || 0) < 4000; // เพิ่งร่าย = เล่นช่วงงอกขึ้นด้วย
+        if (fresh && SOUNDS[c.spell]) OBR.broadcast.sendMessage(SOUND_CH, { spell: c.spell }, { destination: "LOCAL" }).catch(() => {});
         const spell = c.spell || "icewall";
         live[id] = stage.cast({
           spell, angle: +c.angle || 0, travel: +c.travel || 0, sx: 0, sy: 0, rpx: 1,

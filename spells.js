@@ -12,6 +12,7 @@ export const SOUND_POP = `${EXT_ID}/sound-popover`;
 export const SOUNDS = {
   sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17 },
   emp: { src: "/sounds/emp.mp3", vol: 0.85, skip: 0 },
+  chaosmeteor: { src: "/sounds/chaosmeteor.mp3", vol: 0.85, skip: 0 },   // ตัดต้นไฟล์แล้ว ให้เสียงกระแทกตรงกับอุกกาบาตตกถึงพื้น (วินาทีที่ 1.15)
 };
 
 export async function getWalls(OBR) {
