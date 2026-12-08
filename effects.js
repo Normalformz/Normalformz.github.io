@@ -937,6 +937,16 @@ const SPELL_FX = {
     const scorch = fx.add(plane(T.square, C("#140804"), 1, 0, THREE.NormalBlending)); scorch.position.z = 0.004;
     const lava = fx.add(plane(T.square, C("#ff3d0a"), 1, 0)); lava.position.z = 0.007;
     const endPit = fx.add(plane(T.disc, orange, 0.55, 0)); endPit.position.set(L, 0, 0.011);
+    // ตอนจบ: อุกกาบาตแตกเป็นก้อนหินลาวากระเด็น
+    const fragGeo = fx.track(new THREE.IcosahedronGeometry(0.1, 0));
+    const frags = Array.from({ length: 14 }, () => {
+      const m = new THREE.Mesh(fragGeo, rockMat); m.visible = false; fx.add(m);
+      const a = rand(0, TAU), sp = rand(1.2, 3);
+      return { m, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.5, 3.8), sc: rand(0.6, 1.5), spin: rand(4, 12) };
+    });
+    const endShock = fx.add(plane(T.ring, yellow, 0.01, 0)); endShock.position.set(L, 0, 0.022);
+    const endFlash = fx.add(plane(T.glow, yellow, 0.01, 0)); endFlash.position.set(L, 0, 0.45);
+    let shattered = false;
     const trail = fx.particles(1400);
     const embers = fx.particles(700);
     const smoke = fx.particles(420, { tex: T.smoke, blending: THREE.NormalBlending });
@@ -946,7 +956,7 @@ const SPELL_FX = {
     const W = 0.34;                                           // ครึ่งความกว้างทางไฟ
     let impacted = false, lastPulse = 0;
     const start = new THREE.Vector3(-2.4, 0, riftZ), land = new THREE.Vector3(0, 0, 0.4);
-    const endAt = () => (fx.endAt != null ? fx.endAt : fx.persist ? Infinity : ROLL_END + 2.5);
+    const endAt = () => (fx.endAt != null ? fx.endAt : fx.persist ? Infinity : ROLL_END + 6);
     const p = new THREE.Vector3();
     const burst = (x, n, big) => {
       for (let i = 0; i < n; i++) {
@@ -959,7 +969,7 @@ const SPELL_FX = {
       get duration() { return endAt() + 1.2; },
       update(t, dt) {
         const E = endAt();
-        const fresh = t < ROLL_END + 0.2;                      // false = โหลดกลับมาตอนรีโหลด (ข้ามฉากตก/กลิ้ง)
+        const fresh = fx._fresh != null ? fx._fresh : (fx._fresh = t < 0.5);   // false = โหลดกลับมาตอนรีโหลด (ข้ามฉากตก/กลิ้ง/แตก)                      // false = โหลดกลับมาตอนรีโหลด (ข้ามฉากตก/กลิ้ง)
         // รอยแยกนรกบนฟ้า
         const rk0 = easeOut(seg(t, 0, 0.5)), rf0 = 1 - seg(t, FALL, FALL + 0.8);
         rift.scale.setScalar(1.6 * rk0); rift.rotation.z = t * 1.2; rift.material.opacity = 0.85 * rk0 * rf0;
@@ -1020,12 +1030,45 @@ const SPELL_FX = {
         rock.position.copy(p);
         rock.rotation.x += dt * 4;
         rockMat.emissiveIntensity = 1.4 + 0.6 * Math.sin(t * 13);
-        const vanish = seg(t, ROLL_END, ROLL_END + 0.5);
+        // แตกกระจายที่ปลายทาง
+        if (!shattered && t >= ROLL_END) {
+          shattered = true;
+          if (fresh) {
+            fx.flash(0.55, 0.4); fx.shake(0.15, 0.45);
+            burst(L, 260, true);
+            for (let i = 0; i < 60; i++) {
+              const a = rand(0, TAU), sp = rand(1, 3);
+              debris.emit({ x: L, y: 0, z: 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.2, 3.2), grav: -7, ttl: rand(0.7, 1.3), size: rand(0.04, 0.09), size1: 0.03, color: rockC, alpha: 1 });
+            }
+            for (let i = 0; i < 24; i++) {
+              const a = rand(0, TAU);
+              smoke.emit({ x: L + Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: 0.1, vx: Math.cos(a) * 0.8, vy: Math.sin(a) * 0.8, vz: 0.3, drag: 1.5, ttl: rand(1.2, 1.9), size: 0.3, size1: 0.9, color: smokeC, alpha: 0.5 });
+            }
+            for (const fr of frags) fr.m.visible = true;
+          }
+        }
+        if (shattered && fresh) {
+          const ft = t - ROLL_END;
+          for (const fr of frags) {
+            if (!fr.m.visible) continue;
+            const z = 0.4 + fr.vz * ft - 4.5 * ft * ft;
+            fr.m.position.set(L + fr.vx * ft, fr.vy * ft, Math.max(0.05, z));
+            fr.m.rotation.set(ft * fr.spin, ft * fr.spin * 0.7, 0);
+            const k = Math.max(0.0001, fr.sc * (1 - seg(ft, 0.7, 1.3)));
+            fr.m.scale.setScalar(k);
+            if (ft > 1.3) fr.m.visible = false;
+            else if (Math.random() < 0.5) trail.emit({ x: fr.m.position.x, y: fr.m.position.y, z: fr.m.position.z, vz: 0.2, ttl: 0.3, size: 0.08, size1: 0.01, color: Math.random() < 0.5 ? orange : yellow });
+          }
+        }
+        const es = seg(t, ROLL_END, ROLL_END + 0.7);
+        endShock.scale.setScalar(0.2 + 2 * easeOut(es)); endShock.material.opacity = shattered && fresh ? 0.9 * (1 - es) : 0;
+        const ef = seg(t, ROLL_END, ROLL_END + 0.4);
+        endFlash.scale.setScalar(0.4 + 1.8 * easeOut(ef)); endFlash.material.opacity = shattered && fresh ? 1 - ef : 0;
+        const vanish = seg(t, ROLL_END, ROLL_END + 0.08);   // ก้อนหลักหายทันทีตอนแตก
         const rs = Math.max(0.0001, 1 - vanish);
         rock.scale.setScalar(rs); rockMat.opacity = 1 - vanish;
         halo.position.set(p.x, p.y, p.z); halo.material.opacity = 0.85 * (1 - vanish) * seg(t, 0.25, 0.45);
         aura.position.set(p.x, p.y, p.z - 0.02); aura.material.opacity = 0.5 * (1 - vanish) * seg(t, 0.25, 0.45) * (0.8 + 0.2 * Math.sin(t * 11));
-        if (vanish > 0 && vanish < 1 && fresh && Math.random() < 0.8) burst(L, 12, false);
         // ทางไฟลุก (ยาวตามระยะที่กลิ้งไปแล้ว) — ค้างจนกว่าจะลบ
         const reached = t < FALL ? 0 : L * easeOut(seg(t, FALL, ROLL_END));
         const fade = 1 - seg(t, E, E + 1.0);
