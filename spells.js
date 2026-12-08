@@ -8,7 +8,11 @@ export const SOUND_CH = `${EXT_ID}/sound`;          // สั่งเล่น�
 export const SOUND_POP = `${EXT_ID}/sound-popover`;
 // เวทที่มีเสียงประกอบ (ไฟล์ตัดให้จังหวะตรงกับภาพแล้ว)
 // skip = ข้ามต้นไฟล์ไปกี่วินาที ให้เสียงระเบิด (วินาทีที่ 1.27 ของไฟล์) ตรงกับลำแสงกระแทกพื้น (วินาทีที่ 1.1 ของภาพ)
-export const SOUNDS = { sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17 } };
+// emp: ตัดต้นไฟล์ไว้แล้ว ให้เสียงระเบิดตรงกับลูกพลังแตก (วินาทีที่ 2.1 ของภาพ)
+export const SOUNDS = {
+  sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17 },
+  emp: { src: "/sounds/emp.mp3", vol: 0.85, skip: 0 },
+};
 
 export async function getWalls(OBR) {
   try {
