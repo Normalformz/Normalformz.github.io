@@ -951,8 +951,7 @@ const SPELL_FX = {
     const embers = fx.particles(700);
     const smoke = fx.particles(420, { tex: T.smoke, blending: THREE.NormalBlending });
     const debris = fx.particles(160, { blending: THREE.NormalBlending });
-    const flames = fx.particles(2600);
-    const cores = fx.particles(1400);
+    const flames = fx.particles(2000);
     const flares = fx.particles(600);
     const sparks = fx.particles(400);
     const W = 0.34;                                           // ครึ่งความกว้างทางไฟ
@@ -1078,24 +1077,24 @@ const SPELL_FX = {
         scorch.scale.set(span / 2, W * 1.15, 1); scorch.position.x = reached / 2;
         scorch.material.opacity = 0.75 * seg(t, FALL, FALL + 0.3) * fade;
         lava.scale.set(span / 2, W * 0.8, 1); lava.position.x = reached / 2;
-        lava.material.opacity = (0.3 + 0.08 * Math.sin(t * 4) + 0.06 * Math.sin(t * 13.7)) * seg(t, FALL, FALL + 0.4) * fade;   // ไฟเต้นริบหรี่
+        lava.material.opacity = (0.22 + 0.08 * Math.sin(t * 4)) * seg(t, FALL, FALL + 0.4) * fade;
         crater.material.opacity = (0.5 + 0.12 * Math.sin(t * 5)) * seg(t, FALL, FALL + 0.3) * fade;
         endPit.material.opacity = (0.45 + 0.1 * Math.sin(t * 6)) * seg(t, ROLL_END, ROLL_END + 0.4) * fade;
         if (t < E && reached > 0) {
           const calm = t > ROLL_END + 4;
-          // เปลวไฟลุกโชน: ลิ้นไฟสูงพุ่งขึ้น เอนตามลมเล็กน้อย ปลายแดงเข้ม
-          const sway = Math.sin(t * 1.7) * 0.12;
-          const n = nEmit((calm ? 6 : 8) * span, 1);
+          // พื้นไฟแบบเดิม
+          const n = nEmit((calm ? 2.2 : 3.5) * span, 1);
           for (let i = 0; i < n; i++) {
             const x = rand(-0.2, reached + 0.2), y = rand(-W, W) * (1 - Math.abs(Math.random() - 0.5) * 0.4);
-            const tall = Math.random() < 0.25 ? rand(1.6, 2.4) : rand(0.9, 1.6);
-            flames.emit({ x, y, z: 0.02, vx: rand(-0.08, 0.08) + sway, vy: rand(-0.08, 0.08), vz: tall, ttl: rand(0.5, 0.95),
-              size: rand(0.16, 0.3), size1: 0.03, color: Math.random() < 0.25 ? yellow : Math.random() < 0.6 ? orange : red });
+            flames.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06), vy: rand(-0.06, 0.06), vz: rand(0.45, 1.05), ttl: rand(0.45, 0.9),
+              size: rand(0.11, 0.2), size1: 0.02, color: Math.random() < 0.3 ? yellow : Math.random() < 0.65 ? orange : red });
           }
-          // แกนไฟสว่างร้อนจัดใกล้พื้น
-          for (let i = 0, m = nEmit((calm ? 3 : 4) * span, 1); i < m; i++) {
-            const x = rand(-0.1, reached + 0.1);
-            cores.emit({ x, y: rand(-W, W) * 0.7, z: 0.02, vx: sway * 0.5, vz: rand(0.4, 0.8), ttl: rand(0.25, 0.45), size: rand(0.14, 0.24), size1: 0.06, color: Math.random() < 0.6 ? yellow : C("#fff4d0") });
+          // + เปลวไฟลุกโชน: ลิ้นไฟสูงพุ่งขึ้นแทรกเป็นระยะ เอนตามลมเล็กน้อย
+          const sway = Math.sin(t * 1.7) * 0.1;
+          for (let i = 0, m = nEmit((calm ? 1.0 : 1.4) * span, 1); i < m; i++) {
+            const x = rand(0, reached), y = rand(-W, W) * 0.6;
+            flames.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06) + sway, vy: rand(-0.06, 0.06), vz: rand(1.6, 2.4), ttl: rand(0.55, 0.9),
+              size: rand(0.18, 0.28), size1: 0.03, color: Math.random() < 0.35 ? yellow : Math.random() < 0.7 ? orange : red });
           }
           // เปลวพวยพุ่งเป็นระยะ (ไฟปะทุ)
           if (Math.random() < (calm ? 0.05 : 0.09) * span) {
