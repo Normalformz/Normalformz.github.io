@@ -934,18 +934,6 @@ const SPELL_FX = {
     const pillar = fx.add(beam(orange, 0)); pillar.scale.set(0.001, 0.001, H);
     const crater = fx.add(plane(T.disc, red, 0.7, 0)); crater.position.z = 0.009;
     // ทางไฟลุก: พื้นไหม้ + ลาวาเรือง ยืดตามระยะที่กลิ้งไปแล้ว
-    // ทางไฟเป็นหย่อมๆ ขอบนุ่ม วางซ้อนกันไม่เป็นระเบียบ (ไม่เป็นแถบสี่เหลี่ยม)
-    const patches = [];
-    for (let x = -0.15; x <= L + 0.15; x += 0.22) {
-      for (let k = 0; k < 2; k++) {
-        const px = x + rand(-0.1, 0.1), py = rand(-0.2, 0.2), r = rand(0.22, 0.4);
-        const sc = fx.add(plane(T.disc, C("#140804"), 1, 0, THREE.NormalBlending));
-        sc.position.set(px, py, 0.004 + Math.random() * 0.001); sc.scale.set(r * rand(1, 1.5), r, 1); sc.rotation.z = rand(0, Math.PI);
-        const lv = fx.add(plane(T.disc, Math.random() < 0.5 ? C("#ff3d0a") : C("#ff7a1a"), 1, 0));
-        lv.position.set(px + rand(-0.05, 0.05), py * 0.8, 0.007 + Math.random() * 0.001); lv.scale.set(r * 0.7 * rand(1, 1.4), r * 0.6, 1); lv.rotation.z = rand(0, Math.PI);
-        patches.push({ x: px, sc, lv, ph: rand(0, TAU), sp: rand(2, 5), dark: rand(0.5, 0.75), glow: rand(0.18, 0.32) });
-      }
-    }
     const endPit = fx.add(plane(T.disc, orange, 0.55, 0)); endPit.position.set(L, 0, 0.011);
     // ตอนจบ: อุกกาบาตแตกเป็นก้อนหินลาวากระเด็น
     const fragGeo = fx.track(new THREE.IcosahedronGeometry(0.1, 0));
@@ -1084,13 +1072,7 @@ const SPELL_FX = {
         const reached = t < FALL ? 0 : L * easeOut(seg(t, FALL, ROLL_END));
         const fade = 1 - seg(t, E, E + 1.0);
         const span = Math.max(0.001, reached + 0.4);
-        for (const pt of patches) {
-          const on = t >= FALL ? Math.max(0, Math.min(1, (reached + 0.2 - pt.x) / 0.3)) : 0;   // ค่อยๆ ลุกตามหลังอุกกาบาต
-          pt.sc.material.opacity = pt.dark * on * fade;
-          pt.lv.material.opacity = (pt.glow + 0.08 * Math.sin(t * pt.sp + pt.ph)) * on * fade;
-        }
-        crater.material.opacity = (0.5 + 0.12 * Math.sin(t * 5)) * seg(t, FALL, FALL + 0.3) * fade;
-        endPit.material.opacity = (0.45 + 0.1 * Math.sin(t * 6)) * seg(t, ROLL_END, ROLL_END + 0.4) * fade;
+        crater.material.opacity = 0; endPit.material.opacity = 0;   // ไม่มีแผ่นพื้น: ทางไฟเป็นเปลวไฟล้วน
         if (t < E && reached > 0) {
           const calm = t > ROLL_END + 4;
           // พื้นไฟแบบเดิม
