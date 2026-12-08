@@ -7,7 +7,8 @@ export const WALL_MODAL = `${EXT_ID}/walls-overlay`;
 export const SOUND_CH = `${EXT_ID}/sound`;          // สั่งเล่นเสียงในเครื่องตัวเอง (background → หน้าต่างเสียง)
 export const SOUND_POP = `${EXT_ID}/sound-popover`;
 // เวทที่มีเสียงประกอบ (ไฟล์ตัดให้จังหวะตรงกับภาพแล้ว)
-export const SOUNDS = { sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85 } };
+// skip = ข้ามต้นไฟล์ไปกี่วินาที ให้เสียงระเบิด (วินาทีที่ 1.27 ของไฟล์) ตรงกับลำแสงกระแทกพื้น (วินาทีที่ 1.1 ของภาพ)
+export const SOUNDS = { sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17 } };
 
 export async function getWalls(OBR) {
   try {

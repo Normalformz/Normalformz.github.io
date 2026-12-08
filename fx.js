@@ -4,7 +4,7 @@
 // ทั้งสองแบบตามตำแหน่งบนแผนที่ตลอด แม้ผู้เล่นจะเลื่อนหรือซูม
 import OBR from "@owlbear-rodeo/sdk";
 import { createStage } from "./effects.js";
-import { wallsFromMeta } from "./spells.js";
+import { wallsFromMeta, SOUND_CH, SOUNDS } from "./spells.js";
 
 const params = new URLSearchParams(location.search);
 const wallsMode = params.get("walls") === "1";
@@ -67,6 +67,8 @@ OBR.onReady(async () => {
     spell: cast.spell, angle: cast.angle || 0, travel: cast.travel || 0,
     sx: innerWidth / 2, sy: innerHeight / 2, rpx: 1, follow: follow(cast),
   });
-  if (!handle) close();
+  if (!handle) { close(); return; }
+  // สั่งเสียงตอนภาพเริ่มเล่นจริง (หลังหน้าต่างเอฟเฟกต์โหลดเสร็จ) จังหวะจึงตรงกับภาพ
+  if (SOUNDS[cast.spell]) OBR.broadcast.sendMessage(SOUND_CH, { spell: cast.spell }, { destination: "LOCAL" }).catch(() => {});
 });
 

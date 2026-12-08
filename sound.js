@@ -45,7 +45,7 @@ async function play(spell) {
     const buf = await load(spell);
     const src = ctx.createBufferSource(); src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = SOUNDS[spell].vol;
-    src.connect(g).connect(ctx.destination); src.start(0);
+    src.connect(g).connect(ctx.destination); src.start(0, Math.min(SOUNDS[spell].skip || 0, buf.duration - 0.05));
   } catch (e) { console.warn("เล่นเสียงไม่ได้", e); }
 }
 

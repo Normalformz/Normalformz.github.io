@@ -3,7 +3,7 @@
 //  - คลิก = ร่ายตรงนั้นด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
 //  - ส่งคำสั่งร่ายให้ทุกคนในห้อง แล้วเปิด overlay โปร่งใสเล่นเอฟเฟกต์ 3D
 import OBR, { buildLine } from "@owlbear-rodeo/sdk";
-import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_CH, SOUND_POP, SOUNDS, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
+import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
 
 const ICON = new URL("/icon.svg", location.origin).href;
 const AIM_COLOR = "#ff8a2a";
@@ -72,7 +72,6 @@ async function castAt(pos, angleOverride, dragDist = 0) {
 
 function play(cast) {
   if (!cast || !cast.id) return;
-  if (SOUNDS[cast.spell]) OBR.broadcast.sendMessage(SOUND_CH, { spell: cast.spell }, { destination: "LOCAL" }).catch(() => {});
   const url = "/fx.html?c=" + encodeURIComponent(JSON.stringify(cast));
   OBR.modal.open({
     id: `th.invoker-fx/fx-${cast.id}`,
