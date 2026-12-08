@@ -1940,11 +1940,11 @@ const ATTACK_FX = {
   },
 
   // ====================== ระยะไกล (อาวุธบิน) ======================
-  arrow: (fx) => projectile(fx, { build: buildArrow, spin: 0, arc: 0.12, speed: 22, trail: "#ffffff", stick: 0.12, hitColor: "#ffe6b0" }),
+  arrow: (fx) => projectile(fx, { build: buildArrow, spin: 0, arc: 0.12, speed: 22, trail: "#ffffff", stick: 0.12, hitColor: "#ffe6b0", wind: true }),
   knife: (fx) => projectile(fx, { build: buildKnife, spin: 22, arc: 0.1, speed: 16, trail: "#cfe6ff", stick: 0.08, hitColor: "#e0f0ff" }),
   axe: (fx) => axeThrow(fx),
   throwsword: (fx) => projectile(fx, { build: buildSword, spin: 12, arc: 0.14, speed: 13, trail: "#cfe6ff", stick: 0.2, hitColor: "#e0f0ff", heavy: true }),
-  spear: (fx) => projectile(fx, { build: buildSpear, spin: 0, arc: 0.18, speed: 15, trail: "#ffffff", stick: 0.35, hitColor: "#ffe6b0", heavy: true, ground: true }),
+  spear: (fx) => projectile(fx, { build: buildSpear, spin: 0, arc: 0.18, speed: 15, trail: "#ffffff", stick: 0.35, hitColor: "#ffe6b0", heavy: true, ground: true, wind: true }),
 };
 
 // อาวุธบินจากผู้โจมตีไปเป้าเป็นโค้ง แล้วปักค้างไว้สักพัก
@@ -1966,6 +1966,15 @@ function projectile(fx, o) {
   const trailC = C(o.trail);
   const pos = (k) => new THREE.Vector3(from + (to - from) * k, 0, z0 + (z1 - z0) * k + 4 * H * k * (1 - k));
   let fired = false, endPitch = 0, stickZ = 0;
+  // สายลม (wind): วงลมระเบิดตอนยิง เกลียวลมหมุนรอบอาวุธ เส้นลมพัดตามหลัง และวงลมตอนถึงเป้า
+  const windC = C("#d8f6ff"), windC2 = C("#9fe6ff");
+  const W = o.wind ? {
+    gusts: [0, 1, 2].map((i) => { const m = fx.add(plane(T.ring, i === 1 ? windC2 : windC, 0.01, 0)); m.rotation.y = Math.PI / 2; m.position.set(from + 0.05 + i * 0.12, 0, z0); return m; }),
+    ground: (() => { const m = fx.add(plane(T.ring, windC, 0.01, 0)); m.position.set(from, 0, 0.02); return m; })(),
+    streaks: Array.from({ length: 5 }, (_, i) => { const m = fx.add(plane(T.glow, i % 2 ? windC2 : windC, 1, 0)); return { m, ph: (i / 5) * TAU, r: rand(0.05, 0.11) }; }),
+    swirl: fx.particles(600),
+    end: (() => { const m = fx.add(plane(T.ring, windC, 0.01, 0)); m.rotation.y = Math.PI / 2; m.position.set(to, 0, z1 + 0.1); return m; })(),
+  } : null;
   const STAY = 1.1;
   return {
     duration: FLY + STAY + 0.35,
@@ -1986,7 +1995,22 @@ function projectile(fx, o) {
         shadow.position.set(p.x, 0, 0.005);
         shadow.material.opacity = 0.35;
         shadow.scale.setScalar(0.18 + p.z * 0.05);
+        if (W) {
+          // เกลียวลมหมุนรอบอาวุธ
+          for (let i = 0; i < 4; i++) {
+            const a = t * 34 + i * (TAU / 4), r = o.heavy ? 0.13 : 0.09;
+            W.swirl.emit({ x: p.x - rand(0, 0.08), y: Math.cos(a) * r, z: p.z + Math.sin(a) * r, vx: -rand(0.3, 0.8), ttl: rand(0.18, 0.32), size: rand(0.03, 0.05), size1: 0.0, color: i % 2 ? windC2 : windC, alpha: 0.8 });
+          }
+          // เส้นลมพัดตามหลัง
+          for (const st of W.streaks) {
+            const a = t * 12 + st.ph, len = (o.heavy ? 0.9 : 0.7) * (0.6 + 0.4 * Math.sin(t * 20 + st.ph));
+            st.m.position.set(p.x - len * 0.55, Math.cos(a) * st.r, p.z + Math.sin(a) * st.r * 0.6);
+            st.m.scale.set(len / 2, 0.012, 1); st.m.rotation.set(0, -pitch, 0);
+            st.m.material.opacity = 0.55 * Math.min(1, t / 0.08);
+          }
+        }
       } else {
+        if (W) for (const st of W.streaks) st.m.material.opacity *= 0.8;
         if (!fired) {
           fired = true;
           hit.fire(to, 0, z1, t, Math.PI, Math.PI * 0.9);
@@ -2010,6 +2034,19 @@ function projectile(fx, o) {
         setOpacity(weapon, fade);
         shadow.material.opacity = 0.3 * fade;
         shadow.position.set(to, 0, 0.005);
+      }
+      if (W) {
+        // วงลมระเบิดตอนยิง (หันหน้าตามทิศยิง) ขยายออกทีละวง
+        W.gusts.forEach((m, i) => {
+          const g = seg(t, i * 0.05, i * 0.05 + 0.35);
+          m.scale.setScalar(0.05 + (o.heavy ? 0.42 : 0.32) * easeOut(g) * (1 + i * 0.2));
+          m.position.x = from + 0.05 + i * 0.12 + 0.3 * easeOut(g);
+          m.material.opacity = g > 0 ? 0.85 * (1 - g) : 0;
+        });
+        const gg = seg(t, 0, 0.45);
+        W.ground.scale.setScalar(0.1 + 0.6 * easeOut(gg)); W.ground.material.opacity = 0.5 * (1 - gg);
+        const ek = seg(t, FLY, FLY + 0.35);
+        W.end.scale.setScalar(0.05 + 0.35 * easeOut(ek)); W.end.material.opacity = t >= FLY ? 0.7 * (1 - ek) : 0;
       }
       hit.update(t);
     },
