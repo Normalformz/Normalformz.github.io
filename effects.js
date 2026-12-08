@@ -2859,49 +2859,65 @@ function firePalette(tint, base) {
 const AREA_FX = {
   // พื้นที่ไฟไหม้: พื้นไหม้เกรียม ถ่านแดงเต้นเป็นจังหวะ เปลวไฟลุกทั่วพื้นที่ ขอบไฟหนา ควันดำลอย ประกายไฟ
   zone_fire(fx) {
+    // ไฟนรกลุกโชน: พื้นถ่านแดงเดือด เปลวไฟสูงท่วมหัวหนาแน่น ลิ้นไฟยักษ์พุ่งสูง ไฟปะทุบ่อย
+    // ควันดำทะมึนพวยพุ่งสูง ถ่านไฟหมุนวนขึ้นฟ้า ประกายแตกปะทุ ขอบไฟโหมกระพือ
     const T = textures(), z = zoneLife(fx), A = makeArea(fx);
     const P = firePalette(fx.tint, { hot: C("#ffd36b"), mid: C("#ff7a1a"), deep: C("#e8340f"), glow: C("#ff4a10"), ash: C("#1a0d06") });
-    const yellow = P.hot, orange = P.mid, red = P.deep, smokeC = C("#2a211c");
+    const yellow = P.hot, orange = P.mid, red = P.deep, blood = P.deep.clone().multiplyScalar(0.55), smokeC = C("#120c0a");
     const scorch = A.ground(T.disc, P.ash, 1.05, THREE.NormalBlending); scorch.position.z = 0.004;
     const embers = A.ground(T.disc, P.glow, 0.95); embers.position.z = 0.008;
     const rim = A.rim(orange);
-    const flames = fx.particles(1600), edge = fx.particles(600), sparks = fx.particles(300), tongues = fx.particles(900), flares = fx.particles(500);
-    const smoke = fx.particles(180, { tex: T.smoke, blending: THREE.NormalBlending });
+    const flames = fx.particles(2200), edge = fx.particles(900), sparks = fx.particles(500), tongues = fx.particles(1600), flares = fx.particles(900), swirl = fx.particles(500);
+    const smoke = fx.particles(420, { tex: T.smoke, blending: THREE.NormalBlending });
     const k = A.cells ? 0.6 : 1;   // บล็อกเล็กกว่า → ขนาดอนุภาคเล็กลง
+    const H = Math.min(4, fx.zCap);
     return {
       get duration() { return z.duration(); },
       update(t) {
-        const f = z.fade(t); z.fadeParts(t, flames, edge, sparks, smoke, tongues, flares);
-        scorch.material.opacity = 0.6 * f;
-        embers.material.opacity = (0.32 + 0.1 * Math.sin(t * 7) + 0.06 * Math.sin(t * 17)) * f;
-        rim.material.opacity = (0.55 + 0.15 * Math.sin(t * 9)) * f;
+        const f = z.fade(t); z.fadeParts(t, flames, edge, sparks, smoke, tongues, flares, swirl);
+        // พื้นถ่านเดือด: เต้นแรงไม่สม่ำเสมอ
+        const roar = 0.5 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1);
+        scorch.material.opacity = 0.7 * f;
+        embers.material.opacity = (0.4 + 0.12 * Math.sin(t * 7) + 0.08 * Math.sin(t * 17) + 0.1 * roar) * f;
+        rim.material.opacity = (0.6 + 0.2 * Math.sin(t * 11)) * f;
         if (!z.on(t)) return;
-        for (let i = 0, n = nEmit(7, A.dens); i < n; i++) {
+        const sway = Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.3) * 0.04;
+        // พื้นไฟหนาแน่น
+        for (let i = 0, n = nEmit(9, A.dens); i < n; i++) {
           const [x, y] = A.sample(0.95);
-          flames.emit({ x, y, z: 0.02, vx: rand(-0.08, 0.08), vy: rand(-0.08, 0.08), vz: rand(0.35, 0.8), ttl: rand(0.5, 1.0),
-            size: rand(0.1, 0.2) * k, size1: 0.02, color: Math.random() < 0.3 ? yellow : Math.random() < 0.6 ? orange : red });
+          flames.emit({ x, y, z: 0.02, vx: rand(-0.08, 0.08) + sway * 0.5, vy: rand(-0.08, 0.08), vz: rand(0.6, 1.3), ttl: rand(0.5, 1.0),
+            size: rand(0.13, 0.24) * k, size1: 0.02, color: Math.random() < 0.3 ? yellow : Math.random() < 0.6 ? orange : red });
         }
-        // เปลวไฟลุกโชน: ลิ้นไฟสูงพุ่งขึ้นทั่วพื้นที่ เอนตามลมเล็กน้อย
-        const sway = Math.sin(t * 1.7) * 0.1;
-        for (let i = 0, n = nEmit(3, A.dens); i < n; i++) {
+        // ลิ้นไฟยักษ์สูงท่วมหัว (เต้นแรงขึ้นเป็นระลอก)
+        for (let i = 0, n = nEmit(5 + 3 * roar, A.dens); i < n; i++) {
           const [x, y] = A.sample(0.85);
-          tongues.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06) + sway, vy: rand(-0.06, 0.06), vz: rand(1.5, 2.4), ttl: rand(0.55, 0.9),
-            size: rand(0.18, 0.3) * k, size1: 0.03, color: Math.random() < 0.35 ? yellow : Math.random() < 0.7 ? orange : red });
+          const tall = Math.random() < 0.3 ? rand(2.8, 3.8) : rand(1.8, 2.8);
+          tongues.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06) + sway, vy: rand(-0.06, 0.06), vz: tall * Math.min(1, H / 3), ttl: rand(0.55, 0.95),
+            size: rand(0.22, 0.38) * k, size1: 0.03, color: Math.random() < 0.3 ? yellow : Math.random() < 0.65 ? orange : Math.random() < 0.8 ? red : blood });
         }
-        // ไฟปะทุเป็นระยะ
-        if (Math.random() < 0.06 * A.dens) {
+        // ไฟปะทุบ่อยและสูงมาก
+        if (Math.random() < 0.14 * A.dens) {
           const [fx0, fy0] = A.sample(0.8);
-          for (let i = 0; i < 24; i++) {
-            flares.emit({ x: fx0 + rand(-0.06, 0.06), y: fy0 + rand(-0.06, 0.06), z: 0.02, vx: rand(-0.15, 0.15) + sway, vy: rand(-0.15, 0.15), vz: rand(2, 3.3), ttl: rand(0.4, 0.75),
-              size: rand(0.18, 0.32) * k, size1: 0.03, color: Math.random() < 0.4 ? yellow : orange });
+          for (let i = 0; i < 40; i++) {
+            flares.emit({ x: fx0 + rand(-0.08, 0.08), y: fy0 + rand(-0.08, 0.08), z: 0.02, vx: rand(-0.2, 0.2) + sway, vy: rand(-0.2, 0.2), vz: rand(3, 4.6) * Math.min(1, H / 3), ttl: rand(0.45, 0.8),
+              size: rand(0.22, 0.4) * k, size1: 0.03, color: Math.random() < 0.45 ? yellow : orange });
           }
+          for (let i = 0; i < 12; i++) sparks.emit({ x: fx0, y: fy0, z: 0.2, vx: rand(-0.8, 0.8), vy: rand(-0.8, 0.8), vz: rand(1.5, 3), drag: 0.5, ttl: rand(0.6, 1.2), size: 0.04, size1: 0, color: yellow });
         }
-        for (let i = 0, n = nEmit(5, A.dens); i < n; i++) {
+        // ขอบไฟโหมกระพือ
+        for (let i = 0, n = nEmit(7, A.dens); i < n; i++) {
           const [x, y] = A.edge();
-          edge.emit({ x, y, z: 0.02, vz: rand(0.5, 1.0), ttl: rand(0.4, 0.8), size: rand(0.12, 0.22) * k, size1: 0.03, color: Math.random() < 0.5 ? orange : yellow });
+          edge.emit({ x, y, z: 0.02, vx: sway * 0.6, vz: rand(0.8, 1.6), ttl: rand(0.4, 0.8), size: rand(0.15, 0.27) * k, size1: 0.03, color: Math.random() < 0.5 ? orange : Math.random() < 0.6 ? yellow : red });
         }
-        if (Math.random() < 0.5) { const [x, y] = A.sample(0.9); sparks.emit({ x, y, z: 0.1, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0.8, 1.6), drag: 0.6, ttl: rand(0.6, 1.1), size: 0.035, size1: 0, color: yellow }); }
-        if (Math.random() < 0.25) { const [x, y] = A.sample(0.8); smoke.emit({ x, y, z: 0.5, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.05), vz: rand(0.2, 0.4), ttl: rand(1.6, 2.4), size: 0.3 * k, size1: 0.8 * k, color: smokeC, alpha: 0.35 }); }
+        // ถ่านไฟหมุนวนขึ้นฟ้า
+        if (Math.random() < 0.9 * A.dens) { const [x, y] = A.sample(0.8); swirl.emit({ x, y, z: 0.3, vx: rand(-0.1, 0.1), vy: rand(-0.1, 0.1), vz: rand(0.9, 1.6), orbit: rand(1.2, 2.4), ttl: rand(1.4, 2.2), size: rand(0.03, 0.055), size1: 0, color: Math.random() < 0.6 ? yellow : orange }); }
+        // ประกายแตกปะทุ
+        if (Math.random() < 0.8) { const [x, y] = A.sample(0.9); sparks.emit({ x, y, z: 0.1, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(1, 2), drag: 0.6, ttl: rand(0.6, 1.1), size: 0.035, size1: 0, color: yellow }); }
+        // ควันดำทะมึนพวยพุ่งสูง
+        if (Math.random() < 0.55 * Math.max(0.5, A.dens)) {
+          const [x, y] = A.sample(0.75);
+          smoke.emit({ x, y, z: 0.9, vx: rand(-0.06, 0.06) + sway * 0.4, vy: rand(-0.06, 0.06), vz: rand(0.4, 0.7), ttl: rand(2, 3), size: 0.4 * k, size1: 1.2 * k, color: smokeC, alpha: 0.5 });
+        }
       },
     };
   },
