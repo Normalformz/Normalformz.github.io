@@ -2865,13 +2865,13 @@ const AREA_FX = {
     const scorch = A.ground(T.disc, P.ash, 1.05, THREE.NormalBlending); scorch.position.z = 0.004;
     const embers = A.ground(T.disc, P.glow, 0.95); embers.position.z = 0.008;
     const rim = A.rim(orange);
-    const flames = fx.particles(900), edge = fx.particles(500), sparks = fx.particles(250);
+    const flames = fx.particles(1600), edge = fx.particles(600), sparks = fx.particles(300), tongues = fx.particles(900), flares = fx.particles(500);
     const smoke = fx.particles(180, { tex: T.smoke, blending: THREE.NormalBlending });
     const k = A.cells ? 0.6 : 1;   // บล็อกเล็กกว่า → ขนาดอนุภาคเล็กลง
     return {
       get duration() { return z.duration(); },
       update(t) {
-        const f = z.fade(t); z.fadeParts(t, flames, edge, sparks, smoke);
+        const f = z.fade(t); z.fadeParts(t, flames, edge, sparks, smoke, tongues, flares);
         scorch.material.opacity = 0.6 * f;
         embers.material.opacity = (0.32 + 0.1 * Math.sin(t * 7) + 0.06 * Math.sin(t * 17)) * f;
         rim.material.opacity = (0.55 + 0.15 * Math.sin(t * 9)) * f;
@@ -2880,6 +2880,21 @@ const AREA_FX = {
           const [x, y] = A.sample(0.95);
           flames.emit({ x, y, z: 0.02, vx: rand(-0.08, 0.08), vy: rand(-0.08, 0.08), vz: rand(0.35, 0.8), ttl: rand(0.5, 1.0),
             size: rand(0.1, 0.2) * k, size1: 0.02, color: Math.random() < 0.3 ? yellow : Math.random() < 0.6 ? orange : red });
+        }
+        // เปลวไฟลุกโชน: ลิ้นไฟสูงพุ่งขึ้นทั่วพื้นที่ เอนตามลมเล็กน้อย
+        const sway = Math.sin(t * 1.7) * 0.1;
+        for (let i = 0, n = nEmit(3, A.dens); i < n; i++) {
+          const [x, y] = A.sample(0.85);
+          tongues.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06) + sway, vy: rand(-0.06, 0.06), vz: rand(1.5, 2.4), ttl: rand(0.55, 0.9),
+            size: rand(0.18, 0.3) * k, size1: 0.03, color: Math.random() < 0.35 ? yellow : Math.random() < 0.7 ? orange : red });
+        }
+        // ไฟปะทุเป็นระยะ
+        if (Math.random() < 0.06 * A.dens) {
+          const [fx0, fy0] = A.sample(0.8);
+          for (let i = 0; i < 24; i++) {
+            flares.emit({ x: fx0 + rand(-0.06, 0.06), y: fy0 + rand(-0.06, 0.06), z: 0.02, vx: rand(-0.15, 0.15) + sway, vy: rand(-0.15, 0.15), vz: rand(2, 3.3), ttl: rand(0.4, 0.75),
+              size: rand(0.18, 0.32) * k, size1: 0.03, color: Math.random() < 0.4 ? yellow : orange });
+          }
         }
         for (let i = 0, n = nEmit(5, A.dens); i < n; i++) {
           const [x, y] = A.edge();
