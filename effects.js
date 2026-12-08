@@ -1277,37 +1277,60 @@ function buildSword(fx) {
   return g;
 }
 
-// หอกแฟนตาซี: ใบหอกรูปใบไม้มีอักขระทอง ใบจันทร์เสี้ยว 2 ข้าง พู่แดง ด้ามดำพันทองเป็นเกลียว · ปลายที่ x = 0.99
+// หอกสงครามแฟนตาซี: ใบหอกกว้างยาวสันกลางเรืองแสงฟ้า ปีกเหล็กโค้งพุ่งไปข้างหน้า 2 ข้าง (แบบ partisan)
+// ปลอกคอทองฝังอัญมณีฟ้า ครีบทองเล็ก ผ้าแถบแดงเข้ม ด้ามเหล็กดำมีอักขระเรืองแสงพันเป็นเกลียว ท้ายด้ามเป็นหนามแหลม · ปลายที่ x = 0.99
 function buildSpear(fx) {
   const g = new THREE.Group();
-  const steel = atkMetal(fx, 0xd6dbe4), gold = goldMat(fx), rune = glowMat(fx, 0xffc94a);
-  g.add(meshAt(gCylX(fx, 0.018, 1.5), atkMat(fx, 0x241a14)));
-  for (let k = 0; k < 7; k++) g.add(meshAt(gCylX(fx, 0.022, 0.018, 8), gold, -0.6 + k * 0.17));
-  const leaf = new THREE.Shape();
-  leaf.moveTo(0.72, 0);
-  leaf.quadraticCurveTo(0.8, 0.07, 0.99, 0);
-  leaf.quadraticCurveTo(0.8, -0.07, 0.72, 0);
-  g.add(extrudeXY(fx, leaf, 0.014, steel, 0.004));
-  for (const z of [0.012, -0.012]) g.add(meshAt(gBox(fx, 0.14, 0.008, 0.002), rune, 0.83, 0, z));
-  // ใบจันทร์เสี้ยวสองข้าง
-  const cres = new THREE.Shape();
-  cres.moveTo(0, 0);
-  cres.quadraticCurveTo(0.03, 0.08, -0.04, 0.13);
-  cres.quadraticCurveTo(0.0, 0.07, -0.03, 0.0);
-  cres.lineTo(0, 0);
+  const steel = atkMetal(fx, 0xc9d1de), dark = atkMetal(fx, 0x5a6270), gold = goldMat(fx), rune = glowMat(fx, 0x5fd0ff);
+  // ด้าม
+  g.add(meshAt(gCylX(fx, 0.02, 1.48), atkMat(fx, 0x16161d), -0.02));
+  for (const x of [-0.7, -0.35, 0.0, 0.3]) g.add(meshAt(gCylX(fx, 0.026, 0.03, 10), gold, x));
+  g.add(meshAt(gCylX(fx, 0.024, 0.22, 10), atkMat(fx, 0x2b1c14), -0.5));          // ด้ามจับพันหนัง
+  for (let k = 0; k < 14; k++) {                                                      // อักขระเรืองแสงพันเกลียว
+    const a = k * 0.9, x = -0.25 + k * 0.035;
+    const r = meshAt(gBox(fx, 0.012, 0.006, 0.004), rune, x, Math.cos(a) * 0.021, Math.sin(a) * 0.021);
+    r.rotation.x = a; g.add(r);
+  }
+  // ใบหอกหลัก
+  const blade = new THREE.Shape();
+  blade.moveTo(0.64, 0.035);
+  blade.quadraticCurveTo(0.72, 0.075, 0.8, 0.06);
+  blade.quadraticCurveTo(0.9, 0.04, 0.99, 0);
+  blade.quadraticCurveTo(0.9, -0.04, 0.8, -0.06);
+  blade.quadraticCurveTo(0.72, -0.075, 0.64, -0.035);
+  blade.lineTo(0.64, 0.035);
+  g.add(extrudeXY(fx, blade, 0.016, steel, 0.005));
+  // สันกลางเรืองแสง + ร่องเหล็กเข้ม
+  for (const z of [0.0125, -0.0125]) {
+    g.add(meshAt(gBox(fx, 0.27, 0.012, 0.002), dark, 0.8, 0, z));
+    g.add(meshAt(gBox(fx, 0.25, 0.005, 0.003), rune, 0.8, 0, z * 1.08));
+  }
+  // ปีกเหล็กโค้งพุ่งไปข้างหน้า 2 ข้าง
+  const wing = new THREE.Shape();
+  wing.moveTo(0.0, 0.0);
+  wing.quadraticCurveTo(0.02, 0.09, 0.12, 0.13);
+  wing.quadraticCurveTo(0.05, 0.07, 0.04, 0.0);
+  wing.lineTo(0.0, 0.0);
   for (const sgn of [1, -1]) {
-    const c = extrudeXY(fx, cres, 0.01, steel, 0.003);
-    c.position.set(0.74, sgn * 0.015, 0); c.scale.y = sgn; g.add(c);
+    const w = extrudeXY(fx, wing, 0.012, steel, 0.004);
+    w.position.set(0.6, sgn * 0.025, 0); w.scale.y = sgn; g.add(w);
+    const edge = meshAt(gBox(fx, 0.07, 0.004, 0.003), rune, 0.67, sgn * 0.085, 0.009); edge.rotation.z = sgn * 0.75; g.add(edge);
   }
-  g.add(meshAt(gBox(fx, 0.05, 0.06, 0.05), gold, 0.71));
-  g.add(gem(fx, 0xff3b3b, 0.025, 0.71, 0, 0.03));
-  // พู่แดง (แผ่นบางๆ หลายเส้น)
-  const tassel = fx.track(new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.7, transparent: true, side: THREE.DoubleSide }));
-  for (let k = 0; k < 5; k++) {
-    const t = meshAt(gBox(fx, 0.14, 0.006, 0.02), tassel, 0.6, (k - 2) * 0.012, (k % 2 ? 1 : -1) * 0.01);
-    t.rotation.z = (k - 2) * 0.12; g.add(t);
+  // ปลอกคอทอง + อัญมณีฟ้า + ครีบเล็ก
+  g.add(meshAt(gCylX(fx, 0.036, 0.07, 8), gold, 0.58));
+  { const c = meshAt(gConeX(fx, 0.036, 0.05, 8), gold, 0.525); c.rotation.z = Math.PI; g.add(c); }
+  g.add(gem(fx, 0x3fb3ff, 0.024, 0.58, 0, 0.034));
+  g.add(gem(fx, 0x3fb3ff, 0.024, 0.58, 0, -0.034));
+  for (const sgn of [1, -1]) { const fin = meshAt(gConeX(fx, 0.012, 0.06, 4), gold, 0.52, sgn * 0.04); fin.rotation.z = Math.PI - sgn * 0.5; g.add(fin); }
+  // ผ้าแถบแดงเข้ม
+  const cloth = fx.track(new THREE.MeshStandardMaterial({ color: 0x7a0f14, roughness: 0.8, transparent: true, side: THREE.DoubleSide }));
+  for (let k = 0; k < 3; k++) {
+    const t = meshAt(gBox(fx, 0.2, 0.01, 0.022), cloth, 0.42 - k * 0.01, (k - 1) * 0.016, (k % 2 ? 1 : -1) * 0.012);
+    t.rotation.z = (k - 1) * 0.1; g.add(t);
   }
-  g.add(meshAt(gConeX(fx, 0.025, 0.07, 6), gold, -0.78));        // ปลายท้ายด้าม
+  // ท้ายด้ามหนามแหลม
+  g.add(meshAt(gCylX(fx, 0.028, 0.04, 8), gold, -0.75));
+  { const c = meshAt(gConeX(fx, 0.026, 0.1, 6), steel, -0.82); c.rotation.z = Math.PI; g.add(c); }
   return g;
 }
 
