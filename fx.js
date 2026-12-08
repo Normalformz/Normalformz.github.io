@@ -39,7 +39,7 @@ OBR.onReady(async () => {
   const stage = createStage(document.body);
   // การโจมตีระยะประชิด/ระยะไกล และฟื้นฟู อยู่บนโทเคน · เวท Invoker และของค้างในฉาก อยู่หลังโทเคน
   const sp = cast && SPELLS.find((x) => x.id === cast.spell);
-  const onTop = !wallsMode && sp && (sp.cat === "melee" || sp.cat === "ranged" || sp.cat === "heal");
+  const onTop = !wallsMode && ((sp && (sp.cat === "melee" || sp.cat === "ranged" || sp.cat === "heal")) || (cast && cast.top));
   if (!onTop) stage.setHoles(trackTokens(OBR, view));
 
   if (wallsMode) {
@@ -71,7 +71,7 @@ OBR.onReady(async () => {
   stage.onIdle = () => { done = true; clearTimeout(safety); close(); };
   pollView(() => done);
   const handle = stage.cast({
-    spell: cast.spell, angle: cast.angle || 0, travel: cast.travel || 0,
+    spell: cast.spell, angle: cast.angle || 0, travel: cast.travel || 0, area: cast.area || null, tint: cast.tint || null,
     sx: innerWidth / 2, sy: innerHeight / 2, rpx: 1, follow: follow(cast),
   });
   if (!handle) { close(); return; }

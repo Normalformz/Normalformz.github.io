@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Spell FX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    .search { width: 100%; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: #15131c; color: var(--text); font: inherit; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+    .chip { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+    .chip.on { background: #3a2a55; border-color: #c06bff; color: #fff; }
+    .chip:disabled { opacity: .35; cursor: default; }
+    .lv { margin-top: 4px; }
+    .rows { display: grid; gap: 6px; margin-top: 10px; }
+    .row { display: grid; grid-template-columns: 36px 1fr; gap: 6px; align-items: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+    .row.on { border-color: #c06bff; box-shadow: 0 0 0 1px #c06bff inset; background: #2a2140; }
+    .star { width: 34px; height: 34px; border: 0; background: transparent; font-size: 19px; cursor: pointer; color: #6b6585; line-height: 1; }
+    .star.on { color: #ffd34a; }
+    .nm { font-weight: 600; } .nm .th { color: var(--muted); font-weight: 500; font-size: 12.5px; margin-left: 4px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .tag { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; background: #15131c; border: 1px solid var(--line); color: var(--muted); }
+    .desc { margin-top: 6px; font-size: 12.5px; color: var(--text); opacity: .9; display: none; }
+    .row.on .desc { display: block; }
+    .empty { color: var(--muted); font-size: 13px; padding: 16px 4px; text-align: center; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./popover.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Spell FX</h1>
+    <p class="sub">เลือกเวท แล้วแตะบนแผนที่ หรือลากจากผู้ร่ายไปเป้า · ⭐ = เก็บเข้าสมุดเวทของฉัน</p>
+  </header>
+  <input id="q" class="search" type="search" placeholder="ค้นหาชื่อเวท (ไทย/อังกฤษ)" autocomplete="off" />
+  <div id="cls" class="chips"></div>
+  <div id="lv" class="chips lv"></div>
+  <div id="rows" class="rows"></div>
+  <p id="status" class="status"></p>
+</body>
+</html>

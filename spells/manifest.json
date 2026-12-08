@@ -1,0 +1,16 @@
+{
+  "name": "Spell FX",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "author": "One Shot DnD",
+  "description": "เวท D&D 2024 (SRD) พร้อมเอฟเฟกต์ 3D · ค้นหา กรองตามคลาส เก็บสมุดเวทของฉัน · ตอนเล็งไฮไลต์โทเคนที่โดน · ตอนนี้มี Cantrip ครบ 27 เวท",
+  "icon": "/spells/icon.svg",
+  "action": {
+    "title": "Spell FX",
+    "icon": "/spells/icon.svg",
+    "popover": "/spells/popover.html",
+    "width": 380,
+    "height": 640
+  },
+  "background_url": "/spells/background.html"
+}
