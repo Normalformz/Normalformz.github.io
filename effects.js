@@ -2093,87 +2093,159 @@ const HEAL_FX = {
     };
   },
 
-  // ฟื้นคืนชีพ: เสาแสงทองยักษ์ ฟ้าเปิด รัศมีวงแหวนลอยเหนือหัว ปีกแสงกางออก ขนนกร่วง ลำแสงหมุนบนพื้น จอวาบ
+  // ฟื้นคืนชีพ (ฉบับอลังการ ~4.6 วิ):
+  //  1) ประตูสวรรค์: วงเวททองใต้ร่าง วงแหวนสวรรค์ 2 วงหมุนสวนกันบนฟ้า ดวงวิญญาณลอยจากพื้นรอบทิศเข้ารวมที่ร่าง แสงโปรยลงจากประตู
+  //  2) หัวใจกลับมาเต้น: ตุ้บ…ตุ้บ..ตุ้บ (เร็วขึ้น) วงคลื่นตามจังหวะ ลำแสงบางๆ ลงจากฟ้า
+  //  3) คืนชีพ: แสงวาบขาวเต็มจอ จอสั่นหนัก เสาแสงทองยักษ์ คลื่น 5 ชั้น น้ำพุประกายทอง ปีกแสงยักษ์ 2 ชั้นกางพรึบ รัศมีเหนือหัว
+  //  4) ปีกขยับช้าๆ ขนนกร่วงหนัก รังสีแสงหมุนบนพื้น ประกายลอยขึ้น แล้วจางหาย
   revive(fx) {
     const T = textures();
-    const gold = C("#ffd76a"), white = C("#fffbea"), warm = C("#ffb84a");
+    const gold = C("#ffd76a"), white = C("#fffbea"), warm = C("#ffb84a"), pale = C("#fff3c8"), soul = C("#cfe8ff");
     const b = healBase(fx, [gold, white]);
     const H = Math.min(10, fx.zCap);
-    const corona = beam(warm, 0); corona.scale.set(0.001, 0.001, H); b.tg.add(corona);
-    const pillar = beam(gold, 0); pillar.scale.set(0.001, 0.001, H); b.tg.add(pillar);
-    const core = beam(white, 0); core.scale.set(0.001, 0.001, H); b.tg.add(core);
-    const halo = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.32, 0.025, 8, 48)),
+    const GATE = Math.min(H * 0.8, 4.2);
+    const add = (m, z) => { m.position.z = z; b.tg.add(m); return m; };
+    // พื้นและประตูสวรรค์
+    const sigA = add(plane(T.sigil, gold, 0.01, 0), 0.014);
+    const sigB = add(plane(T.sigil, white, 0.01, 0), 0.015);
+    const floor = add(plane(T.disc, warm, 0.01, 0), 0.011);
+    const gate1 = add(plane(T.sigil, gold, 0.01, 0), GATE);
+    const gate2 = add(plane(T.ring, pale, 0.01, 0), GATE + 0.01);
+    const gateGlow = add(plane(T.glow, C("#fff6dc"), 0.01, 0), GATE + 0.02);
+    const beats = [0, 1, 2].map(() => add(plane(T.ring, pale, 0.01, 0), 0.02));
+    // เสาแสง
+    const corona = beam(warm, 0), pillar = beam(gold, 0), core = beam(white, 0), thin = beam(pale, 0);
+    for (const m of [corona, pillar, core, thin]) { m.scale.set(0.001, 0.001, H); b.tg.add(m); }
+    // รัศมีเหนือหัว
+    const halo = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.34, 0.03, 8, 48)),
       fx.track(new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
-    halo.position.z = 1.15; b.tg.add(halo);
-    const haloGlow = plane(T.ring, gold, 0.5, 0); haloGlow.position.z = 1.14; b.tg.add(haloGlow);
-    // ปีกแสง: ขนนกเป็นแผ่นเรืองแสงเรียงเป็นพัด 2 ข้าง
+    halo.position.z = 1.25; b.tg.add(halo);
+    const haloGlow = add(plane(T.ring, gold, 0.55, 0), 1.24);
+    // ปีกแสงยักษ์ 2 ชั้น (ชั้นนอกทอง ชั้นในขาว)
     const wings = [];
     for (const side of [1, -1]) {
-      const w = new THREE.Group(); w.position.set(0, 0, 0.75); w.rotation.z = -Math.PI / 2; b.tg.add(w);   // ปีกกางซ้าย-ขวาบนจอ
-      for (let i = 0; i < 9; i++) {
-        const f = plane(T.glow, i % 3 === 0 ? white : gold, 1, 0);
-        const len = 0.5 + i * 0.07;
-        const a = side * (0.25 + i * 0.13);
-        f.scale.set(len / 2, 0.06, 1);
-        f.userData = { a, len };
-        w.add(f);
+      for (const layer of [0, 1]) {
+        const w = new THREE.Group(); w.position.set(0, 0, 0.8 + layer * 0.03); w.rotation.z = -Math.PI / 2; b.tg.add(w);
+        const n = layer ? 9 : 13;
+        for (let i = 0; i < n; i++) {
+          const f = plane(T.glow, layer ? white : i % 3 === 0 ? pale : gold, 1, 0);
+          f.userData = { len: (layer ? 0.55 : 0.8) + i * (layer ? 0.06 : 0.09) };
+          w.add(f);
+        }
+        wings.push({ w, side, layer });
       }
-      wings.push({ w, side });
     }
     const rays = [];
-    for (let i = 0; i < 16; i++) {
-      const r = plane(T.glow, i % 2 ? gold : white, 1, 0); r.position.z = 0.012;
-      r.userData.a = (i / 16) * TAU; rays.push(r); b.tg.add(r);
+    for (let i = 0; i < 20; i++) {
+      const r = add(plane(T.glow, i % 2 ? gold : white, 1, 0), 0.012);
+      r.userData.a = (i / 20) * TAU; rays.push(r);
     }
-    const flash = plane(T.glow, white, 0.01, 0); flash.position.z = 0.6; b.tg.add(flash);
-    const ring = plane(T.ring, gold, 0.01, 0); ring.position.z = 0.02; b.tg.add(ring);
-    const feathers = b.own(fx.particles(220));
-    const sparks = b.own(fx.particles(600));
-    const T0 = b.PRE, OPEN = T0 + 0.6;
-    let flashed = false;
+    const flash = add(plane(T.glow, white, 0.01, 0), 0.7);
+    const waves = [white, gold, pale, warm, white].map((c, i) => add(plane(T.ring, c, 0.01, 0), 0.02 + i * 0.001));
+    const souls = b.own(fx.particles(700));
+    const fall = b.own(fx.particles(500));
+    const fountain = b.own(fx.particles(1200));
+    const feathers = b.own(fx.particles(400));
+    const sparks = b.own(fx.particles(800));
+    const T0 = b.PRE, RISE = 1.9, END = 4.6;
+    const BEATS = [0.95, 1.35, 1.65];
+    let risen = false;
     return {
-      duration: T0 + 4.2,
+      duration: T0 + END,
       update(t) {
         b.flow(t);
         const lt = t - T0; if (lt < 0) return;
-        const pk = easeOut(seg(lt, 0, 0.5)), pf = 1 - seg(lt, 2.4, 3.6);
-        const rr = 0.8 * pk * (0.75 + 0.25 * pf) + 0.001;
-        corona.scale.set(rr * 1.6, rr * 1.6, H); pillar.scale.set(rr, rr, H); core.scale.set(rr * 0.4, rr * 0.4, H);
-        corona.material.opacity = 0.35 * pf; pillar.material.opacity = 0.8 * pf; core.material.opacity = 0.95 * pf;
-        if (!flashed && lt > 0.55) { flashed = true; fx.flash(0.55, 0.6); fx.shake(0.08, 0.4); }
-        const ok = easeOutBack(seg(t, OPEN, OPEN + 0.7)), of = 1 - seg(lt, 3.2, 4.1);
-        for (const { w, side } of wings) {
-          w.children.forEach((f, i) => {
-            const len = f.userData.len;
-            // วางขนแต่ละเส้นออกไปตามมุม (พัดกางรอบจุดกลางหลัง)
-            const ang = Math.PI / 2 * side + side * (ok * (0.2 + i * 0.11)) - side * 0.9;
-            f.rotation.z = ang;
-            f.position.set(Math.cos(ang) * len * 0.5 - 0.15, Math.sin(ang) * len * 0.5, 0.02 * i);
-            f.material.opacity = 0.75 * ok * of * (0.8 + 0.2 * Math.sin(lt * 6 + i));
-          });
-          w.position.z = 0.75 + Math.sin(lt * 2.2) * 0.05;
+        const open = easeOut(seg(lt, 0, 0.5)), close = 1 - seg(lt, RISE + 1.6, END - 0.1);
+        const charge = seg(lt, 0.3, RISE);
+        // วงเวทพื้น
+        sigA.scale.setScalar(2 * open); sigA.rotation.z = lt * 0.5; sigA.material.opacity = (0.5 + 0.4 * charge) * close;
+        sigB.scale.setScalar(1.3 * open); sigB.rotation.z = -lt * 1.1; sigB.material.opacity = (0.35 + 0.5 * charge) * close;
+        floor.scale.setScalar(2.1 * open); floor.material.opacity = (0.2 + 0.25 * charge) * close;
+        // ประตูสวรรค์บนฟ้า
+        const gk = easeOut(seg(lt, 0.1, 0.9)), gf = 1 - seg(lt, RISE + 0.8, RISE + 1.8);
+        gate1.scale.setScalar(2.4 * gk); gate1.rotation.z = -lt * 0.6; gate1.material.opacity = 0.75 * gk * gf;
+        gate2.scale.setScalar(2.9 * gk); gate2.rotation.z = lt * 0.9; gate2.material.opacity = 0.8 * gk * gf;
+        gateGlow.scale.setScalar(3.2 * gk * (1 + 0.12 * Math.sin(lt * 5))); gateGlow.material.opacity = 0.55 * gk * gf;
+        // ดวงวิญญาณลอยเข้ารวมที่ร่าง + แสงโปรยจากประตู
+        if (lt < RISE) {
+          for (let i = 0; i < 4; i++) {
+            const a = rand(0, TAU), r = rand(1.4, 2.4), sp = rand(1.2, 1.8);
+            souls.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.05, 0.3), vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, vz: rand(0.2, 0.6), orbit: 1.4,
+              ttl: (r / sp) * 0.95, size: rand(0.06, 0.1), size1: 0.03, color: Math.random() < 0.5 ? soul : pale });
+          }
+          for (let i = 0; i < 3; i++) {
+            const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 1.2;
+            fall.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: GATE, vz: -rand(2.2, 3.4), ttl: rand(1, 1.6), size: rand(0.04, 0.07), size1: 0.02, color: Math.random() < 0.5 ? gold : white });
+          }
         }
-        const hk = easeOut(seg(lt, 0.4, 0.9)), hf = 1 - seg(lt, 3.3, 4.1);
-        halo.material.opacity = hk * hf; halo.rotation.z = lt; halo.position.z = 1.15 + Math.sin(lt * 2) * 0.04;
-        haloGlow.material.opacity = 0.6 * hk * hf; haloGlow.position.z = halo.position.z - 0.01;
-        rays.forEach((r, i) => {
-          const a = r.userData.a + lt * 0.4, len = 2.2 + 0.4 * Math.sin(lt * 3 + i);
-          r.rotation.z = a; r.scale.set(len / 2, 0.04, 1); r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.012);
-          r.material.opacity = 0.45 * easeOut(seg(lt, 0.5, 1.0)) * (1 - seg(lt, 2.6, 3.6));
+        // หัวใจกลับมาเต้น
+        beats.forEach((m, i) => {
+          const k = seg(lt, BEATS[i], BEATS[i] + 0.5);
+          m.scale.setScalar(0.3 + (1.6 + i * 0.4) * easeOut(k)); m.material.opacity = k > 0 ? 0.85 * (1 - k) : 0;
         });
-        const fk = seg(lt, 0.5, 1.2);
-        flash.scale.setScalar(0.5 + 3 * easeOut(fk)); flash.material.opacity = lt > 0.5 ? 0.9 * (1 - fk) : 0;
-        const rk = seg(lt, 0.55, 1.4);
-        ring.scale.setScalar(0.3 + 2.4 * easeOut(rk)); ring.material.opacity = lt > 0.55 ? 0.9 * (1 - rk) : 0;
-        if (lt > 0.6 && lt < 3.2 && Math.random() < 0.5) {
-          const a = rand(0, TAU), r = rand(0.2, 1.2);
-          feathers.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(1.2, 2.2), vx: rand(-0.2, 0.2), vy: rand(-0.2, 0.2), vz: -rand(0.3, 0.6),
-            orbit: rand(-0.8, 0.8), ttl: rand(1.6, 2.4), size: rand(0.07, 0.11), size1: 0.04, color: white, alpha: 0.95 });
+        for (const bt of BEATS) if (lt >= bt && lt - bt < 0.05) fx.shake(0.04, 0.12);
+        // ลำแสงบางลงจากฟ้า → เสาแสงยักษ์ตอนคืนชีพ
+        const tk = easeOut(seg(lt, 0.8, 1.4)), tf = 1 - seg(lt, RISE, RISE + 0.3);
+        thin.scale.set(0.09 * tk + 0.001, 0.09 * tk + 0.001, H); thin.material.opacity = 0.8 * tk * tf;
+        const pk = easeOutBack(seg(lt, RISE - 0.05, RISE + 0.3)), pf = 1 - seg(lt, RISE + 1.2, RISE + 2.4);
+        const swell = 1 + 0.7 * Math.max(0, 1 - Math.abs(lt - RISE) * 2.5);
+        const rr = 0.85 * pk * swell + 0.001;
+        corona.scale.set(rr * 1.7, rr * 1.7, H); pillar.scale.set(rr, rr, H); core.scale.set(rr * 0.4, rr * 0.4, H);
+        corona.material.opacity = 0.4 * pf * Math.min(1, pk); pillar.material.opacity = 0.8 * pf * Math.min(1, pk); core.material.opacity = 0.95 * pf * Math.min(1, pk);
+        // คืนชีพ!
+        if (!risen && lt >= RISE) {
+          risen = true; fx.flash(1, 0.8); fx.shake(0.2, 0.6);
+          for (let i = 0; i < 450; i++) {
+            const a = rand(0, TAU), sp = rand(0.2, 1.4);
+            fountain.emit({ x: rand(-0.2, 0.2), y: rand(-0.2, 0.2), z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(3.5, 7.5), grav: -4.5,
+              ttl: rand(1.2, 2.0), size: rand(0.06, 0.12), size1: 0.02, color: Math.random() < 0.45 ? gold : Math.random() < 0.6 ? white : warm });
+          }
+          for (let i = 0; i < 380; i++) {
+            const a = rand(0, TAU), sp = rand(1.2, 4.2);
+            fountain.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: rand(0.2, 0.9), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.3, 1.8), drag: 1,
+              ttl: rand(0.8, 1.4), size: rand(0.06, 0.12), size1: 0, color: Math.random() < 0.5 ? white : gold });
+          }
         }
-        if (lt < 2.6) {
-          for (let i = 0; i < 6; i++) {
-            const a = rand(0, TAU), r = rand(0, 0.7);
-            sparks.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0, 0.2), vz: rand(1, 2.5), orbit: 2,
+        const fk = seg(lt, RISE, RISE + 0.7);
+        flash.scale.setScalar(0.6 + 4 * easeOut(fk)); flash.material.opacity = lt >= RISE ? 0.95 * (1 - fk) : 0;
+        waves.forEach((m, i) => {
+          const k = seg(lt, RISE + i * 0.08, RISE + 0.9 + i * 0.1);
+          m.scale.setScalar(0.4 + (5.5 - i * 0.7) * easeOut(k)); m.material.opacity = k > 0 ? (0.95 - i * 0.1) * (1 - k) : 0;
+        });
+        // ปีกแสงยักษ์กางพรึบ แล้วขยับช้าๆ
+        const ok = easeOutBack(seg(lt, RISE + 0.05, RISE + 0.6)), of = 1 - seg(lt, END - 1.0, END - 0.15);
+        const flap = 0.08 * Math.sin((lt - RISE) * 3);
+        for (const { w, side, layer } of wings) {
+          w.children.forEach((f, i) => {
+            const len = f.userData.len * (lt >= RISE ? 1 : 0);
+            const ang = Math.PI / 2 * side + side * (ok * (0.15 + i * (layer ? 0.13 : 0.1)) + flap) - side * 0.9;
+            f.rotation.z = ang;
+            f.scale.set(Math.max(0.001, len / 2), layer ? 0.07 : 0.085, 1);
+            f.position.set(Math.cos(ang) * len * 0.5 - 0.15, Math.sin(ang) * len * 0.5, 0.02 * i);
+            f.material.opacity = (layer ? 0.85 : 0.7) * Math.min(1, ok) * of * (0.8 + 0.2 * Math.sin(lt * 6 + i));
+          });
+          w.position.z = 0.8 + layer * 0.03 + Math.sin(lt * 2.2) * 0.06;
+        }
+        // รัศมีเหนือหัว
+        const hk = easeOut(seg(lt, RISE + 0.1, RISE + 0.6)), hf = 1 - seg(lt, END - 1.0, END - 0.15);
+        halo.material.opacity = hk * hf; halo.rotation.z = lt; halo.position.z = 1.25 + Math.sin(lt * 2) * 0.05;
+        haloGlow.material.opacity = 0.7 * hk * hf; haloGlow.position.z = halo.position.z - 0.01;
+        // รังสีแสงหมุนบนพื้น
+        rays.forEach((r, i) => {
+          const a = r.userData.a + lt * 0.5, len = 2.6 + 0.5 * Math.sin(lt * 3 + i);
+          r.rotation.z = a; r.scale.set(len / 2, 0.045, 1); r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.012);
+          r.material.opacity = 0.55 * easeOut(seg(lt, RISE, RISE + 0.4)) * (1 - seg(lt, RISE + 1.4, END - 0.2));
+        });
+        // ขนนกร่วงหนัก + ประกายลอยขึ้น
+        if (lt > RISE && lt < END - 0.7) {
+          for (let i = 0; i < 2; i++) {
+            const a = rand(0, TAU), r = rand(0.2, 1.6);
+            feathers.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(1.4, 2.8), vx: rand(-0.25, 0.25), vy: rand(-0.25, 0.25), vz: -rand(0.35, 0.65),
+              orbit: rand(-0.8, 0.8), ttl: rand(1.4, 2.2), size: rand(0.08, 0.13), size1: 0.04, color: Math.random() < 0.75 ? white : gold, alpha: 0.95 });
+          }
+          for (let i = 0; i < 4; i++) {
+            const a = rand(0, TAU), r = rand(0, 0.9);
+            sparks.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0, 0.2), vz: rand(1.2, 2.8), orbit: 2,
               ttl: rand(0.6, 1.2), size: rand(0.04, 0.08), size1: 0, color: Math.random() < 0.5 ? gold : white });
           }
         }

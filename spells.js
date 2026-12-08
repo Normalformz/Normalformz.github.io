@@ -49,7 +49,7 @@ const ATTACKS = [
   { id: "spear",      name: "ปาหอก",       en: "Throw spear", cat: "ranged", icon: "🔱" },
   { id: "heal",       name: "รักษาบาดแผล",  en: "Cure wounds",  cat: "heal", icon: "💚", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า (มีลูกแสงไหลไปก่อน)" },
   { id: "massheal",   name: "รักษาหมู่",     en: "Mass heal",    cat: "heal", icon: "🌿", hint: "วงเวทรัศมี 3 ช่องรอบจุดที่แตะ/ปล่อย" },
-  { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า" },
+  { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "ประตูสวรรค์เปิด วิญญาณกลับเข้าร่าง หัวใจเต้น แล้วคืนชีพพร้อมปีกแสงยักษ์" },
   { id: "divine",     name: "รักษาขั้นสูง",   en: "Greater heal", cat: "heal", icon: "✨", hint: "รักษาเลขเยอะ: แสงพุ่งเข้าหา สัญลักษณ์รักษายักษ์ ระเบิดแสงคู่แบบหัวใจเต้น (ตุ้บ-ตุ้บ)" },
   { id: "cleanse",    name: "ชำระล้าง",      en: "Restoration",  cat: "heal", icon: "💧", hint: "ล้างสภาพผิดปกติ: วงเวทศักดิ์สิทธิ์ เสาน้ำ 6 ต้น ลำแสงจากฟ้า ระเบิดชำระ + วงรุ้ง" },
 ].map((a) => ({ ...a, attack: true }));
