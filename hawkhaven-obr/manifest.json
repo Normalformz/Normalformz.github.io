@@ -1,0 +1,16 @@
+{
+  "name": "Hawkhaven · Stranger Things",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "Normalformz",
+  "description": "แผนที่ Hawkhaven 4 Session พร้อมกำแพง ประตู แสงไฟ และเอฟเฟกต์ Stranger Things (คำสาป Vecna, หนวด, Mind Flayer, พายุ, ทะเลสาบมิดไนท์)",
+  "icon": "/hawkhaven-obr/icon.svg",
+  "background_url": "/hawkhaven-obr/background.html",
+  "action": {
+    "title": "Hawkhaven · Stranger Things",
+    "icon": "/hawkhaven-obr/icon.svg",
+    "popover": "/hawkhaven-obr/panel.html",
+    "height": 620,
+    "width": 380
+  }
+}
