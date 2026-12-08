@@ -1948,77 +1948,77 @@ const ATTACK_FX = {
     };
   },
 
-  // กัด (น่ากลัว รุนแรง): ดวงตาสัตว์ร้ายแดงก่ำโผล่ในเงามืด → ขากรรไกรใหญ่อ้ากว้าง เขี้ยวยาวไม่เท่ากัน พุ่งเข้าหา
-  // → งับ! (จอสั่น แสงแดงวาบ คลื่น) → งับซ้ำพร้อมสะบัดฉีก (หนักกว่า) · เลือดพุ่ง หมอกเลือด
+  // กัด: ขากรรไกรสัตว์ร้ายแบบแบน มองจากด้านบนชัด (เหงือกแดงคล้ำ ฟันขาวแหลม เขี้ยวคู่ยาว)
+  // อ้ากว้างพร้อมเงามืด → งับ! แรงจนเด้ง จอสั่น แสงแดงวาบ คลื่นแดง เลือดพุ่ง → เหลือรอยเขี้ยวแดงเป็นสองแถวโค้ง
   bite(fx) {
     const L = fx.travel || 0;
     const T = textures();
-    const toothGeo = fx.track(new THREE.ConeGeometry(0.04, 0.16, 5));
-    const toothMat = fx.track(new THREE.MeshStandardMaterial({ color: 0xf3e6d0, roughness: 0.55, emissive: 0x3a1a10, emissiveIntensity: 0.5, transparent: true }));
-    const gumMat = fx.track(new THREE.MeshStandardMaterial({ color: 0x4a0a10, roughness: 0.8, emissive: 0x2a0005, emissiveIntensity: 0.6, transparent: true }));
+    const flat = (color, opacity = 1) => fx.track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
+    const toothMat = flat(0xf6ecd8), gumMat = flat(0x5a0a12), lipMat = flat(0x1a0204);
+    const N = 9, HALF = 0.36, BOW = 0.14;
+    const curve = (x) => BOW * Math.pow(x / HALF, 2);           // แนวโค้งของขากรรไกร (ยิ่งปลายยิ่งเปิดออก)
+    const tips = [];                                                // ตำแหน่งปลายเขี้ยว (สำหรับรอยกัด)
     const jaw = (sign) => {
       const g = new THREE.Group();
-      const n = 9;
-      for (let i = 0; i < n; i++) {
-        const x = -0.4 + (i * 0.8) / (n - 1), curve = 0.12 * Math.pow(x / 0.4, 2);
-        const m = new THREE.Mesh(toothGeo, toothMat);
-        m.position.set(x, sign * curve, 0);
-        m.rotation.z = sign > 0 ? Math.PI : 0;
-        const fang = i === 1 || i === n - 2;
-        m.scale.set(fang ? 1.4 : rand(0.8, 1.05), fang ? 2.1 : rand(0.8, 1.25), fang ? 1.4 : 1);
-        g.add(m);
+      // เหงือก/ริมฝีปาก: แถบโค้งหนา
+      const band = new THREE.Shape();
+      const steps = 20;
+      for (let k = 0; k <= steps; k++) { const x = -HALF - 0.04 + (k / steps) * (2 * HALF + 0.08); const y = sign * (curve(x) + 0.0); k ? band.lineTo(x, y) : band.moveTo(x, y); }
+      for (let k = steps; k >= 0; k--) { const x = -HALF - 0.04 + (k / steps) * (2 * HALF + 0.08); band.lineTo(x, sign * (curve(x) + 0.09)); }
+      const lip = new THREE.Mesh(fx.track(new THREE.ShapeGeometry(band)), lipMat); lip.scale.set(1.06, 1.25, 1); lip.position.z = -0.002; g.add(lip);
+      g.add(new THREE.Mesh(fx.track(new THREE.ShapeGeometry(band)), gumMat));
+      // ฟันสามเหลี่ยม ชี้เข้าหาเส้นกลาง
+      for (let i = 0; i < N; i++) {
+        const x = -HALF + (i * 2 * HALF) / (N - 1), base = sign * curve(x);
+        const fang = i === 1 || i === N - 2;
+        const w = fang ? 0.055 : rand(0.032, 0.045), h = fang ? 0.2 : rand(0.07, 0.11);
+        const tri = new THREE.Shape();
+        tri.moveTo(x - w, base + sign * 0.01); tri.lineTo(x + w, base + sign * 0.01); tri.lineTo(x + rand(-0.008, 0.008), base - sign * h); tri.lineTo(x - w, base + sign * 0.01);
+        const m = new THREE.Mesh(fx.track(new THREE.ShapeGeometry(tri)), toothMat); m.position.z = 0.002; g.add(m);
+        tips.push({ x, y: base - sign * h * 0.6, fang });
       }
-      // เหงือกโค้ง
-      const gum = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.42, 0.035, 6, 24, Math.PI * 0.8)), gumMat);
-      gum.rotation.z = sign > 0 ? Math.PI * 1.1 : Math.PI * 0.1; gum.position.y = sign * -0.3; gum.scale.set(1, 0.55, 1);
-      g.add(gum);
-      g.rotation.z = Math.PI / 2;
       return g;
     };
-    const center = new THREE.Group(); center.position.set(L, 0, 0.32); fx.root.add(center);
+    const center = new THREE.Group(); center.position.set(L, 0, 0.3); fx.root.add(center);
     const upper = jaw(1), lower = jaw(-1); center.add(upper, lower);
-    const maw = fx.add(plane(T.disc, C("#100002"), 0.01, 0, THREE.NormalBlending)); maw.position.set(L, 0, 0.012);
-    const eyes = [-1, 1].map((sg) => { const e = fx.add(plane(T.glow, C("#ff1010"), 0.01, 0)); e.position.set(L - 0.45, sg * 0.16, 0.5); return e; });
-    const flash = fx.add(plane(T.glow, C("#ff3030"), 0.01, 0)); flash.position.set(L, 0, 0.34);
+    const maw = fx.add(plane(T.disc, C("#0c0002"), 0.01, 0, THREE.NormalBlending)); maw.position.set(L, 0, 0.012);
+    const flash = fx.add(plane(T.glow, C("#ff2a2a"), 0.01, 0)); flash.position.set(L, 0, 0.34);
     const ring = fx.add(plane(T.ring, C("#ff2a2a"), 0.01, 0)); ring.position.set(L, 0, 0.03);
-    const drops = fx.particles(320, { blending: THREE.NormalBlending });
-    const mist = fx.particles(100, { tex: T.smoke, blending: THREE.NormalBlending });
-    const SNAP1 = 0.38, SNAP2 = 0.62;
-    const fired = [false, false];
-    const spray = (n, big) => {
-      for (let i = 0; i < n; i++) {
-        const a = rand(0, TAU), s2 = rand(0.6, big ? 2.6 : 1.8);
-        drops.emit({ x: L, y: 0, z: 0.32, vx: Math.cos(a) * s2, vy: Math.sin(a) * s2, vz: rand(0.6, 2.4), grav: -9,
-          ttl: rand(0.45, 0.9), size: rand(0.03, 0.065), size1: 0.02, color: Math.random() < 0.7 ? C("#7a0a0e") : C("#b0141a"), alpha: 1 });
-      }
-      for (let i = 0; i < (big ? 12 : 6); i++) mist.emit({ x: L + rand(-0.1, 0.1), y: rand(-0.15, 0.15), z: 0.3, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(0.1, 0.4), drag: 1.5, ttl: rand(0.7, 1.1), size: 0.22, size1: 0.6, color: C("#5a0408"), alpha: 0.45 });
-    };
+    const marks = tips.map((p) => { const m = fx.add(plane(T.glow, C("#c4101a"), p.fang ? 0.06 : 0.04, 0)); m.position.set(L + p.x * 1.1, p.y * 1.1, 0.02); return m; });
+    const drops = fx.particles(300, { blending: THREE.NormalBlending });
+    const mist = fx.particles(80, { tex: T.smoke, blending: THREE.NormalBlending });
+    const SNAP = 0.34;
+    let fired = false;
     return {
-      duration: 1.6,
+      duration: 1.5,
       update(t) {
-        // ดวงตาโผล่ในเงามืด แล้วดับตอนงับ
-        const ek = seg(t, 0, 0.15), ef = 1 - seg(t, SNAP2, SNAP2 + 0.3);
-        eyes.forEach((e) => { e.scale.set(0.09 * ek * (1 + 0.15 * Math.sin(t * 30)), 0.05 * ek, 1); e.material.opacity = ek * ef; });
-        maw.scale.setScalar(0.55 * easeOut(seg(t, 0, 0.2))); maw.material.opacity = 0.6 * (1 - seg(t, 1.0, 1.5));
-        // อ้ากว้าง → งับ 1 → อ้าเล็กน้อย → งับ 2 + สะบัดฉีก
-        const open = easeOut(seg(t, 0.05, 0.25));
-        const c1 = seg(t, 0.25, SNAP1), re = seg(t, SNAP1 + 0.04, SNAP1 + 0.14), c2 = seg(t, SNAP1 + 0.14, SNAP2);
-        let gap = 0.06 + 0.5 * open * (1 - c1 * c1);
-        if (t > SNAP1) gap = 0.06 + 0.18 * re * (1 - c2 * c2);
-        upper.position.x = -gap; lower.position.x = gap;
-        const lunge = easeOut(seg(t, 0.15, SNAP1));
-        center.position.x = L - 0.35 * (1 - lunge);
-        center.rotation.z = t > SNAP2 ? Math.sin((t - SNAP2) * 40) * 0.25 * Math.max(0, 1 - (t - SNAP2) * 3) : 0;   // สะบัดฉีก
-        const fade = 1 - seg(t, 1.0, 1.4);
-        toothMat.opacity = fade; gumMat.opacity = fade;
-        if (!fired[0] && t >= SNAP1) { fired[0] = true; fx.shake(0.14, 0.25); fx.flash(0.2, 0.15); spray(60, false); }
-        if (!fired[1] && t >= SNAP2) { fired[1] = true; fx.shake(0.2, 0.4); fx.flash(0.3, 0.2); spray(110, true); }
-        const f = Math.max(seg(t, SNAP1, SNAP1 + 0.25) * (t < SNAP2 ? 1 : 0), seg(t, SNAP2, SNAP2 + 0.3));
-        const tl = t >= SNAP2 ? seg(t, SNAP2, SNAP2 + 0.3) : seg(t, SNAP1, SNAP1 + 0.25);
-        flash.scale.setScalar(0.1 + 0.8 * easeOut(tl)); flash.material.opacity = fired[0] ? 0.9 * (1 - tl) : 0;
-        const rk = seg(t, SNAP2, SNAP2 + 0.5);
-        ring.scale.setScalar(0.2 + 1.4 * easeOut(rk)); ring.material.opacity = fired[1] ? 0.8 * (1 - rk) : 0;
-        void f;
+        const appear = easeOut(seg(t, 0, 0.12));
+        const open = easeOut(seg(t, 0.02, 0.2)), close = seg(t, 0.2, SNAP);
+        let gap = 0.04 + 0.42 * open * (1 - close * close * close);
+        if (t > SNAP) gap = 0.02 + 0.05 * Math.max(0, Math.sin((t - SNAP) * 22)) * Math.max(0, 1 - (t - SNAP) * 4);   // เด้งหลังงับ
+        upper.position.y = gap; lower.position.y = -gap;
+        const s = 0.85 + 0.25 * appear + (t > SNAP ? 0.08 * Math.max(0, 1 - (t - SNAP) * 6) : 0);
+        center.scale.setScalar(s);
+        center.rotation.z = t > SNAP ? Math.sin((t - SNAP) * 35) * 0.12 * Math.max(0, 1 - (t - SNAP) * 3) : 0;   // สะบัดฉีก
+        const fade = appear * (1 - seg(t, 0.75, 1.05));
+        toothMat.opacity = fade; gumMat.opacity = fade; lipMat.opacity = 0.85 * fade;
+        maw.scale.setScalar(0.5 * appear); maw.material.opacity = 0.55 * (1 - seg(t, 0.75, 1.1));
+        if (!fired && t >= SNAP) {
+          fired = true; fx.shake(0.18, 0.35); fx.flash(0.25, 0.18);
+          for (let i = 0; i < 90; i++) {
+            const a = rand(0, TAU), s2 = rand(0.6, 2.4);
+            drops.emit({ x: L, y: rand(-0.05, 0.05), z: 0.3, vx: Math.cos(a) * s2, vy: Math.sin(a) * s2, vz: rand(0.6, 2.2), grav: -9,
+              ttl: rand(0.45, 0.9), size: rand(0.03, 0.06), size1: 0.02, color: Math.random() < 0.7 ? C("#7a0a0e") : C("#b0141a"), alpha: 1 });
+          }
+          for (let i = 0; i < 10; i++) mist.emit({ x: L + rand(-0.1, 0.1), y: rand(-0.12, 0.12), z: 0.3, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(0.1, 0.4), drag: 1.5, ttl: rand(0.7, 1.1), size: 0.2, size1: 0.55, color: C("#5a0408"), alpha: 0.45 });
+        }
+        const tl = seg(t, SNAP, SNAP + 0.3);
+        flash.scale.setScalar(0.1 + 0.8 * easeOut(tl)); flash.material.opacity = fired ? 0.85 * (1 - tl) : 0;
+        const rk = seg(t, SNAP, SNAP + 0.5);
+        ring.scale.setScalar(0.2 + 1.3 * easeOut(rk)); ring.material.opacity = fired ? 0.75 * (1 - rk) : 0;
+        // รอยเขี้ยว
+        const mk = fired ? Math.min(1, (t - SNAP) * 8) * (1 - seg(t, 1.0, 1.5)) : 0;
+        for (const m of marks) m.material.opacity = 0.9 * mk;
       },
     };
   },
