@@ -545,50 +545,111 @@ const SPELL_FX = {
   },
 
   // ------------------------------ QQE  (แนวกำแพงตามแกน x ของทิศที่เลือก)
+  // Ice Wall (ฉบับอลังการ): เส้นน้ำแข็งวิ่งบนพื้นจากกลางออกไปสองข้าง → กำแพงผลึก 3 แถวระเบิดขึ้นเป็นคลื่นจากกลางออกข้าง
+  //   ผลึกยักษ์ 5 แท่งพุ่งสูงตรงกลางแนว เศษน้ำแข็งกระจาย แสงวาบเย็น จอสั่น พื้นเป็นน้ำแข็ง
+  //   ค้างอยู่: ผลึกเรืองแสงเต้นช้าๆ ประกายวิบวับบนยอด หิมะโปรย ไอเย็นไหลต่ำสองฝั่ง · ตอนลบ: แตกกระจายแล้วจมหาย
   icewall(fx) {
     const T = textures();
-    const ice = C("#bdf1ff"), white = C("#ffffff");
+    const ice = C("#bdf1ff"), white = C("#ffffff"), deep = C("#3fb3ff"), frost = C("#e3f8ff");
     const mat = fx.track(iceMaterial());
     const geo = fx.track(new THREE.CylinderGeometry(0.75, 1, 1, 6));
     const blocks = [];
-    const N = 15;
+    const N = 17;
+    const ROWS = [{ y: -0.09, h: [0.55, 0.85], w: [0.08, 0.12] }, { y: 0.0, h: [0.38, 0.6], w: [0.07, 0.1] }, { y: 0.1, h: [0.16, 0.3], w: [0.05, 0.08] }];
     for (let i = 0; i < N; i++) {
       const x = -1 + (2 * i) / (N - 1);
-      for (let j = 0; j < 2; j++) {
-        const dir = new THREE.Vector3(rand(-0.15, 0.15), rand(-0.25, 0.25), 1);
-        const s = spike(geo, mat, x + rand(-0.04, 0.04), rand(-0.06, 0.06), dir, rand(0.07, 0.11));
-        fx.add(s);
-        blocks.push({ s, h: rand(0.3, 0.55), d: (i / N) * 0.45 + rand(0, 0.05) });
+      for (const r of ROWS) {
+        const dir = new THREE.Vector3(rand(-0.15, 0.15), rand(-0.2, 0.2) + r.y * 1.5, 1);
+        const sp = spike(geo, mat, x + rand(-0.04, 0.04), r.y + rand(-0.03, 0.03), dir, rand(r.w[0], r.w[1]));
+        fx.add(sp);
+        blocks.push({ s: sp, h: rand(r.h[0], r.h[1]), d: 0.25 + Math.abs(x) * 0.45 + rand(0, 0.04), x, y: r.y });
       }
     }
-    const mist = fx.particles(300, { tex: T.smoke, blending: THREE.NormalBlending });
-    const chips = fx.particles(400);
-    const glowLine = fx.add(plane(T.disc, C("#3fb3ff"), 1, 0));
-    glowLine.scale.set(1.15, 0.2, 1);
-    // persist = กำแพงค้างอยู่จนกว่าจะสั่ง release() (fx.endAt ถูกตั้งตอนนั้น)
-    const endAt = () => (fx.endAt != null ? fx.endAt : fx.persist ? Infinity : 3.2);
+    // ผลึกยักษ์กลางแนว
+    for (const x of [-0.78, -0.4, 0, 0.4, 0.78]) {
+      const dir = new THREE.Vector3(rand(-0.08, 0.08), rand(-0.12, 0.05), 1);
+      const sp = spike(geo, mat, x, -0.03, dir, rand(0.14, 0.18));
+      fx.add(sp);
+      blocks.push({ s: sp, h: x === 0 ? 1.35 : rand(0.95, 1.15), d: 0.35 + Math.abs(x) * 0.45, x, y: -0.03, big: true });
+    }
+    const tops = blocks.filter((b) => b.big || b.h > 0.5);
+    const mist = fx.particles(360, { tex: T.smoke, blending: THREE.NormalBlending });
+    const chips = fx.particles(900);
+    const snow = fx.particles(300);
+    const glints = fx.particles(160);
+    const runner = fx.particles(400);
+    const glowLine = fx.add(plane(T.disc, deep, 1, 0)); glowLine.scale.set(1.2, 0.22, 1); glowLine.position.z = 0.006;
+    const frostFloor = fx.add(plane(T.disc, frost, 1, 0, THREE.NormalBlending)); frostFloor.scale.set(1.45, 0.5, 1); frostFloor.position.z = 0.004;
+    const shock = fx.add(plane(T.ring, white, 0.01, 0)); shock.position.z = 0.02;
+    let flashed = false, shattered = false;
+    const endAt = () => (fx.endAt != null ? fx.endAt : fx.persist ? Infinity : 3.6);
     return {
-      get duration() { return endAt() + 0.8; },
+      get duration() { return endAt() + 1.0; },
       update(t) {
         const E = endAt();
+        // เส้นน้ำแข็งวิ่งบนพื้นจากกลางออกสองข้าง (ก่อนกำแพงขึ้น)
+        if (t < 0.75) {
+          const reach = Math.min(1.05, t / 0.6 * 1.05);
+          for (let i = 0; i < 6; i++) {
+            const x = (Math.random() < 0.5 ? -1 : 1) * reach * rand(0.85, 1);
+            runner.emit({ x, y: rand(-0.04, 0.04), z: 0.02, vx: rand(-0.1, 0.1), vy: rand(-0.2, 0.2), vz: rand(0.1, 0.5), ttl: rand(0.3, 0.6), size: rand(0.05, 0.09), size1: 0.01, color: Math.random() < 0.5 ? white : ice });
+          }
+        }
         for (const b of blocks) {
-          const g = easeOutBack(seg(t, b.d, b.d + 0.25));
-          const sink = seg(t, E, E + 0.8);
+          const g = easeOutBack(seg(t, b.d, b.d + (b.big ? 0.32 : 0.22)));
+          const sink = seg(t, E + 0.15, E + 0.9);
           b.s.scale.set(1, Math.max(0.0001, b.h * g * (1 - sink)), 1);
           if (t >= b.d && t < b.d + 0.05) {
-            for (let i = 0; i < 6; i++) {
-              chips.emit({ x: b.s.position.x, y: b.s.position.y, z: 0.05,
-                vx: rand(-0.6, 0.6), vy: rand(-0.6, 0.6), vz: rand(0.8, 2.2), grav: -5,
-                ttl: rand(0.5, 1), size: rand(0.03, 0.06), size1: 0.01, color: Math.random() < 0.5 ? ice : white });
+            for (let i = 0; i < (b.big ? 22 : 6); i++) {
+              chips.emit({ x: b.x, y: b.y, z: 0.05, vx: rand(-0.8, 0.8), vy: rand(-0.8, 0.8), vz: rand(1, b.big ? 3.2 : 2.2), grav: -5,
+                ttl: rand(0.5, 1.1), size: rand(0.03, b.big ? 0.08 : 0.06), size1: 0.01, color: Math.random() < 0.5 ? ice : white });
             }
           }
         }
-        mat.opacity = 0.88 * (1 - seg(t, E + 0.2, E + 0.8));
-        glowLine.material.opacity = (0.4 + (fx.persist ? 0.08 * Math.sin(t * 2) : 0)) * seg(t, 0, 0.4) * (1 - seg(t, E - 0.2, E + 0.8));
-        if (t < E && Math.random() < (fx.persist && t > 3 ? 0.35 : 0.8)) {
-          mist.emit({ x: rand(-1.05, 1.05), y: rand(-0.12, 0.12), z: rand(0, 0.15),
-            vx: rand(-0.05, 0.05), vy: rand(-0.2, 0.2), vz: rand(0.02, 0.12),
-            ttl: rand(1.2, 2), size: rand(0.2, 0.3), size1: 0.55, color: C("#e3f8ff"), alpha: 0.45 });
+        // จังหวะผลึกยักษ์กลางขึ้น: แสงวาบเย็น จอสั่น คลื่นเย็น
+        if (!flashed && t >= 0.4) {
+          flashed = true;
+          if (t < 1) { fx.flash(0.35, 0.4); fx.shake(0.07, 0.35); }   // กำแพงเก่าที่โหลดตอนรีโหลด ไม่ต้องวาบซ้ำ
+          for (let i = 0; i < (t < 1 ? 90 : 0); i++) {
+            const a = rand(0, TAU), sp = rand(0.8, 2.4);
+            chips.emit({ x: 0, y: 0, z: rand(0.1, 0.5), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: rand(0.5, 2), grav: -5, ttl: rand(0.6, 1.1), size: rand(0.04, 0.07), size1: 0.01, color: Math.random() < 0.5 ? white : ice });
+          }
+        }
+        const sk = seg(t, 0.4, 1.3);
+        shock.scale.set(0.2 + 2.6 * easeOut(sk), 0.2 + 1.2 * easeOut(sk), 1); shock.material.opacity = t >= 0.4 ? 0.8 * (1 - sk) : 0;
+        // ผลึกเรืองแสงเต้นช้าๆ ขณะค้าง
+        const fadeOut = 1 - seg(t, E + 0.2, E + 0.9);
+        mat.opacity = (0.86 + (t > 1.5 ? 0.06 * Math.sin(t * 1.6) : 0)) * fadeOut;
+        const lineIn = seg(t, 0, 0.5);
+        glowLine.material.opacity = (0.45 + 0.12 * Math.sin(t * 2)) * lineIn * (1 - seg(t, E - 0.1, E + 0.9));
+        frostFloor.material.opacity = 0.35 * seg(t, 0.2, 1.0) * fadeOut;
+        // แตกกระจายตอนถูกลบ
+        if (!shattered && t >= E) {
+          shattered = true; fx.shake(0.05, 0.3);
+          for (let i = 0; i < 260; i++) {
+            const b = blocks[(Math.random() * blocks.length) | 0];
+            chips.emit({ x: b.x + rand(-0.05, 0.05), y: b.y + rand(-0.05, 0.05), z: rand(0.05, b.h * 0.9), vx: rand(-1.2, 1.2), vy: rand(-1.2, 1.2), vz: rand(0.2, 1.8), grav: -6,
+              ttl: rand(0.5, 1.0), size: rand(0.03, 0.08), size1: 0.01, color: Math.random() < 0.5 ? ice : white });
+          }
+        }
+        if (t < E) {
+          const calm = fx.persist && t > 3;
+          // ไอเย็นไหลต่ำสองฝั่ง
+          if (Math.random() < (calm ? 0.45 : 0.9)) {
+            const side = Math.random() < 0.5 ? -1 : 1;
+            mist.emit({ x: rand(-1.1, 1.1), y: side * rand(0.05, 0.2), z: rand(0, 0.12), vx: rand(-0.05, 0.05), vy: side * rand(0.08, 0.25), vz: rand(0.01, 0.06),
+              ttl: rand(1.4, 2.2), size: rand(0.2, 0.32), size1: 0.6, color: frost, alpha: 0.42 });
+          }
+          // หิมะโปรย
+          if (t > 0.6 && Math.random() < (calm ? 0.5 : 0.9)) {
+            snow.emit({ x: rand(-1.2, 1.2), y: rand(-0.35, 0.35), z: rand(1.2, 1.8), vx: rand(-0.08, 0.08), vy: rand(-0.08, 0.08), vz: -rand(0.25, 0.45), orbit: rand(-0.5, 0.5),
+              ttl: rand(2.5, 3.5), size: rand(0.025, 0.045), size1: 0.02, color: white });
+          }
+          // ประกายวิบวับบนยอดผลึก
+          if (t > 1 && Math.random() < (calm ? 0.35 : 0.6)) {
+            const b = tops[(Math.random() * tops.length) | 0];
+            glints.emit({ x: b.x + rand(-0.03, 0.03), y: b.y + rand(-0.03, 0.03), z: b.h * rand(0.6, 0.95), ttl: rand(0.25, 0.5), size: rand(0.06, 0.1), size1: 0, color: white });
+          }
         }
       },
     };
