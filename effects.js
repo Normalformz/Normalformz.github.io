@@ -1956,9 +1956,10 @@ Object.assign(SPELL_FX, ATTACK_FX);
 // ===============================================================
 //  ฟื้นฟู (เกิดที่เป้า (L,0) · ถ้าลากจากผู้ร่าย จะมีลูกแสงไหลจากผู้ร่ายไปหาเป้าก่อน)
 // ===============================================================
-function healBase(fx, palette) {
+// fit = ย่อแนวราบของเอฟเฟกต์ให้วงหลักบนพื้นมีรัศมี ≈ 1 ช่องเท่ากับเวทรักษาอื่น (ไม่ย่อความสูง)
+function healBase(fx, palette, fit = 1) {
   const L = fx.travel || 0;
-  const tg = new THREE.Group(); tg.position.set(L, 0, 0); fx.root.add(tg);
+  const tg = new THREE.Group(); tg.position.set(L, 0, 0); tg.scale.set(fit, fit, 1); fx.root.add(tg);
   const own = (p) => { fx.root.remove(p.points); tg.add(p.points); return p; };   // อนุภาคหมุนรอบเป้า
   const stream = fx.particles(300);
   const PRE = L >= 0.5 ? Math.min(0.7, 0.25 + L * 0.05) : 0;
@@ -2189,9 +2190,9 @@ const HEAL_FX = {
   divine(fx) {
     const T = textures();
     const gold = C("#ffd65a"), light = C("#fff3c0"), white = C("#ffffff"), green = C("#7dff9a"), lime = C("#c8ff8a"), warm = C("#ffb84a");
-    const b = healBase(fx, [gold, green]);
-    const H = Math.min(8, fx.zCap);
     const R = 1.5;
+    const b = healBase(fx, [gold, green], 1 / R);     // ขนาดบนพื้นเท่าเวทรักษาอื่น
+    const H = Math.min(8, fx.zCap);
     const add = (m, z) => { m.position.z = z; b.tg.add(m); return m; };
     const sigA = add(plane(T.sigil, gold, 0.01, 0), 0.014);
     const sigB = add(plane(T.sigil, green, 0.01, 0), 0.015);
@@ -2321,9 +2322,9 @@ const HEAL_FX = {
   cleanse(fx) {
     const T = textures();
     const aqua = C("#6fe6ff"), white = C("#ffffff"), pale = C("#d2f8ff"), gold = C("#fff0b0"), deep = C("#2aa8e0"), sky = C("#9fd8ff");
-    const b = healBase(fx, [aqua, white]);
-    const H = Math.min(8, fx.zCap);
     const RING = 1.35;                                  // รัศมีวงเสาน้ำ
+    const b = healBase(fx, [aqua, white], 1 / (RING * 1.15));   // วงเวทนอกสุด = รัศมี 1 ช่อง เท่าเวทรักษาอื่น
+    const H = Math.min(8, fx.zCap);
     const add = (m, z) => { m.position.z = z; b.tg.add(m); return m; };
     const sigA = add(plane(T.sigil, aqua, 0.01, 0), 0.014);
     const sigB = add(plane(T.sigil, white, 0.01, 0), 0.015);
