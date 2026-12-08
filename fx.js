@@ -5,7 +5,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { createStage } from "./effects.js";
 import { trackTokens } from "./tokens.js";
-import { wallsFromMeta, SOUND_CH, SOUNDS } from "./spells.js";
+import { wallsFromMeta, SOUND_CH, SOUNDS, SPELLS } from "./spells.js";
 
 const params = new URLSearchParams(location.search);
 const wallsMode = params.get("walls") === "1";
@@ -37,7 +37,10 @@ const follow = (c) => () => (view.ok ? { sx: c.x * view.s + view.x, sy: c.y * vi
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
-  stage.setHoles(trackTokens(OBR, view));   // เอฟเฟกต์อยู่หลังโทเคน
+  // การโจมตีระยะประชิด/ระยะไกล อยู่บนโทเคน · เวทและพื้นที่อื่นๆ อยู่หลังโทเคน
+  const sp = cast && SPELLS.find((x) => x.id === cast.spell);
+  const onTop = !wallsMode && sp && (sp.cat === "melee" || sp.cat === "ranged");
+  if (!onTop) stage.setHoles(trackTokens(OBR, view));
 
   if (wallsMode) {
     const live = {}; // id → handle
