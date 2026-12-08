@@ -2,6 +2,7 @@
 // ย้าย/ปรับขนาดไอเทมด้วยเครื่องมือเลือกของ Owlbear แล้วเอฟเฟกต์ตามไปเอง · ลบไอเทม = เอฟเฟกต์จางหาย
 import OBR from "@owlbear-rodeo/sdk";
 import { createStage } from "../effects.js";
+import { trackTokens } from "../tokens.js";
 import { ZONE_META, isZoneItem, zoneTint } from "./shared.js";
 
 const view = { x: 0, y: 0, s: 1, ok: false };
@@ -21,6 +22,7 @@ function poll() {
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
+  stage.setHoles(trackTokens(OBR, view));   // พื้นที่อยู่หลังโทเคน
   poll();
   const live = {}; // id → { h, key, geo:{x,y,u,visible} }
 

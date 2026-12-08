@@ -3168,9 +3168,44 @@ export function createStage(parent = document.body, zIndex = null) {
   parent.appendChild(flashEl);
   const flashes = [], shakes = [];
 
+  // เจาะรูตรงโทเคน: วาดภาพ 3D ลงผ้าใบ 2D แล้วลบพื้นที่ที่เป็นรูปโทเคนออก → โทเคนของ Owlbear ที่อยู่ข้างใต้โผล่ขึ้นมา
+  // (เอฟเฟกต์จึงดูอยู่ "หลัง" โทเคน และยังเคารพหมอก/การซ่อนของ Owlbear เพราะเราแค่เปิดให้เห็นของจริงข้างใต้)
+  let holesFn = null, out = null, octx = null;
+  function ensureOut() {
+    if (out) return;
+    out = document.createElement("canvas");
+    Object.assign(out.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
+    if (zIndex != null) out.style.zIndex = String(zIndex);
+    parent.insertBefore(out, flashEl);
+    octx = out.getContext("2d");
+    renderer.domElement.style.visibility = "hidden";
+  }
+  function composite() {
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (out.width !== pw || out.height !== ph) { out.width = pw; out.height = ph; }
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.globalCompositeOperation = "source-over";
+    octx.clearRect(0, 0, pw, ph);
+    octx.drawImage(renderer.domElement, 0, 0, pw, ph);
+    let holes = [];
+    try { holes = holesFn() || []; } catch { holes = []; }
+    if (!holes.length) return;
+    octx.globalCompositeOperation = "destination-out";
+    for (const q of holes) {
+      if (!q.img || !q.img.complete || !q.img.naturalWidth) continue;
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      octx.translate(q.x, q.y); octx.rotate(q.rot); octx.scale(q.fx, q.fy);
+      try { octx.drawImage(q.img, -q.ox, -q.oy, q.w, q.h); } catch { /* ignore */ }
+    }
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.globalCompositeOperation = "source-over";
+  }
+
   const effects = [];
   const stage = {
     onIdle: null,
+    // fn() คืนรายการโทเคนบนจอ [{img, x, y, rot(rad), fx, fy(±1), ox, oy, w, h}] (px) ให้เอฟเฟกต์อยู่หลังโทเคน
+    setHoles(fn) { holesFn = fn; if (fn) ensureOut(); },
     get count() { return effects.length; },
 
     // sx, sy = ตำแหน่งบนจอ (px, มุมซ้ายบน), rpx = รัศมีเป็น px, angle = องศา (ตามเข็มนาฬิกาจากทิศตะวันออก)
@@ -3278,7 +3313,7 @@ export function createStage(parent = document.body, zIndex = null) {
       flashEl.style.opacity = String(fa);
     } else if (flashEl.style.opacity !== "0") flashEl.style.opacity = "0";
     // ไม่มีเวทเล่นอยู่ = ไม่ต้องวาด (ประหยัดแบตมือถือ) แต่ล้างจอหนึ่งครั้งหลังเวทสุดท้ายจบ
-    if (effects.length || dirty) renderer.render(scene, camera);
+    if (effects.length || dirty) { renderer.render(scene, camera); if (holesFn) composite(); }
     dirty = effects.length > 0;
     requestAnimationFrame(frame);
   }
