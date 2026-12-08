@@ -3,7 +3,7 @@
 //  - คลิก = ร่ายตรงนั้นด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
 //  - ส่งคำสั่งร่ายให้ทุกคนในห้อง แล้วเปิด overlay โปร่งใสเล่นเอฟเฟกต์ 3D
 import OBR, { buildLine } from "@owlbear-rodeo/sdk";
-import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
+import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_CH, SOUND_POP, SOUNDS, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
 
 const ICON = new URL("/icon.svg", location.origin).href;
 const AIM_COLOR = "#ff8a2a";
@@ -72,6 +72,7 @@ async function castAt(pos, angleOverride, dragDist = 0) {
 
 function play(cast) {
   if (!cast || !cast.id) return;
+  if (SOUNDS[cast.spell]) OBR.broadcast.sendMessage(SOUND_CH, { spell: cast.spell }, { destination: "LOCAL" }).catch(() => {});
   const url = "/fx.html?c=" + encodeURIComponent(JSON.stringify(cast));
   OBR.modal.open({
     id: `th.invoker-fx/fx-${cast.id}`,
@@ -101,6 +102,20 @@ function syncWalls(walls) {
 async function onSceneReady(ready) {
   if (ready) syncWalls(await getWalls(OBR));
   else if (wallsOpen) { wallsOpen = false; clearTimeout(closeTimer); closeTimer = null; OBR.modal.close(WALL_MODAL).catch(() => {}); }
+}
+
+// ---------- หน้าต่างเสียงเล็กๆ มุมขวาล่าง ----------
+// เบราว์เซอร์ยอมให้เล่นเสียงเฉพาะหน้าที่ผู้เล่นเคยกด → ให้ผู้เล่นกด "เปิดเสียง" ในหน้าต่างนี้ 1 ครั้ง แล้วหน้าต่างนี้เป็นตัวเล่นเสียงทั้งหมด
+async function openSoundPopover() {
+  try {
+    const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    await OBR.popover.open({
+      id: SOUND_POP, url: "/sound.html", width: 210, height: 56,
+      anchorReference: "POSITION", anchorPosition: { left: w - 12, top: h - 70 },
+      anchorOrigin: { horizontal: "RIGHT", vertical: "BOTTOM" }, transformOrigin: { horizontal: "RIGHT", vertical: "BOTTOM" },
+      disableClickAway: true,
+    });
+  } catch (e) { console.warn("เปิดหน้าต่างเสียงไม่ได้", e); }
 }
 
 // ---------- การเล็งทิศด้วยการลาก ----------
@@ -194,6 +209,7 @@ OBR.onReady(async () => {
     },
   });
   OBR.broadcast.onMessage(CHANNEL, (event) => play(event.data));
+  openSoundPopover();
   OBR.scene.onReadyChange(onSceneReady);
   OBR.scene.onMetadataChange((m) => syncWalls(wallsFromMeta(m)));
   onSceneReady(await OBR.scene.isReady().catch(() => false));

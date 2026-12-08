@@ -4,6 +4,10 @@ export const MODE_ID = `${EXT_ID}/cast-mode`;
 export const CHANNEL = `${EXT_ID}/cast`;
 export const WALLS_KEY = `${EXT_ID}/walls`;        // Ice Wall ที่ค้างอยู่ เก็บใน metadata ของฉาก
 export const WALL_MODAL = `${EXT_ID}/walls-overlay`;
+export const SOUND_CH = `${EXT_ID}/sound`;          // สั่งเล่นเสียงในเครื่องตัวเอง (background → หน้าต่างเสียง)
+export const SOUND_POP = `${EXT_ID}/sound-popover`;
+// เวทที่มีเสียงประกอบ (ไฟล์ตัดให้จังหวะตรงกับภาพแล้ว)
+export const SOUNDS = { sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85 } };
 
 export async function getWalls(OBR) {
   try {

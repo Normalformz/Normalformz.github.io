@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>เสียง Attack FX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; font-family: "Noto Sans Thai", system-ui, sans-serif; }
+    button { width: 100%; height: 100%; border: 1px solid #5a5376; border-radius: 10px; background: #1b1826; color: #f2eefc; font: inherit; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    button.need { background: #3a2a10; border-color: #ffb84a; color: #ffe2a8; animation: pulse 1.6s infinite; }
+    button.off { color: #9a94b0; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 3px #ffb84a55; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./sound.js"></script>
+</head>
+<body><button id="btn" class="need" type="button">🔇 แตะเพื่อเปิดเสียงเวท</button></body>
+</html>

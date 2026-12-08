@@ -34,20 +34,6 @@ function pollView(stop) {
 }
 const follow = (c) => () => (view.ok ? { sx: c.x * view.s + view.x, sy: c.y * view.s + view.y, rpx: c.r * view.s } : null);
 
-// เสียงประกอบเวท (ตัดไฟล์ให้จังหวะระเบิดตรงกับภาพแล้ว)
-const SOUNDS = {
-  sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85 },
-};
-function playSound(spell) {
-  const s = SOUNDS[spell];
-  if (!s) return;
-  try {
-    const a = new Audio(s.src);
-    a.volume = s.vol;
-    a.play().catch((e) => console.warn("เบราว์เซอร์ไม่ยอมเล่นเสียง", e));
-  } catch { /* ไม่มีเสียงก็ไม่เป็นไร */ }
-}
-
 OBR.onReady(async () => {
   const stage = createStage(document.body);
 
@@ -73,7 +59,6 @@ OBR.onReady(async () => {
   }
 
   if (!cast) { close(); return; }
-  playSound(cast.spell);
   const safety = setTimeout(close, 12000); // กันค้าง
   let done = false;
   stage.onIdle = () => { done = true; clearTimeout(safety); close(); };
