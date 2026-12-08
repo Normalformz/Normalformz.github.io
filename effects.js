@@ -1687,6 +1687,16 @@ const ATTACK_FX = {
     axe.rotation.x = -Math.PI / 2;                 // คมขวานหันลงพื้น
     axe.position.set(0.95 - AXE.headX * SC, 0, -0.13 + AXE.edgeY * SC);
     pivot.add(axe);
+    // ภาพติดตา 2 ชั้นตามหลังขวานตอนเหวี่ยง
+    const ghosts = [0.18, 0.36].map((lag) => {
+      const pg = new THREE.Group(); pg.position.copy(pivot.position); fx.root.add(pg);
+      const ga = buildAxe(fx); ga.rotation.copy(axe.rotation); ga.position.copy(axe.position); pg.add(ga); setOpacity(ga, 0);
+      return { pg, ga, lag };
+    });
+    const swoosh = fx.particles(1600), swooshCore = fx.particles(600), air = fx.particles(200, { tex: T.smoke, blending: THREE.NormalBlending });
+    const chargeGlow = fx.add(plane(T.glow, C("#ffb35c"), 0.01, 0));
+    const blast = fx.add(plane(T.ring, C("#fff2d0"), 0.01, 0)); blast.position.set(L, 0, 0.03);
+    const blast2 = fx.add(plane(T.ring, C("#ffb35c"), 0.01, 0)); blast2.position.set(L, 0, 0.031);
     const edgeLocal = new THREE.Vector3(AXE.headX, AXE.edgeY, 0), tmp = new THREE.Vector3();
     const trail = fx.particles(400);
     const hit = makeImpact(fx, C("#ffcf8a"), { sparks: 60, ring: 1.2, size: 1.2 });
@@ -1712,20 +1722,40 @@ const ATTACK_FX = {
         const up = easeOut(seg(t, 0, 0.18));
         const down = seg(t, 0.22, HIT);
         const pull = easeOut(seg(t, 1.0, 1.25));
-        pivot.rotation.y = -1.6 - 0.35 * up + 1.95 * down * down * down - 0.5 * pull; // เริ่มจากท่ายกค้างไว้
-        if (t > 0.22 && t < HIT + 0.02) {
-          fx.root.updateMatrixWorld(true);
-          tmp.copy(edgeLocal); axe.localToWorld(tmp); fx.root.worldToLocal(tmp);
-          for (let i = 0; i < 6; i++) {
-            trail.emit({ x: tmp.x + rand(-0.05, 0.05), y: tmp.y + rand(-0.12, 0.12), z: tmp.z, ttl: rand(0.15, 0.28),
-              size: rand(0.05, 0.09), size1: 0, color: Math.random() < 0.5 ? C("#ffffff") : C("#ffb35c") });
+        const rotAt = (tt) => { const u = easeOut(seg(tt, 0, 0.18)), dn = seg(tt, 0.22, HIT), pl = easeOut(seg(tt, 1.0, 1.25)); return -1.6 - 0.35 * u + 1.95 * dn * dn * dn - 0.5 * pl; };
+        pivot.rotation.y = rotAt(t); // เริ่มจากท่ายกค้างไว้
+        // จังหวะง้างสุด: คมขวานเรืองแสงสะสมแรง
+        fx.root.updateMatrixWorld(true);
+        tmp.copy(edgeLocal); axe.localToWorld(tmp); fx.root.worldToLocal(tmp);
+        const ch = seg(t, 0.1, 0.22) * (1 - seg(t, HIT, HIT + 0.05));
+        chargeGlow.position.copy(tmp); chargeGlow.scale.setScalar(0.15 + 0.35 * ch); chargeGlow.material.opacity = 0.9 * ch;
+        // ภาพติดตาตามหลังตอนเหวี่ยงลง
+        const swing = t > 0.22 && t < HIT + 0.06;
+        for (const g of ghosts) {
+          g.pg.rotation.y = swing ? Math.max(rotAt(0.22), rotAt(t) - g.lag * seg(t, 0.22, 0.3)) : rotAt(t);
+          setOpacity(g.ga, swing ? (g.lag < 0.3 ? 0.4 : 0.2) * (1 - seg(t, HIT, HIT + 0.06)) : 0);
+        }
+        if (swing) {
+          // แรงเหวี่ยง: ทางแสงหนาเป็นแนวโค้งตามคมขวาน (ขอบนอกส้ม แกนกลางขาว)
+          for (let i = 0; i < 24; i++) {
+            const sp = rand(-0.18, 0.18);
+            swoosh.emit({ x: tmp.x + rand(-0.06, 0.06), y: tmp.y + sp, z: tmp.z + rand(-0.04, 0.04), ttl: rand(0.22, 0.4),
+              size: rand(0.08, 0.16), size1: 0.01, color: Math.random() < 0.35 ? C("#ffffff") : Math.random() < 0.6 ? C("#ffb35c") : C("#ff7a2a") });
           }
+          for (let i = 0; i < 8; i++) swooshCore.emit({ x: tmp.x, y: tmp.y + rand(-0.08, 0.08), z: tmp.z, ttl: rand(0.12, 0.2), size: rand(0.1, 0.16), size1: 0.02, color: C("#fff6e0") });
+          // ลมถูกผลักไปข้างหน้า
+          if (Math.random() < 0.7) air.emit({ x: tmp.x, y: tmp.y + rand(-0.25, 0.25), z: Math.max(0.05, tmp.z), vx: rand(1.5, 2.8), vy: rand(-0.4, 0.4), vz: -0.2, drag: 2.5, ttl: rand(0.35, 0.6), size: 0.14, size1: 0.4, color: C("#e8dccb"), alpha: 0.3 });
         }
         setOpacity(axe, 1 - seg(t, 1.2, 1.5));
         if (!fired && t >= HIT) {
           fired = true;
           hit.fire(L, 0, 0.04, t);
-          fx.shake(0.22, 0.42); fx.flash(0.18, 0.18);
+          fx.shake(0.3, 0.5); fx.flash(0.28, 0.22);
+          // คลื่นลมกระแทกพื้นแผ่ออก + ฝุ่นถูกพัดกระจาย
+          for (let i = 0; i < 30; i++) {
+            const a = rand(0, TAU);
+            air.emit({ x: L, y: 0, z: 0.04, vx: Math.cos(a) * rand(1.8, 3), vy: Math.sin(a) * rand(1.8, 3), vz: 0.1, drag: 3, ttl: rand(0.4, 0.7), size: 0.16, size1: 0.5, color: C("#d8cdbb"), alpha: 0.35 });
+          }
           for (let i = 0; i < 24; i++) {
             const a = rand(0, TAU);
             dust.emit({ x: L + Math.cos(a) * 0.1, y: Math.sin(a) * 0.1, z: 0.03, vx: Math.cos(a) * 1.1, vy: Math.sin(a) * 1.1, vz: 0.25,
@@ -1743,6 +1773,9 @@ const ATTACK_FX = {
           }
         }
         hit.update(t);
+        const bk = seg(t, HIT, HIT + 0.45), bk2 = seg(t, HIT + 0.06, HIT + 0.6);
+        blast.scale.setScalar(0.2 + 1.8 * easeOut(bk)); blast.material.opacity = fired ? 0.9 * (1 - bk) : 0;
+        blast2.scale.setScalar(0.2 + 2.6 * easeOut(bk2)); blast2.material.opacity = fired ? 0.6 * (1 - bk2) : 0;
         const ck = fired ? easeOut(seg(t, HIT, HIT + 0.1)) * (1 - seg(t, 1.3, 1.8)) : 0;
         cracks.forEach(({ c, len, w }) => { c.scale.set(len / 2, w, 1); c.material.opacity = 0.8 * ck; });
         const gl = seg(t, HIT, HIT + 0.5);
