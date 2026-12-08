@@ -54,8 +54,19 @@ async function pick(id) {
     $("status").textContent = `พร้อมร่าย ${s.en}: ${s.aim === "bolt" ? "ลากจากผู้ร่ายไปเป้า" : "แตะที่เป้า หรือลากจากผู้ร่ายไปจุดที่ต้องการ"}`;
   } catch { $("status").textContent = "เปิดฉากก่อน แล้วลองเลือกเวทอีกครั้ง"; }
 }
-$("mult").value = String(loadMult()); $("multVal").textContent = loadMult() + "×";
-$("mult").addEventListener("input", (e) => { const v = +e.target.value; saveMult(v); $("multVal").textContent = v + "×"; });
+// ปุ่มเพิ่ม/ลดขนาดเวท (0.5× – 3×, ทีละ 0.25) + ปุ่มลัด
+const PRESETS = [1, 1.5, 2, 3];
+function renderMult() {
+  const v = loadMult();
+  $("multVal").textContent = v + "×";
+  $("minus").disabled = v <= 0.5; $("plus").disabled = v >= 3;
+  $("presets").innerHTML = PRESETS.map((p) => `<button type="button" data-p="${p}" class="${p === v ? "on" : ""}">${p}×</button>`).join("");
+  $("presets").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setMult(+b.dataset.p)));
+}
+function setMult(v) { saveMult(Math.max(0.5, Math.min(3, Math.round(v * 4) / 4))); renderMult(); }
+$("minus").addEventListener("click", () => setMult(loadMult() - 0.25));
+$("plus").addEventListener("click", () => setMult(loadMult() + 0.25));
+renderMult();
 $("q").addEventListener("input", (e) => { q = e.target.value; renderRows(); });
 renderCls(); renderLv(); renderRows();
 OBR.onReady(() => {});
