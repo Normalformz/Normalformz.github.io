@@ -3298,10 +3298,12 @@ const pick3 = (cs) => (Math.random() < 0.3 ? cs[0] : Math.random() < 0.65 ? cs[1
 
 // ระเบิดตามธาตุตรงจุด x (ใช้ร่วมกันทุกแม่แบบ)
 function elementHit(fx, el, size = 1) {
-  size *= 1.35;                                                   // ขยายให้เห็นชัด
+  size *= 1.7;                                                    // ขยายให้เห็นชัด
   const T = textures(), cs = elc(el);
   const hit = makeImpact(fx, cs[1], { sparks: Math.round(60 * size), ring: 1, size });
   const rune = fx.add(plane(T.sigil, cs[1], 0.01, 0)), bloom = fx.add(plane(T.glow, cs[1], 0.01, 0));
+  const ring2 = fx.add(plane(T.ring, cs[2], 0.01, 0)), decal = fx.add(plane(T.disc, cs[2], 0.01, 0));
+  const column = fx.add(beam(cs[1], 0)); column.scale.set(0.001, 0.001, 1.8);
   const ps = fx.particles(260), cloud = fx.particles(60, { tex: T.smoke, blending: THREE.NormalBlending });
   const bolts = el === "lightning" ? [0, 1, 2].map(() => { const b = new Bolt(cs[1], 8); b.line.material.opacity = 0; fx.add(b.line); return b; }) : [];
   let t0 = -1, X = 0, Y = 0, Z = 0;
@@ -3310,8 +3312,9 @@ function elementHit(fx, el, size = 1) {
     fire(x, y, z, t) {
       t0 = t; X = x; Y = y; Z = z; hit.fire(x, y, z, t);
       rune.position.set(x, y, 0.015); bloom.position.set(x, y, z + 0.02);
-      fx.flash(0.12 * size, 0.18);
-      const n = Math.round(90 * size);
+      ring2.position.set(x, y, 0.025); decal.position.set(x, y, 0.009); column.position.set(x, y, 0);
+      fx.flash(0.18 * size, 0.22);
+      const n = Math.round(130 * size);
       for (let i = 0; i < n; i++) {
         const an = rand(0, TAU), sp = rand(0.4, 1.6) * size;
         const o = { x, y, z, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, vz: rand(0.3, 1.4) * size, ttl: rand(0.35, 0.8), size: rand(0.04, 0.09) * size, size1: 0.01, color: pick3(cs) };
@@ -3335,6 +3338,11 @@ function elementHit(fx, el, size = 1) {
       rune.scale.setScalar(0.35 * size * (0.6 + 0.6 * easeOut(rk))); rune.rotation.z = t * 2; rune.material.opacity = t0 < 0 ? 0 : 0.85 * (1 - rk);
       const bk = t0 < 0 ? 0 : seg(t, t0, t0 + 0.45);
       bloom.scale.setScalar(0.5 * size * (0.4 + easeOut(bk))); bloom.material.opacity = t0 < 0 ? 0 : 0.8 * (1 - bk);
+      const r2 = t0 < 0 ? 0 : seg(t, t0 + 0.06, t0 + 0.7);
+      ring2.scale.setScalar(0.1 + 1.1 * size * easeOut(r2)); ring2.material.opacity = t0 < 0 ? 0 : 0.75 * (1 - r2);
+      decal.scale.setScalar(0.45 * size); decal.material.opacity = t0 < 0 ? 0 : 0.35 * Math.min(1, (t - t0) * 8) * (1 - seg(t, t0 + 0.5, t0 + 1.4));
+      const ck = t0 < 0 ? 0 : seg(t, t0, t0 + 0.12), cf = t0 < 0 ? 0 : 1 - seg(t, t0 + 0.15, t0 + 0.6);
+      column.scale.set(0.18 * size * ck + 0.001, 0.18 * size * ck + 0.001, 1.8); column.material.opacity = 0.7 * ck * cf;
       for (const bo of bolts) {
         if (t0 < 0 || t > t0 + 0.45) { bo.line.material.opacity = 0; continue; }
         if (Math.random() < 0.5) {
@@ -3368,19 +3376,28 @@ function spBolt(fx, el, o = {}) {
   const halo = fx.add(plane(T.glow, cs[2], 0.5, 0));
   const A = new THREE.Vector3(from, 0, Z), B = new THREE.Vector3(to, 0, Z);
   let fired = false;
+  const CH = 0.25;                                               // ช่วงรวมพลังก่อนปล่อย
+  const charge = fx.particles(400);
   return {
-    duration: FLY + 1.3,
+    duration: CH + FLY + 1.4,
     update(t) {
-      const ck = easeOut(seg(t, 0, 0.15)), cf = 1 - seg(t, FLY + 0.1, FLY + 0.6);
+      // รวมพลัง: ประกายหมุนวนเข้าหามือผู้ร่าย
+      if (t < CH) for (let i = 0; i < 10; i++) {
+        const a = rand(0, TAU), r = rand(0.4, 0.8);
+        charge.emit({ x: from + Math.cos(a) * r, y: Math.sin(a) * r, z: Z + rand(-0.1, 0.2), vx: -Math.cos(a) * r * 4, vy: -Math.sin(a) * r * 4, orbit: 5, ttl: 0.22, size: rand(0.05, 0.09), size1: 0.01, color: pick3(cs) });
+      }
+      t -= CH;
+      const ck = easeOut(seg(t, -CH, 0.1)), cf = 1 - seg(t, FLY + 0.1, FLY + 0.6);
       castRune.scale.setScalar(0.45 * ck); castRune.rotation.z = -t * 3; castRune.material.opacity = from === 0 ? 0.9 * ck * cf : 0;
-      castGlow.scale.setScalar(0.35 * ck * (1 + 0.2 * Math.sin(t * 30))); castGlow.material.opacity = from === 0 ? 0.8 * ck * cf : 0;
+      castGlow.scale.setScalar(0.5 * ck * (1 + 0.2 * Math.sin(t * 30))); castGlow.material.opacity = from === 0 ? 0.8 * ck * cf : 0;
+      if (t < 0) { head.material.opacity = 0; core.material.opacity = 0; return; }
       if (style === "orb") {
         const k = Math.min(1, t / FLY), x = from + (to - from) * k, z = Z + Math.sin(k * Math.PI) * 0.15 * dist * 0.1;
         const on = k < 1 ? 1 : 0;
         head.position.set(x, 0, z); core.position.set(x, 0, z + 0.01);
         head.material.opacity = 0.95 * on; core.material.opacity = on;
-        head.scale.setScalar(0.38 * (o.size || 1) * (1 + 0.15 * Math.sin(t * 40))); core.scale.setScalar(0.16 * (o.size || 1));
-        halo.position.set(x, 0, z - 0.01); halo.scale.setScalar(0.7 * (o.size || 1)); halo.material.opacity = 0.45 * on;
+        head.scale.setScalar(0.5 * (o.size || 1) * (1 + 0.15 * Math.sin(t * 40))); core.scale.setScalar(0.2 * (o.size || 1));
+        halo.position.set(x, 0, z - 0.01); halo.scale.setScalar(1.0 * (o.size || 1)); halo.material.opacity = 0.45 * on;
         if (on) for (let i = 0; i < 14; i++) trail.emit({ x: x - rand(0, 0.2), y: rand(-0.07, 0.07), z: z + rand(-0.06, 0.06), vx: -rand(0.3, 1.2), vy: rand(-0.2, 0.2), vz: el === "fire" ? rand(0.3, 0.8) : rand(-0.1, 0.1), ttl: rand(0.2, 0.45), size: rand(0.09, 0.18) * (o.size || 1), size1: 0.01, color: pick3(cs) });
       } else if (style === "spray") {
         if (t < FLY + 0.2) for (let i = 0; i < 22; i++) {
@@ -3391,7 +3408,8 @@ function spBolt(fx, el, o = {}) {
         // ray / beam: ลำแสงพุ่งถึงทันที ค้างสั้นๆ แล้วจาง
         const k = easeOut(seg(t, 0, 0.1)), f = 1 - seg(t, 0.3, 0.55);
         const len = dist * k, mid = from + len / 2;
-        const w = style === "beam" ? 0.16 : 0.11;
+        const w = style === "beam" ? 0.22 : 0.15;
+        halo.position.set(mid, 0, 0.012); halo.scale.set(Math.max(0.001, len / 2 + 0.2), w * 2.2, 1); halo.material.opacity = 0.35 * f;
         beamO.position.x = mid; beamO.scale.set(Math.max(0.001, len / 2), w * (1 + 0.2 * Math.sin(t * 50)), 1); beamO.material.opacity = 0.9 * f;
         beamI.position.x = mid; beamI.scale.set(Math.max(0.001, len / 2), w * 0.35, 1); beamI.material.opacity = f;
         for (const cr of cracks) { if (t < 0.5 && Math.random() < 0.6) { B.set(from + len, 0, Z); cr.set(A, B, 0.04); } cr.line.material.opacity = f; }
@@ -3414,7 +3432,7 @@ function spTouch(fx, el) {
   const ring2 = fx.add(plane(T.sigil, cs[2], 0.9, 0)); ring2.position.set(X, 0, 0.015);
   const glow = fx.add(plane(T.glow, cs[1], 0.4, 0)); glow.position.set(X, 0, 0.32);
   const gather = fx.particles(500);
-  const hit = elementHit(fx, el, 1.3);
+  const hit = elementHit(fx, el, 1.5);
   const HIT = 0.3; let fired = false;
   return {
     duration: 1.3,
@@ -3452,8 +3470,8 @@ function spBurst(fx, el) {
       if (!popped && t >= POP) {
         popped = true; fx.shake(0.05, 0.2);
         fx.flash(0.15, 0.2);
-        for (let i = 0; i < 320; i++) {
-          const a = rand(0, TAU), sp = rand(0.5, 1.3) * R * 2.4;
+        for (let i = 0; i < 450; i++) {
+          const a = rand(0, TAU), sp = rand(0.5, 1.3) * R * 2.6;
           drops.emit({ x: X, y: 0, z: 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.5, 2), grav: -7, ttl: rand(0.35, 0.6), size: rand(0.04, 0.08), size1: 0.02, color: pick3(cs), alpha: 1 });
         }
         for (let i = 0; i < 12; i++) { const a = rand(0, TAU); smoke.emit({ x: X + Math.cos(a) * 0.3 * R, y: Math.sin(a) * 0.3 * R, z: 0.05, vz: 0.25, ttl: rand(0.9, 1.4), size: 0.2 * R, size1: 0.5 * R, color: cs[2], alpha: 0.35 }); }
@@ -3483,8 +3501,8 @@ function spPillar(fx, el) {
       const mk = easeOut(seg(t, 0, HIT)), mf = 1 - seg(t, 0.9, 1.4);
       mark.scale.setScalar(0.85 * mk); mark.rotation.z = t * 2; mark.material.opacity = 0.8 * mk * mf;
       const dk = seg(t, HIT - 0.12, HIT), df = 1 - seg(t, HIT + 0.2, HIT + 0.8);
-      col.scale.set(0.42 * dk + 0.001, 0.42 * dk + 0.001, H); col.material.opacity = 0.85 * dk * df;
-      coreB.scale.set(0.16 * dk + 0.001, 0.16 * dk + 0.001, H); coreB.material.opacity = dk * df;
+      col.scale.set(0.56 * dk + 0.001, 0.56 * dk + 0.001, H); col.material.opacity = 0.85 * dk * df;
+      coreB.scale.set(0.22 * dk + 0.001, 0.22 * dk + 0.001, H); coreB.material.opacity = dk * df;
       if (t > HIT - 0.05 && t < HIT + 0.8) for (let i = 0; i < 16; i++) {
         const a = rand(0, TAU), r = rand(0, 0.38);
         flames.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.02, vz: rand(0.8, 1.8), ttl: rand(0.35, 0.7), size: rand(0.1, 0.18), size1: 0.02, color: pick3(cs) });
@@ -3506,7 +3524,7 @@ function spMind(fx, el) {
   return {
     duration: 1.5,
     update(t) {
-      rings.forEach((m, i) => { const k = seg(t, i * 0.18, i * 0.18 + 0.55); m.scale.setScalar(0.05 + 1.3 * easeOut(k)); m.material.opacity = k > 0 ? 0.95 * (1 - k) : 0; });
+      rings.forEach((m, i) => { const k = seg(t, i * 0.18, i * 0.18 + 0.55); m.scale.setScalar(0.05 + 1.8 * easeOut(k)); m.material.opacity = k > 0 ? 0.95 * (1 - k) : 0; });
       glow.scale.setScalar(0.7 + 0.2 * Math.sin(t * 20)); glow.material.opacity = 0.75 * (1 - seg(t, 0.4, 1.0)) * seg(t, 0, 0.1);
       if (t < 0.7 && Math.random() < 0.95) for (let i = 0; i < 9; i++) {
         const a = rand(0, TAU), sp = rand(1, 2);
@@ -3526,7 +3544,7 @@ function spBuff(fx, el, motif) {
   const halo = fx.add(plane(T.ring, cs[0], 0.01, 0)); halo.position.set(X, 0, 0.5);
   const orb = fx.add(plane(T.glow, cs[0], 0.01, 0)); orb.position.set(X, 0, 0.7);
   const motes = fx.particles(900), extra = fx.particles(500);
-  const column = fx.add(beam(cs[1], 0)); column.position.x = X; column.scale.set(0.001, 0.001, 1.6);
+  const column = fx.add(beam(cs[1], 0)); column.position.x = X; column.scale.set(0.001, 0.001, 2.4);
   const pulse = fx.add(plane(T.ring, cs[0], 0.01, 0)); pulse.position.set(X, 0, 0.02);
   const lines = motif === "cross" ? [0, 1, 2, 3].map((i) => { const m = fx.add(plane(T.glow, cs[2], 1, 0)); m.userData.a = i * Math.PI / 2; m.position.z = 0.4; return m; }) : [];
   const DUR = motif === "orb" ? 3.2 : motif === "tremor" ? 1.6 : 2.0;
@@ -3536,8 +3554,9 @@ function spBuff(fx, el, motif) {
       const k = easeOut(seg(t, 0, 0.35)), f = 1 - seg(t, DUR - 0.8, DUR - 0.2);
       sig.scale.setScalar(0.85 * k); sig.rotation.z = t * 1.2; sig.material.opacity = 0.9 * k * f;
       const cl = easeOut(seg(t, 0.05, 0.35));
-      column.scale.set(0.3 * cl + 0.001, 0.3 * cl + 0.001, 1.6); column.material.opacity = 0.45 * cl * (1 - seg(t, 0.5, 1.3));
-      const pk = seg(t, 0.1, 0.7); pulse.scale.setScalar(0.2 + 1.1 * easeOut(pk)); pulse.material.opacity = 0.8 * (1 - pk);
+      column.scale.set(0.45 * cl + 0.001, 0.45 * cl + 0.001, 2.4); column.material.opacity = 0.65 * cl * (1 - seg(t, 0.6, 1.5));
+      if (t > 0.05 && t < 0.1) fx.flash(0.12, 0.2);
+      const pk = seg(t, 0.1, 0.7); pulse.scale.setScalar(0.2 + 1.6 * easeOut(pk)); pulse.material.opacity = 0.8 * (1 - pk);
       halo.scale.setScalar(0.3 + 0.08 * Math.sin(t * 5)); halo.material.opacity = motif === "shield" || motif === "eye" ? 0.7 * k * f : 0;
       halo.position.z = motif === "shield" ? 0.35 : 0.75;
       if (t < DUR - 0.8) for (let i = 0; i < 4; i++) {
