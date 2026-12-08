@@ -2182,11 +2182,11 @@ const HEAL_FX = {
   },
 
   // ชำระล้าง: น้ำใสหมุนเป็นเกลียวรอบเป้า ดูดเอาหมอกม่วงดำออกไปแล้วสลายบนฟ้า วงน้ำกระเซ็น
-  // พรแห่งสวรรค์ (รักษาขั้นสูงสุด):
-  //  1) วงเวททอง-เขียวกว้าง แสงจากรอบทิศไหลวนเข้าหาเป้า พื้นเต้นเป็นจังหวะหัวใจ
-  //  2) วงแหวนแสง 3 วงลอยขึ้นรอบตัวพร้อมหดเข้า สัญลักษณ์ + ยักษ์ก่อตัวเหนือหัว ใบไม้แสงหมุนขึ้น ลำแสงค่อยๆ หนาขึ้น
-  //  3) จุดสูงสุด: แสงวาบหนัก จอสั่น ลำแสงสวรรค์ใหญ่ รังสีแสงแผ่ 16 เส้นหมุน คลื่น 5 ชั้น ระเบิดประกายทอง-เขียว
-  //  4) สัญลักษณ์ + ลอยกระจายขึ้นฟ้า ประกายลอยค้าง วงแสงจางช้าๆ
+  // รักษาขั้นสูง (สั้น กระชับ แต่หนัก ~3.4 วิ):
+  //  1) วงเวททอง-เขียว 3 ชั้นกางพรึบ แสงจากรอบทิศพุ่งเข้าหาเป้า หัวใจเต้นเร็วขึ้นเรื่อยๆ
+  //  2) วงแหวนแสงพุ่งขึ้นรอบตัวรัวๆ สัญลักษณ์ + ยักษ์ก่อตัวเหนือหัว ใบไม้แสงหมุนขึ้น
+  //  3) ระเบิดคู่ (ตุ้บ-ตุ้บ แบบหัวใจ): ลำแสงสวรรค์ รังสี 2 ชั้น 24 เส้น คลื่น 5+3 ชั้น ประกายทอง-เขียวมหาศาล
+  //  4) สัญลักษณ์ + 18 อันกระจายพุ่งขึ้นฟ้า
   divine(fx) {
     const T = textures();
     const gold = C("#ffd65a"), light = C("#fff3c0"), white = C("#ffffff"), green = C("#7dff9a"), lime = C("#c8ff8a"), warm = C("#ffb84a");
@@ -2210,26 +2210,32 @@ const HEAL_FX = {
       const m = plane(T.glow, i % 2 ? light : gold, 1, 0); m.scale.set(0.001, 0.001, 1);
       const piv = new THREE.Group(); piv.rotation.z = (i / 16) * TAU; piv.add(m); rays.add(piv); return m;
     });
+    const rays2 = new THREE.Group(); rays2.position.z = 0.06; b.tg.add(rays2);
+    const ray2Meshes = Array.from({ length: 8 }, (_, i) => {
+      const m = plane(T.glow, white, 1, 0); m.scale.set(0.001, 0.001, 1);
+      const piv = new THREE.Group(); piv.rotation.z = (i / 8) * TAU + 0.2; piv.add(m); rays2.add(piv); return m;
+    });
+    const waves2 = [light, green, white].map((c, i) => add(plane(T.ring, c, 0.01, 0), 0.04 + i * 0.001));
     const waves = [white, gold, green, light, warm].map((c, i) => add(plane(T.ring, c, 0.01, 0), 0.03 + i * 0.001));
-    const crosses = Array.from({ length: 14 }, (_, i) => {
+    const crosses = Array.from({ length: 18 }, (_, i) => {
       const c = plusMesh(fx, i % 2 ? 0xffe58a : 0x8dffaa, rand(0.14, 0.24)); b.tg.add(c);
-      const a = (i / 14) * TAU + rand(-0.15, 0.15);
+      const a = (i / 18) * TAU + rand(-0.15, 0.15);
       return { c, a, sp: rand(0.6, 1.2), up: rand(0.6, 1.1), d: rand(0, 0.25) };
     });
-    const inflow = b.own(fx.particles(1200));
-    const leaves = b.own(fx.particles(900));
-    const sparks = b.own(fx.particles(900));
+    const inflow = b.own(fx.particles(1600));
+    const leaves = b.own(fx.particles(1200));
+    const sparks = b.own(fx.particles(1600));
     const motes = b.own(fx.particles(500));
-    const T0 = b.PRE, PEAK = 2.8, END = 5.8;
-    let burst = false;
+    const T0 = b.PRE, PEAK = 1.45, END = 3.4, PEAK2 = PEAK + 0.32;
+    let burst = false, burst2 = false;
     return {
       duration: T0 + END,
       update(t) {
         b.flow(t);
         const lt = t - T0; if (lt < 0) return;
-        const open = easeOut(seg(lt, 0, 0.7)), close = 1 - seg(lt, PEAK + 1.6, END - 0.2);
-        const charge = seg(lt, 0.6, PEAK);
-        const beat = Math.pow(Math.max(0, Math.sin(lt * Math.PI * (2 + 2 * charge))), 6);   // จังหวะหัวใจ เร็วขึ้นเรื่อยๆ
+        const open = easeOut(seg(lt, 0, 0.35)), close = 1 - seg(lt, PEAK + 1.1, END - 0.1);
+        const charge = seg(lt, 0.3, PEAK);
+        const beat = Math.pow(Math.max(0, Math.sin(lt * Math.PI * (3 + 4 * charge))), 6);   // จังหวะหัวใจ เร็วขึ้นเรื่อยๆ
         sigA.scale.setScalar(2 * R * open); sigA.rotation.z = lt * 0.45; sigA.material.opacity = (0.5 + 0.4 * charge + 0.1 * beat) * close;
         sigB.scale.setScalar(2 * R * 0.66 * open); sigB.rotation.z = -lt * 0.8; sigB.material.opacity = (0.4 + 0.45 * charge) * close;
         sigC.scale.setScalar(2 * R * 0.34 * open); sigC.rotation.z = lt * 1.5; sigC.material.opacity = (0.3 + 0.6 * charge) * close;
@@ -2237,74 +2243,89 @@ const HEAL_FX = {
         beatRing.scale.setScalar(0.4 + 2 * R * beat); beatRing.material.opacity = lt < PEAK ? 0.6 * beat * open : 0;
         // แสงไหลวนเข้าหาเป้าจากรอบทิศ
         if (lt < PEAK) {
-          for (let i = 0; i < 6; i++) {
-            const a = rand(0, TAU), r = rand(2.2, 3.2), sp = rand(1.8, 2.6);
+          for (let i = 0; i < 11; i++) {
+            const a = rand(0, TAU), r = rand(2.2, 3.2), sp = rand(2.8, 3.8);
             inflow.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.05, 0.9), vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, vz: rand(0, 0.4), orbit: 1.6,
               ttl: r / sp * 0.9, size: rand(0.05, 0.09), size1: 0.02, color: Math.random() < 0.55 ? gold : Math.random() < 0.6 ? light : green });
           }
         }
         // วงแหวนแสงลอยขึ้นรอบตัวพร้อมหดเข้า (วนซ้ำ)
         halos.forEach((m, i) => {
-          const ph = ((lt * 0.8 + i / 3) % 1);
-          const on = lt > 0.6 && lt < PEAK + 0.1 ? 1 : 0;
+          const ph = ((lt * 1.7 + i / 3) % 1);
+          const on = lt > 0.25 && lt < PEAK + 0.05 ? 1 : 0;
           m.position.z = 0.1 + ph * 2.4; m.scale.setScalar((1.25 - 0.75 * ph) * open); m.rotation.z = lt * (i % 2 ? -1.5 : 1.5);
           m.material.opacity = on * 0.85 * Math.sin(ph * Math.PI);
         });
         // สัญลักษณ์ + ยักษ์เหนือหัว
-        const pk = easeOut(seg(lt, 0.9, 1.8)), pf = 1 - seg(lt, PEAK + 0.15, PEAK + 0.6);
+        const pk = easeOut(seg(lt, 0.35, 0.95)), pf = 1 - seg(lt, PEAK2, PEAK2 + 0.35);
         const ps = (0.55 + 0.25 * charge + 0.12 * beat) * pk;
         bigPlus.scale.setScalar(Math.max(0.001, ps)); bigPlus.position.z = 1.4 + 0.3 * pk + 0.05 * Math.sin(lt * 3);
         bigPlus.userData.mat.opacity = 0.95 * pk * pf;
         plusGlow.position.z = bigPlus.position.z - 0.01; plusGlow.scale.setScalar(0.9 * ps * (1 + 0.3 * beat)); plusGlow.material.opacity = 0.6 * pk * pf;
         // ใบไม้แสงหมุนขึ้น
-        if (lt > 0.5 && lt < PEAK) {
-          for (let i = 0; i < 5; i++) {
+        if (lt > 0.2 && lt < PEAK) {
+          for (let i = 0; i < 9; i++) {
             const a = rand(0, TAU), r = rand(0.3, 1.1);
             leaves.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.03, vz: rand(0.9, 1.7), orbit: rand(2.5, 3.5),
               vx: -Math.cos(a) * 0.15, vy: -Math.sin(a) * 0.15, ttl: rand(0.9, 1.4), size: rand(0.06, 0.11), size1: 0.01, color: Math.random() < 0.5 ? green : Math.random() < 0.5 ? lime : gold });
           }
         }
         // ลำแสง: บางตอนชาร์จ แล้วหนามากตอนจุดสูงสุด
-        const ck = seg(lt, 0.5, PEAK), cf = 1 - seg(lt, PEAK + 0.6, PEAK + 1.8);
-        const swell = 1 + 1.4 * Math.max(0, 1 - Math.abs(lt - PEAK) * 2.5);
+        const ck = seg(lt, 0.25, PEAK), cf = 1 - seg(lt, PEAK2 + 0.3, PEAK2 + 1.2);
+        const swell = 1 + 1.6 * Math.max(Math.max(0, 1 - Math.abs(lt - PEAK) * 3), 0.8 * Math.max(0, 1 - Math.abs(lt - PEAK2) * 3));
         const rad = (0.12 + 0.35 * ck) * (lt >= PEAK - 0.15 ? swell : 1);
         colO.scale.set(rad, rad, H); colI.scale.set(rad * 0.42, rad * 0.42, H);
         colO.material.opacity = (0.3 + 0.35 * ck) * cf * open; colI.material.opacity = (0.5 + 0.45 * ck) * cf * open;
         crown.scale.setScalar((0.7 + 1.8 * ck) * (lt >= PEAK ? swell : 1)); crown.material.opacity = (0.25 + 0.4 * ck) * cf * open;
         // จุดสูงสุด
         if (!burst && lt >= PEAK) {
-          burst = true; fx.flash(0.85, 0.7); fx.shake(0.16, 0.5);
-          for (let i = 0; i < 380; i++) {
+          burst = true; fx.flash(0.8, 0.45); fx.shake(0.14, 0.35);
+          for (let i = 0; i < 520; i++) {
             const a = rand(0, TAU), sp = rand(1, 4);
             sparks.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: rand(0.2, 1.4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.2, 2.2), drag: 0.9,
               ttl: rand(0.8, 1.5), size: rand(0.06, 0.13), size1: 0, color: Math.random() < 0.45 ? gold : Math.random() < 0.5 ? light : Math.random() < 0.6 ? green : white });
           }
-          for (let i = 0; i < 200; i++) {
+          for (let i = 0; i < 260; i++) {
             const a = rand(0, TAU), sp = rand(0.1, 0.6);
             sparks.emit({ x: rand(-0.2, 0.2), y: rand(-0.2, 0.2), z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(3.5, 6.5), drag: 0.4,
               ttl: rand(0.9, 1.5), size: rand(0.07, 0.12), size1: 0, color: Math.random() < 0.6 ? light : gold });
           }
         }
+        // ระเบิดลูกที่ 2 (จังหวะหัวใจ ตุ้บ-ตุ้บ)
+        if (!burst2 && lt >= PEAK2) {
+          burst2 = true; fx.flash(0.9, 0.55); fx.shake(0.18, 0.4);
+          for (let i = 0; i < 420; i++) {
+            const a = rand(0, TAU), sp = rand(2, 5);
+            sparks.emit({ x: Math.cos(a) * 0.4, y: Math.sin(a) * 0.4, z: rand(0.1, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.4, 1.6), drag: 1.3,
+              ttl: rand(0.6, 1.1), size: rand(0.07, 0.14), size1: 0, color: Math.random() < 0.5 ? white : Math.random() < 0.5 ? gold : lime });
+          }
+        }
         // รังสีแสงแผ่ออก หมุนช้าๆ
-        const rk = easeOut(seg(lt, PEAK - 0.05, PEAK + 0.35)), rf = 1 - seg(lt, PEAK + 0.5, PEAK + 1.7);
-        rays.rotation.z = lt * 0.35;
+        const rk = easeOut(seg(lt, PEAK - 0.05, PEAK + 0.25)), rf = 1 - seg(lt, PEAK2 + 0.3, PEAK2 + 1.2);
+        rays.rotation.z = lt * 0.9; rays2.rotation.z = -lt * 1.3;
         rayMeshes.forEach((m, i) => {
           const len = (i % 2 ? 2.6 : 3.6) * rk;
           m.scale.set(Math.max(0.001, len / 2), 0.07, 1); m.position.x = len / 2; m.material.opacity = 0.75 * rk * rf;
         });
+        const r2 = easeOut(seg(lt, PEAK2 - 0.05, PEAK2 + 0.25));
+        ray2Meshes.forEach((m) => { const len = 4.2 * r2; m.scale.set(Math.max(0.001, len / 2), 0.05, 1); m.position.x = len / 2; m.material.opacity = 0.8 * r2 * rf; });
         waves.forEach((m, i) => {
-          const k = seg(lt, PEAK + i * 0.09, PEAK + 1.0 + i * 0.12);
+          const k = seg(lt, PEAK + i * 0.07, PEAK + 0.8 + i * 0.1);
           m.scale.setScalar(0.4 + (6 - i * 0.8) * easeOut(k)); m.material.opacity = k > 0 ? (0.95 - i * 0.12) * (1 - k) : 0;
+        });
+        waves2.forEach((m, i) => {
+          const k = seg(lt, PEAK2 + i * 0.06, PEAK2 + 0.7 + i * 0.08);
+          m.scale.setScalar(0.4 + (5 - i * 0.6) * easeOut(k)); m.material.opacity = k > 0 ? 0.9 * (1 - k) : 0;
         });
         // สัญลักษณ์ + เล็กกระจายลอยขึ้น
         for (const c of crosses) {
-          const k = seg(lt, PEAK + c.d, PEAK + c.d + 2.2);
-          const r = 0.3 + c.sp * 2 * easeOut(k);
+          const k = seg(lt, PEAK2 + c.d * 0.5, PEAK2 + c.d * 0.5 + 1.3);
+          const r = 0.3 + c.sp * 2.4 * easeOut(k);
           c.c.position.set(Math.cos(c.a) * r, Math.sin(c.a) * r, 0.4 + c.up * 2.4 * k);
           c.c.userData.mat.opacity = k > 0 ? 0.95 * Math.min(1, k * 8) * (1 - seg(k, 0.6, 1)) : 0;
         }
         // ประกายลอยค้าง
-        if (lt > PEAK && lt < END - 0.7) {
+        if (lt > PEAK && lt < END - 0.5) {
           for (let i = 0; i < 2; i++) {
             const a = rand(0, TAU), r = rand(0.1, 1.4);
             motes.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.05, 0.5), vz: rand(0.4, 0.9), orbit: 1.4, ttl: rand(1, 1.6), size: rand(0.04, 0.08), size1: 0, color: Math.random() < 0.5 ? gold : green });
