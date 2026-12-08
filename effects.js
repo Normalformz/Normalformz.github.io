@@ -2181,54 +2181,105 @@ const HEAL_FX = {
   },
 
   // ชำระล้าง: น้ำใสหมุนเป็นเกลียวรอบเป้า ดูดเอาหมอกม่วงดำออกไปแล้วสลายบนฟ้า วงน้ำกระเซ็น
+  // ชำระล้าง: วงเวทศักดิ์สิทธิ์ใต้เป้า → น้ำพุแสงพุ่งขึ้นเป็นเกลียว 3 สาย ดึงหมอกคำสาปดำ-ม่วงออกจากตัวลอยขึ้นไปสลาย
+  //          ฝนแสงโปรยลง → ระเบิดแสงชำระ คลื่นวงน้ำ 3 ชั้น หยดน้ำกระจาย น้ำพุพุ่ง แล้วเหลือประกายบริสุทธิ์ลอยค้าง
   cleanse(fx) {
     const T = textures();
-    const aqua = C("#7fe8ff"), white = C("#ffffff"), dark = C("#4a1a5a"), violet = C("#9a4ad0");
+    const aqua = C("#6fe6ff"), white = C("#ffffff"), pale = C("#c8f6ff"), gold = C("#fff0b0"), deep = C("#2aa8e0");
+    const dark = C("#3a1048"), violet = C("#9a4ad0"), sick = C("#5a2a6a");
     const b = healBase(fx, [aqua, white]);
-    const splash = plane(T.ring, aqua, 0.01, 0); splash.position.z = 0.02; b.tg.add(splash);
-    const splash2 = plane(T.ring, white, 0.01, 0); splash2.position.z = 0.021; b.tg.add(splash2);
-    const pool = plane(T.disc, C("#3fb8e6"), 0.01, 0); pool.position.z = 0.012; b.tg.add(pool);
-    const spiral = b.own(fx.particles(900));
-    const corrupt = b.own(fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending }));
-    const corruptSp = b.own(fx.particles(200));
-    const drops = b.own(fx.particles(200));
-    const T0 = b.PRE;
+    const H = Math.min(7, fx.zCap);
+    const sig = plane(T.sigil, aqua, 0.01, 0); sig.position.z = 0.014; b.tg.add(sig);
+    const sig2 = plane(T.sigil, white, 0.01, 0); sig2.position.z = 0.015; b.tg.add(sig2);
+    const pool = plane(T.disc, deep, 0.01, 0); pool.position.z = 0.012; b.tg.add(pool);
+    const halo = plane(T.glow, pale, 0.01, 0); halo.position.z = 0.6; b.tg.add(halo);
+    const beamO = beam(aqua, 0); beamO.scale.set(0.001, 0.001, H); b.tg.add(beamO);
+    const beamI = beam(white, 0); beamI.scale.set(0.001, 0.001, H); b.tg.add(beamI);
+    const waves = [aqua, white, gold].map((c, i) => { const m = plane(T.ring, c, 0.01, 0); m.position.z = 0.02 + i * 0.001; b.tg.add(m); return m; });
+    const spiral = b.own(fx.particles(1400));
+    const corrupt = b.own(fx.particles(220, { tex: T.smoke, blending: THREE.NormalBlending }));
+    const corruptSp = b.own(fx.particles(260));
+    const purified = b.own(fx.particles(400));
+    const rain = b.own(fx.particles(300));
+    const drops = b.own(fx.particles(420));
+    const motes = b.own(fx.particles(300));
+    const T0 = b.PRE, BURST = 2.0, END = 3.8;
     let burst = false;
     return {
-      duration: T0 + 2.8,
+      duration: T0 + END,
       update(t) {
         b.flow(t);
         const lt = t - T0; if (lt < 0) return;
-        // เกลียวน้ำ 2 สาย
-        if (lt < 1.6) {
-          for (let s = 0; s < 2; s++) {
-            const a = lt * 9 + s * Math.PI;
-            for (let i = 0; i < 4; i++) {
-              const r = 0.55 + rand(-0.05, 0.05);
-              spiral.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0, 0.05), vz: rand(0.9, 1.4), orbit: 6,
-                vx: -Math.cos(a) * 0.12, vy: -Math.sin(a) * 0.12, ttl: rand(0.6, 0.9), size: rand(0.05, 0.09), size1: 0.01, color: Math.random() < 0.7 ? aqua : white });
+        // วงเวท: ขยายออก หมุนสวนกัน สว่างขึ้นจนถึงจังหวะระเบิด แล้วจางหาย
+        const sk = easeOut(seg(lt, 0, 0.5)), sf = 1 - seg(lt, BURST + 0.6, END);
+        sig.scale.setScalar(1.25 * sk); sig.rotation.z = lt * 0.8;
+        sig.material.opacity = (0.55 + 0.35 * seg(lt, 0.5, BURST)) * sf;
+        sig2.scale.setScalar(0.8 * sk); sig2.rotation.z = -lt * 1.3;
+        sig2.material.opacity = (0.35 + 0.4 * seg(lt, 0.8, BURST)) * sf;
+        pool.scale.setScalar(1.1 * sk); pool.material.opacity = (0.3 + 0.08 * Math.sin(lt * 7)) * sf;
+        // เสาน้ำแสง
+        const bk = easeOut(seg(lt, 0.25, 0.7)), bf = 1 - seg(lt, BURST + 0.2, BURST + 1.1);
+        const pulse = 1 + 0.6 * Math.max(0, 1 - Math.abs(lt - BURST) * 4);
+        const rad = 0.42 * bk * pulse;
+        beamO.scale.set(Math.max(0.001, rad), Math.max(0.001, rad), H); beamI.scale.set(Math.max(0.001, rad * 0.4), Math.max(0.001, rad * 0.4), H);
+        beamO.material.opacity = 0.55 * bk * bf; beamI.material.opacity = 0.85 * bk * bf;
+        halo.scale.setScalar(1.6 * bk * pulse); halo.material.opacity = 0.5 * bk * bf;
+        // เกลียวน้ำ 3 สาย พุ่งขึ้นสูง
+        if (lt > 0.2 && lt < BURST) {
+          for (let s = 0; s < 3; s++) {
+            const a = lt * 8 + (s * TAU) / 3;
+            for (let i = 0; i < 5; i++) {
+              const r = 0.62 + rand(-0.05, 0.05);
+              spiral.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0, 0.05), vz: rand(1.6, 2.6), orbit: 5.5,
+                vx: -Math.cos(a) * 0.18, vy: -Math.sin(a) * 0.18, ttl: rand(0.7, 1.0), size: rand(0.06, 0.11), size1: 0.01, color: Math.random() < 0.6 ? aqua : Math.random() < 0.6 ? white : pale });
             }
           }
-          // หมอกดำถูกดึงออกจากตัว
-          if (lt > 0.2 && Math.random() < 0.7) {
-            corrupt.emit({ x: rand(-0.15, 0.15), y: rand(-0.15, 0.15), z: rand(0.1, 0.4), vz: rand(0.6, 1.1), orbit: 3,
-              ttl: rand(0.9, 1.3), size: 0.15, size1: 0.35, color: Math.random() < 0.5 ? dark : violet, alpha: 0.5 });
-            corruptSp.emit({ x: rand(-0.2, 0.2), y: rand(-0.2, 0.2), z: rand(0.2, 0.6), vz: rand(1, 2), orbit: 4, ttl: 0.6, size: 0.05, size1: 0, color: violet });
+          // หมอกคำสาปถูกดึงออกจากตัว ลอยหมุนขึ้นไป แล้วกลายเป็นประกายขาวตรงยอด
+          if (lt > 0.4) {
+            for (let i = 0; i < 2; i++) {
+              corrupt.emit({ x: rand(-0.18, 0.18), y: rand(-0.18, 0.18), z: rand(0.1, 0.4), vz: rand(0.9, 1.4), orbit: 3.5,
+                ttl: rand(0.8, 1.1), size: 0.18, size1: 0.42, color: Math.random() < 0.5 ? dark : sick, alpha: 0.6 });
+            }
+            corruptSp.emit({ x: rand(-0.2, 0.2), y: rand(-0.2, 0.2), z: rand(0.2, 0.6), vz: rand(1.2, 2.2), orbit: 4, ttl: 0.6, size: 0.06, size1: 0, color: violet });
+            if (Math.random() < 0.8) {
+              const a = rand(0, TAU), r = rand(0, 0.35);
+              purified.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(1.3, 1.9), vz: rand(0.3, 0.8), orbit: 2, ttl: rand(0.6, 1.0), size: rand(0.05, 0.09), size1: 0, color: Math.random() < 0.5 ? white : gold });
+            }
+          }
+          // ฝนแสงโปรยลงรอบตัว
+          for (let i = 0; i < 2; i++) {
+            const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 1.1;
+            rain.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: Math.min(H, 3) * rand(0.6, 1), vz: -rand(2.5, 3.5), ttl: rand(0.5, 0.9), size: 0.035, size1: 0.02, color: Math.random() < 0.5 ? pale : white });
           }
         }
-        if (!burst && lt > 1.5) {
-          burst = true; fx.flash(0.2, 0.25);
-          for (let i = 0; i < 80; i++) {
-            const a = rand(0, TAU), sp = rand(0.6, 2);
-            drops.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.8, 2.2), grav: -7,
-              ttl: rand(0.5, 0.9), size: rand(0.04, 0.07), size1: 0.01, color: Math.random() < 0.6 ? aqua : white });
+        // ระเบิดแสงชำระ
+        if (!burst && lt >= BURST) {
+          burst = true; fx.flash(0.45, 0.4); fx.shake(0.06, 0.25);
+          for (let i = 0; i < 160; i++) {
+            const a = rand(0, TAU), sp = rand(0.8, 2.6);
+            drops.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: rand(0.2, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.8, 2.4), grav: -7,
+              ttl: rand(0.6, 1.1), size: rand(0.04, 0.08), size1: 0.01, color: Math.random() < 0.55 ? aqua : Math.random() < 0.6 ? white : gold });
+          }
+          for (let i = 0; i < 90; i++) {   // น้ำพุพุ่งตรงกลาง
+            const a = rand(0, TAU), sp = rand(0.1, 0.6);
+            drops.emit({ x: rand(-0.1, 0.1), y: rand(-0.1, 0.1), z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(3, 5), grav: -6,
+              ttl: rand(0.9, 1.4), size: rand(0.05, 0.09), size1: 0.015, color: Math.random() < 0.6 ? pale : white });
+          }
+          for (let i = 0; i < 60; i++) {
+            const a = rand(0, TAU), r = rand(0, 0.25);
+            purified.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.3, 1.2), vx: Math.cos(a) * rand(0.5, 1.2), vy: Math.sin(a) * rand(0.5, 1.2), vz: rand(0.4, 1.4), drag: 1.2,
+              ttl: rand(0.8, 1.4), size: rand(0.07, 0.12), size1: 0, color: Math.random() < 0.5 ? gold : white });
           }
         }
-        const pk = easeOut(seg(lt, 0, 0.4)), pf = 1 - seg(lt, 1.9, 2.8);
-        pool.scale.setScalar(0.85 * pk); pool.material.opacity = 0.35 * pf * (0.85 + 0.15 * Math.sin(lt * 8));
-        const sk = seg(lt, 1.5, 2.3);
-        splash.scale.setScalar(0.4 + 1.6 * easeOut(sk)); splash.material.opacity = lt > 1.5 ? 0.9 * (1 - sk) : 0;
-        splash2.scale.setScalar(0.3 + 1.1 * easeOut(sk)); splash2.material.opacity = lt > 1.5 ? 0.7 * (1 - sk) : 0;
+        waves.forEach((m, i) => {
+          const k = seg(lt, BURST + i * 0.12, BURST + 0.9 + i * 0.12);
+          m.scale.setScalar(0.3 + (2.6 - i * 0.4) * easeOut(k)); m.material.opacity = k > 0 ? (0.95 - i * 0.15) * (1 - k) : 0;
+        });
+        // ประกายบริสุทธิ์ลอยค้างหลังชำระ
+        if (lt > BURST && lt < END - 0.6 && Math.random() < 0.7) {
+          const a = rand(0, TAU), r = rand(0.1, 0.7);
+          motes.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.05, 0.4), vz: rand(0.3, 0.6), orbit: 1.2, ttl: rand(0.9, 1.4), size: rand(0.04, 0.07), size1: 0, color: Math.random() < 0.5 ? pale : gold });
+        }
       },
     };
   },

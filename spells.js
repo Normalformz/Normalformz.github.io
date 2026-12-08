@@ -50,7 +50,7 @@ const ATTACKS = [
   { id: "heal",       name: "รักษาบาดแผล",  en: "Cure wounds",  cat: "heal", icon: "💚", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า (มีลูกแสงไหลไปก่อน)" },
   { id: "massheal",   name: "รักษาหมู่",     en: "Mass heal",    cat: "heal", icon: "🌿", hint: "วงเวทรัศมี 3 ช่องรอบจุดที่แตะ/ปล่อย" },
   { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า" },
-  { id: "cleanse",    name: "ชำระล้าง",      en: "Restoration",  cat: "heal", icon: "💧", hint: "ล้างสภาพผิดปกติ: น้ำหมุนดึงหมอกดำออก" },
+  { id: "cleanse",    name: "ชำระล้าง",      en: "Restoration",  cat: "heal", icon: "💧", hint: "ล้างคำสาป/สภาพผิดปกติ: วงเวทศักดิ์สิทธิ์ + น้ำพุแสงดึงหมอกดำออก แล้วระเบิดแสงชำระ" },
 ].map((a) => ({ ...a, attack: true }));
 
 const INVOKER = [
