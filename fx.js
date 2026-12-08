@@ -37,9 +37,9 @@ const follow = (c) => () => (view.ok ? { sx: c.x * view.s + view.x, sy: c.y * vi
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
-  // การโจมตีระยะประชิด/ระยะไกล อยู่บนโทเคน · เวทและพื้นที่อื่นๆ อยู่หลังโทเคน
+  // การโจมตีระยะประชิด/ระยะไกล และฟื้นฟู อยู่บนโทเคน · เวท Invoker และของค้างในฉาก อยู่หลังโทเคน
   const sp = cast && SPELLS.find((x) => x.id === cast.spell);
-  const onTop = !wallsMode && sp && (sp.cat === "melee" || sp.cat === "ranged");
+  const onTop = !wallsMode && sp && (sp.cat === "melee" || sp.cat === "ranged" || sp.cat === "heal");
   if (!onTop) stage.setHoles(trackTokens(OBR, view));
 
   if (wallsMode) {
