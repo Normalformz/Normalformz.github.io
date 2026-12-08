@@ -1552,7 +1552,7 @@ const ATTACK_FX = {
   // แทง 3 แบบ: หอก (ยาว แรง) · ดาบ (แทงตรง มีคลื่นทะลุ) · มีด (จิ้มเร็ว 2 ครั้ง)
   stab_spear: (fx) => thrust(fx, { build: buildSpear, tip: 0.99, reach: 1.15, jabs: 1, color: "#ffe6b0", heavy: true }),
   stab_sword: (fx) => thrust(fx, { build: buildSword, tip: 0.7, reach: 0.95, jabs: 1, color: "#cfe6ff", heavy: false, wave: true }),
-  stab_knife: (fx) => thrust(fx, { build: buildKnife, tip: 0.29, reach: 0.5, jabs: 2, color: "#e0f0ff", heavy: false, scale: 1.4 }),
+  stab_knife: (fx) => thrust(fx, { build: buildKnife, tip: 0.29, reach: 0.7, jabs: 2, color: "#ffd9a0", streak: "#fff1d6", heavy: false, scale: 2.1 }),
   pierce: (fx) => thrust(fx, { build: buildSpear, tip: 0.99, reach: 1.15, jabs: 1, color: "#ffe6b0", heavy: true }), // ชื่อเก่า
 
   // ทุบค้อนแบบสมจริง: ง้างเหนือหัว (มีจังหวะเตรียม) → ฟาดลงเร่งแรง → ชะงักตอนโดน → ค้อนเด้งกลับนิดหนึ่ง
@@ -1821,12 +1821,11 @@ function thrust(fx, o) {
   const sc = o.scale || 1;
   const holder = new THREE.Group(); holder.position.set(L, 0, 0.32); fx.root.add(holder);
   const w = o.build(fx); w.scale.setScalar(sc); w.position.x = -o.tip * sc; holder.add(w);   // ปลายอาวุธอยู่ที่จุดหมุน
-  const streak = fx.add(plane(T.glow, C("#e6f3ff"), 1, 0)); streak.position.set(L - 0.3, 0, 0.32);
+  const streak = fx.add(plane(T.glow, C(o.streak || "#e6f3ff"), 1, 0)); streak.position.set(L - 0.3, 0, 0.32);
   const cone = new THREE.Mesh(fx.track(new THREE.RingGeometry(0.15, 0.3, 32, 1, -0.6, 1.2)),
     fx.track(new THREE.MeshBasicMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   cone.position.set(L, 0, 0.32); fx.root.add(cone);
   const hit = makeImpact(fx, C(o.color), { sparks: o.heavy ? 60 : 40, ring: o.heavy ? 0.8 : 0.5, size: o.heavy ? 1.1 : 0.9 });
-  const blood = fx.particles(80, { blending: THREE.NormalBlending });
   const JAB = o.jabs > 1 ? 0.2 : 0.32;            // เวลาต่อครั้ง
   const hits = new Set();
   return {
@@ -1847,11 +1846,6 @@ function thrust(fx, o) {
         hits.add(n);
         hit.fire(L, holder.position.y, 0.32, t, 0, Math.PI * 0.55);
         fx.shake(o.heavy ? 0.1 : 0.05, 0.2);
-        for (let i = 0; i < 14; i++) {
-          const a = rand(-0.6, 0.6), s2 = rand(0.6, 1.8);
-          blood.emit({ x: L, y: holder.position.y, z: 0.32, vx: Math.cos(a) * s2, vy: Math.sin(a) * s2, vz: rand(0.3, 1.5), grav: -8,
-            ttl: rand(0.35, 0.7), size: rand(0.02, 0.04), size1: 0.015, color: C("#8a0f12"), alpha: 1 });
-        }
       }
       hit.update(t);
       if (o.wave) {
