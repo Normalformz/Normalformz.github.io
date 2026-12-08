@@ -3,7 +3,7 @@
 //  - ระหว่างลาก: เห็นเส้นเล็ง วงพื้นที่ตามขนาดจริงของเวท และกรอบสีรอบโทเคนที่โดน
 //  - ส่งให้ทุกคนในห้องเล่นเอฟเฟกต์ผ่าน broadcast (ใช้หน้าต่างเอฟเฟกต์ /fx.html ร่วมกับ Attack FX)
 import OBR, { buildShape, buildLine } from "@owlbear-rodeo/sdk";
-import { TOOL_ID, MODE_ID, CHANNEL, loadSel, spellById, areaCells } from "./shared.js";
+import { TOOL_ID, MODE_ID, CHANNEL, loadSel, spellById, areaCells, loadMult } from "./shared.js";
 
 const ICON = new URL("/spells/icon.svg", location.origin).href;
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -30,8 +30,9 @@ async function castAt(start, angleDeg = 0, dist = 0) {
   const sp = spellById(loadSel());
   if (!sp) { OBR.notification.show("เลือกเวทในหน้าต่าง Spell FX ก่อนนะครับ", "WARNING").catch(() => {}); return; }
   G = await gridInfo();
-  const r = G.dpi;                                       // 1 หน่วยเอฟเฟกต์ = 1 ช่อง
-  const R = areaCells(sp, G.multiplier);
+  const mult = loadMult();
+  const r = G.dpi * mult;                                // 1 หน่วยเอฟเฟกต์ = 1 ช่อง × ตัวคูณขนาด
+  const R = areaCells(sp, G.multiplier) / mult;          // พื้นที่ตามกติกาไม่เปลี่ยนตามตัวคูณ
   const cast = {
     id: newId(), spell: sp.id, x: start.x, y: start.y, r, angle: angleDeg, travel: dist > 0 ? dist / r : 0,
     area: R ? { kind: "radius", r: R } : null, top: sp.aim !== "point" || !R,

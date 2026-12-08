@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELL_LIST, TOOL_ID, MODE_ID, CLASSES, DT_ICON, loadSel, saveSel, loadFav, saveFav, loadCls, saveCls } from "./shared.js";
+import { SPELL_LIST, TOOL_ID, MODE_ID, CLASSES, DT_ICON, loadSel, saveSel, loadFav, saveFav, loadCls, saveCls, loadMult, saveMult } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -54,6 +54,8 @@ async function pick(id) {
     $("status").textContent = `พร้อมร่าย ${s.en}: ${s.aim === "bolt" ? "ลากจากผู้ร่ายไปเป้า" : "แตะที่เป้า หรือลากจากผู้ร่ายไปจุดที่ต้องการ"}`;
   } catch { $("status").textContent = "เปิดฉากก่อน แล้วลองเลือกเวทอีกครั้ง"; }
 }
+$("mult").value = String(loadMult()); $("multVal").textContent = loadMult() + "×";
+$("mult").addEventListener("input", (e) => { const v = +e.target.value; saveMult(v); $("multVal").textContent = v + "×"; });
 $("q").addEventListener("input", (e) => { q = e.target.value; renderRows(); });
 renderCls(); renderLv(); renderRows();
 OBR.onReady(() => {});

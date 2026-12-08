@@ -3298,8 +3298,10 @@ const pick3 = (cs) => (Math.random() < 0.3 ? cs[0] : Math.random() < 0.65 ? cs[1
 
 // ระเบิดตามธาตุตรงจุด x (ใช้ร่วมกันทุกแม่แบบ)
 function elementHit(fx, el, size = 1) {
+  size *= 1.35;                                                   // ขยายให้เห็นชัด
   const T = textures(), cs = elc(el);
-  const hit = makeImpact(fx, cs[1], { sparks: Math.round(40 * size), ring: 0.8, size });
+  const hit = makeImpact(fx, cs[1], { sparks: Math.round(60 * size), ring: 1, size });
+  const rune = fx.add(plane(T.sigil, cs[1], 0.01, 0)), bloom = fx.add(plane(T.glow, cs[1], 0.01, 0));
   const ps = fx.particles(260), cloud = fx.particles(60, { tex: T.smoke, blending: THREE.NormalBlending });
   const bolts = el === "lightning" ? [0, 1, 2].map(() => { const b = new Bolt(cs[1], 8); b.line.material.opacity = 0; fx.add(b.line); return b; }) : [];
   let t0 = -1, X = 0, Y = 0, Z = 0;
@@ -3307,7 +3309,9 @@ function elementHit(fx, el, size = 1) {
   return {
     fire(x, y, z, t) {
       t0 = t; X = x; Y = y; Z = z; hit.fire(x, y, z, t);
-      const n = Math.round(50 * size);
+      rune.position.set(x, y, 0.015); bloom.position.set(x, y, z + 0.02);
+      fx.flash(0.12 * size, 0.18);
+      const n = Math.round(90 * size);
       for (let i = 0; i < n; i++) {
         const an = rand(0, TAU), sp = rand(0.4, 1.6) * size;
         const o = { x, y, z, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, vz: rand(0.3, 1.4) * size, ttl: rand(0.35, 0.8), size: rand(0.04, 0.09) * size, size1: 0.01, color: pick3(cs) };
@@ -3327,6 +3331,10 @@ function elementHit(fx, el, size = 1) {
     },
     update(t) {
       hit.update(t);
+      const rk = t0 < 0 ? 0 : seg(t, t0, t0 + 0.7);
+      rune.scale.setScalar(0.35 * size * (0.6 + 0.6 * easeOut(rk))); rune.rotation.z = t * 2; rune.material.opacity = t0 < 0 ? 0 : 0.85 * (1 - rk);
+      const bk = t0 < 0 ? 0 : seg(t, t0, t0 + 0.45);
+      bloom.scale.setScalar(0.5 * size * (0.4 + easeOut(bk))); bloom.material.opacity = t0 < 0 ? 0 : 0.8 * (1 - bk);
       for (const bo of bolts) {
         if (t0 < 0 || t > t0 + 0.45) { bo.line.material.opacity = 0; continue; }
         if (Math.random() < 0.5) {
@@ -3353,38 +3361,46 @@ function spBolt(fx, el, o = {}) {
   const head = fx.add(plane(T.glow, cs[1], 0.25 * (o.size || 1), 0)); const core = fx.add(plane(T.glow, cs[0], 0.1 * (o.size || 1), 0));
   const beamO = fx.add(plane(T.glow, cs[1], 1, 0)), beamI = fx.add(plane(T.glow, cs[0], 1, 0));
   beamO.position.z = Z; beamI.position.z = Z + 0.01;
-  const cracks = style === "beam" ? [0, 1].map(() => { const b = new Bolt(cs[0], 16); fx.add(b.line); return b; }) : [];
+  const cracks = style === "beam" ? [0, 1, 2].map(() => { const b = new Bolt(cs[0], 16); fx.add(b.line); return b; }) : [];
+  // วงเวทตรงผู้ร่าย (เห็นชัดว่าใครร่าย)
+  const castRune = fx.add(plane(T.sigil, cs[1], 0.01, 0)); castRune.position.set(from, 0, 0.015);
+  const castGlow = fx.add(plane(T.glow, cs[1], 0.01, 0)); castGlow.position.set(from, 0, Z);
+  const halo = fx.add(plane(T.glow, cs[2], 0.5, 0));
   const A = new THREE.Vector3(from, 0, Z), B = new THREE.Vector3(to, 0, Z);
   let fired = false;
   return {
-    duration: FLY + 1.1,
+    duration: FLY + 1.3,
     update(t) {
+      const ck = easeOut(seg(t, 0, 0.15)), cf = 1 - seg(t, FLY + 0.1, FLY + 0.6);
+      castRune.scale.setScalar(0.45 * ck); castRune.rotation.z = -t * 3; castRune.material.opacity = from === 0 ? 0.9 * ck * cf : 0;
+      castGlow.scale.setScalar(0.35 * ck * (1 + 0.2 * Math.sin(t * 30))); castGlow.material.opacity = from === 0 ? 0.8 * ck * cf : 0;
       if (style === "orb") {
         const k = Math.min(1, t / FLY), x = from + (to - from) * k, z = Z + Math.sin(k * Math.PI) * 0.15 * dist * 0.1;
         const on = k < 1 ? 1 : 0;
         head.position.set(x, 0, z); core.position.set(x, 0, z + 0.01);
         head.material.opacity = 0.95 * on; core.material.opacity = on;
-        head.scale.setScalar(0.25 * (o.size || 1) * (1 + 0.15 * Math.sin(t * 40)));
-        if (on) for (let i = 0; i < 6; i++) trail.emit({ x: x - rand(0, 0.12), y: rand(-0.04, 0.04), z: z + rand(-0.04, 0.04), vx: -rand(0.2, 0.8), vz: el === "fire" ? rand(0.2, 0.6) : 0, ttl: rand(0.15, 0.35), size: rand(0.06, 0.12) * (o.size || 1), size1: 0.01, color: pick3(cs) });
+        head.scale.setScalar(0.38 * (o.size || 1) * (1 + 0.15 * Math.sin(t * 40))); core.scale.setScalar(0.16 * (o.size || 1));
+        halo.position.set(x, 0, z - 0.01); halo.scale.setScalar(0.7 * (o.size || 1)); halo.material.opacity = 0.45 * on;
+        if (on) for (let i = 0; i < 14; i++) trail.emit({ x: x - rand(0, 0.2), y: rand(-0.07, 0.07), z: z + rand(-0.06, 0.06), vx: -rand(0.3, 1.2), vy: rand(-0.2, 0.2), vz: el === "fire" ? rand(0.3, 0.8) : rand(-0.1, 0.1), ttl: rand(0.2, 0.45), size: rand(0.09, 0.18) * (o.size || 1), size1: 0.01, color: pick3(cs) });
       } else if (style === "spray") {
-        if (t < FLY + 0.15) for (let i = 0; i < 10; i++) {
+        if (t < FLY + 0.2) for (let i = 0; i < 22; i++) {
           const sp = rand(0.8, 1.1) * dist / FLY;
-          trail.emit({ x: from, y: rand(-0.03, 0.03), z: Z, vx: sp, vy: rand(-0.25, 0.25) * dist / FLY * 0.15, vz: rand(-0.1, 0.1), drag: 0.5, ttl: FLY * rand(0.9, 1.1), size: rand(0.05, 0.1), size1: 0.12, color: pick3(cs), alpha: 0.85 });
+          trail.emit({ x: from, y: rand(-0.05, 0.05), z: Z, vx: sp, vy: rand(-0.3, 0.3) * dist / FLY * 0.18, vz: rand(-0.1, 0.15), drag: 0.5, ttl: FLY * rand(0.9, 1.15), size: rand(0.08, 0.15), size1: 0.22, color: pick3(cs), alpha: 0.9 });
         }
       } else {
         // ray / beam: ลำแสงพุ่งถึงทันที ค้างสั้นๆ แล้วจาง
         const k = easeOut(seg(t, 0, 0.1)), f = 1 - seg(t, 0.3, 0.55);
         const len = dist * k, mid = from + len / 2;
-        const w = style === "beam" ? 0.09 : 0.06;
+        const w = style === "beam" ? 0.16 : 0.11;
         beamO.position.x = mid; beamO.scale.set(Math.max(0.001, len / 2), w * (1 + 0.2 * Math.sin(t * 50)), 1); beamO.material.opacity = 0.9 * f;
         beamI.position.x = mid; beamI.scale.set(Math.max(0.001, len / 2), w * 0.35, 1); beamI.material.opacity = f;
         for (const cr of cracks) { if (t < 0.5 && Math.random() < 0.6) { B.set(from + len, 0, Z); cr.set(A, B, 0.04); } cr.line.material.opacity = f; }
-        if (t < 0.45) for (let i = 0; i < 4; i++) {
+        if (t < 0.45) for (let i = 0; i < 10; i++) {
           const x = from + rand(0, len);
           trail.emit({ x, y: rand(-0.05, 0.05), z: Z + rand(-0.03, 0.03), vx: rand(-0.1, 0.1), vy: rand(-0.2, 0.2), vz: el === "cold" ? -0.2 : 0.1, ttl: rand(0.25, 0.5), size: rand(0.04, 0.07), size1: el === "cold" ? 0.03 : 0, color: pick3(cs) });
         }
       }
-      if (!fired && t >= FLY) { fired = true; hit.fire(to, 0, Z, t); fx.shake(0.03 * (o.size || 1), 0.15); }
+      if (!fired && t >= FLY) { fired = true; hit.fire(to, 0, Z, t); fx.shake(0.06 * (o.size || 1), 0.2); }
       hit.update(t);
     },
   };
@@ -3395,21 +3411,23 @@ function spTouch(fx, el) {
   const T = textures(), cs = elc(el);
   const X = fx.travel >= 0.5 ? fx.travel : 0;
   const ring = fx.add(plane(T.ring, cs[1], 0.9, 0)); ring.position.set(X, 0, 0.3);
+  const ring2 = fx.add(plane(T.sigil, cs[2], 0.9, 0)); ring2.position.set(X, 0, 0.015);
   const glow = fx.add(plane(T.glow, cs[1], 0.4, 0)); glow.position.set(X, 0, 0.32);
-  const gather = fx.particles(200);
-  const hit = elementHit(fx, el, 1.1);
+  const gather = fx.particles(500);
+  const hit = elementHit(fx, el, 1.3);
   const HIT = 0.3; let fired = false;
   return {
     duration: 1.3,
     update(t) {
       const k = seg(t, 0, HIT);
-      ring.scale.setScalar(0.9 - 0.7 * easeOut(k)); ring.material.opacity = t < HIT ? 0.9 * k : 0;
-      glow.material.opacity = t < HIT ? 0.6 * k : 0;
-      if (t < HIT) for (let i = 0; i < 6; i++) {
-        const a = rand(0, TAU), r = rand(0.5, 0.8);
+      ring.scale.setScalar(1.3 - 1.0 * easeOut(k)); ring.material.opacity = t < HIT ? 0.95 * k : 0;
+      ring2.scale.setScalar(0.7); ring2.rotation.z = t * 3; ring2.material.opacity = 0.8 * k * (1 - seg(t, HIT + 0.2, HIT + 0.8));
+      glow.scale.setScalar(0.4 + 0.4 * k); glow.material.opacity = t < HIT ? 0.8 * k : 0;
+      if (t < HIT) for (let i = 0; i < 14; i++) {
+        const a = rand(0, TAU), r = rand(0.7, 1.1);
         gather.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.3, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, orbit: el === "necrotic" ? 4 : 0, ttl: 0.3, size: 0.05, size1: 0.01, color: pick3(cs) });
       }
-      if (!fired && t >= HIT) { fired = true; hit.fire(X, 0, 0.3, t); fx.shake(0.05, 0.2); }
+      if (!fired && t >= HIT) { fired = true; hit.fire(X, 0, 0.3, t); fx.shake(0.08, 0.25); }
       hit.update(t);
     },
   };
@@ -3430,11 +3448,12 @@ function spBurst(fx, el) {
     update(t) {
       const g = easeOut(seg(t, 0, POP));
       const r = Math.max(0.001, 0.3 * R * g * (1 + 0.08 * Math.sin(t * 30)));
-      bubble.scale.set(r, r, r); bubble.material.uniforms.uOpacity.value = t < POP ? 0.8 * g : 0;
+      bubble.scale.set(r * 1.4, r * 1.4, r * 1.4); bubble.material.uniforms.uOpacity.value = t < POP ? 0.95 * g : 0;
       if (!popped && t >= POP) {
         popped = true; fx.shake(0.05, 0.2);
-        for (let i = 0; i < 160; i++) {
-          const a = rand(0, TAU), sp = rand(0.5, 1.3) * R * 2.2;
+        fx.flash(0.15, 0.2);
+        for (let i = 0; i < 320; i++) {
+          const a = rand(0, TAU), sp = rand(0.5, 1.3) * R * 2.4;
           drops.emit({ x: X, y: 0, z: 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.5, 2), grav: -7, ttl: rand(0.35, 0.6), size: rand(0.04, 0.08), size1: 0.02, color: pick3(cs), alpha: 1 });
         }
         for (let i = 0; i < 12; i++) { const a = rand(0, TAU); smoke.emit({ x: X + Math.cos(a) * 0.3 * R, y: Math.sin(a) * 0.3 * R, z: 0.05, vz: 0.25, ttl: rand(0.9, 1.4), size: 0.2 * R, size1: 0.5 * R, color: cs[2], alpha: 0.35 }); }
@@ -3462,16 +3481,16 @@ function spPillar(fx, el) {
     duration: 1.6,
     update(t) {
       const mk = easeOut(seg(t, 0, HIT)), mf = 1 - seg(t, 0.9, 1.4);
-      mark.scale.setScalar(0.55 * mk); mark.rotation.z = t * 2; mark.material.opacity = 0.8 * mk * mf;
+      mark.scale.setScalar(0.85 * mk); mark.rotation.z = t * 2; mark.material.opacity = 0.8 * mk * mf;
       const dk = seg(t, HIT - 0.12, HIT), df = 1 - seg(t, HIT + 0.2, HIT + 0.8);
-      col.scale.set(0.28 * dk + 0.001, 0.28 * dk + 0.001, H); col.material.opacity = 0.8 * dk * df;
-      coreB.scale.set(0.1 * dk + 0.001, 0.1 * dk + 0.001, H); coreB.material.opacity = dk * df;
-      if (t > HIT - 0.05 && t < HIT + 0.7) for (let i = 0; i < 8; i++) {
-        const a = rand(0, TAU), r = rand(0, 0.25);
+      col.scale.set(0.42 * dk + 0.001, 0.42 * dk + 0.001, H); col.material.opacity = 0.85 * dk * df;
+      coreB.scale.set(0.16 * dk + 0.001, 0.16 * dk + 0.001, H); coreB.material.opacity = dk * df;
+      if (t > HIT - 0.05 && t < HIT + 0.8) for (let i = 0; i < 16; i++) {
+        const a = rand(0, TAU), r = rand(0, 0.38);
         flames.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.02, vz: rand(0.8, 1.8), ttl: rand(0.35, 0.7), size: rand(0.1, 0.18), size1: 0.02, color: pick3(cs) });
       }
       if (t < HIT && Math.random() < 0.8) glints.emit({ x: X + rand(-0.2, 0.2), y: rand(-0.2, 0.2), z: H * rand(0.3, 0.8), vz: -rand(2, 4), ttl: 0.4, size: 0.05, size1: 0, color: cs[0] });
-      if (!fired && t >= HIT) { fired = true; hit.fire(X, 0, 0.1, t); fx.flash(0.15, 0.2); fx.shake(0.04, 0.2); }
+      if (!fired && t >= HIT) { fired = true; hit.fire(X, 0, 0.1, t); fx.flash(0.25, 0.25); fx.shake(0.07, 0.25); }
       hit.update(t);
     },
   };
@@ -3487,14 +3506,14 @@ function spMind(fx, el) {
   return {
     duration: 1.5,
     update(t) {
-      rings.forEach((m, i) => { const k = seg(t, i * 0.18, i * 0.18 + 0.55); m.scale.setScalar(0.05 + 0.8 * easeOut(k)); m.material.opacity = k > 0 ? 0.9 * (1 - k) : 0; });
-      glow.material.opacity = 0.6 * (1 - seg(t, 0.4, 1.0)) * seg(t, 0, 0.1);
-      if (t < 0.7 && Math.random() < 0.9) for (let i = 0; i < 4; i++) {
+      rings.forEach((m, i) => { const k = seg(t, i * 0.18, i * 0.18 + 0.55); m.scale.setScalar(0.05 + 1.3 * easeOut(k)); m.material.opacity = k > 0 ? 0.95 * (1 - k) : 0; });
+      glow.scale.setScalar(0.7 + 0.2 * Math.sin(t * 20)); glow.material.opacity = 0.75 * (1 - seg(t, 0.4, 1.0)) * seg(t, 0, 0.1);
+      if (t < 0.7 && Math.random() < 0.95) for (let i = 0; i < 9; i++) {
         const a = rand(0, TAU), sp = rand(1, 2);
         spikes.emit({ x: X, y: 0, z: 0.6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.3, 0.6), drag: 3, ttl: rand(0.25, 0.45), size: rand(0.04, 0.08), size1: 0, color: pick3(cs) });
       }
       if (t < 0.5 && Math.random() < 0.4) words.emit({ x: X + rand(-0.4, 0.4), y: rand(-0.4, 0.4), z: 0.8, vz: 0.6, orbit: rand(-2, 2), ttl: 0.7, size: 0.09, size1: 0.02, color: cs[0] });
-      if (t > 0.15 && t < 0.2) fx.shake(0.03, 0.2);
+      if (t > 0.15 && t < 0.2) { fx.shake(0.06, 0.25); fx.flash(0.1, 0.15); }
     },
   };
 }
@@ -3506,22 +3525,27 @@ function spBuff(fx, el, motif) {
   const sig = fx.add(plane(T.sigil, cs[1], 0.01, 0)); sig.position.set(X, 0, 0.012);
   const halo = fx.add(plane(T.ring, cs[0], 0.01, 0)); halo.position.set(X, 0, 0.5);
   const orb = fx.add(plane(T.glow, cs[0], 0.01, 0)); orb.position.set(X, 0, 0.7);
-  const motes = fx.particles(400), extra = fx.particles(300);
+  const motes = fx.particles(900), extra = fx.particles(500);
+  const column = fx.add(beam(cs[1], 0)); column.position.x = X; column.scale.set(0.001, 0.001, 1.6);
+  const pulse = fx.add(plane(T.ring, cs[0], 0.01, 0)); pulse.position.set(X, 0, 0.02);
   const lines = motif === "cross" ? [0, 1, 2, 3].map((i) => { const m = fx.add(plane(T.glow, cs[2], 1, 0)); m.userData.a = i * Math.PI / 2; m.position.z = 0.4; return m; }) : [];
   const DUR = motif === "orb" ? 3.2 : motif === "tremor" ? 1.6 : 2.0;
   return {
     duration: DUR,
     update(t) {
       const k = easeOut(seg(t, 0, 0.35)), f = 1 - seg(t, DUR - 0.8, DUR - 0.2);
-      sig.scale.setScalar(0.55 * k); sig.rotation.z = t * 1.2; sig.material.opacity = 0.75 * k * f;
+      sig.scale.setScalar(0.85 * k); sig.rotation.z = t * 1.2; sig.material.opacity = 0.9 * k * f;
+      const cl = easeOut(seg(t, 0.05, 0.35));
+      column.scale.set(0.3 * cl + 0.001, 0.3 * cl + 0.001, 1.6); column.material.opacity = 0.45 * cl * (1 - seg(t, 0.5, 1.3));
+      const pk = seg(t, 0.1, 0.7); pulse.scale.setScalar(0.2 + 1.1 * easeOut(pk)); pulse.material.opacity = 0.8 * (1 - pk);
       halo.scale.setScalar(0.3 + 0.08 * Math.sin(t * 5)); halo.material.opacity = motif === "shield" || motif === "eye" ? 0.7 * k * f : 0;
       halo.position.z = motif === "shield" ? 0.35 : 0.75;
-      if (t < DUR - 0.8 && Math.random() < 0.8) {
-        const a = rand(0, TAU), r = rand(0.1, 0.45);
-        motes.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.5, 1.1), orbit: 1.5, ttl: rand(0.7, 1.1), size: rand(0.04, 0.07), size1: 0, color: pick3(cs) });
+      if (t < DUR - 0.8) for (let i = 0; i < 4; i++) {
+        const a = rand(0, TAU), r = rand(0.1, 0.6);
+        motes.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.6, 1.4), orbit: 1.8, ttl: rand(0.7, 1.2), size: rand(0.05, 0.1), size1: 0, color: pick3(cs) });
       }
-      if (motif === "orb") { orb.scale.setScalar(0.35 * k * (1 + 0.06 * Math.sin(t * 6))); orb.material.opacity = 0.95 * k * f; }
-      if (motif === "heart") { const p = Math.pow(Math.max(0, Math.sin(t * 7)), 4); orb.position.z = 0.4; orb.scale.setScalar(0.2 + 0.12 * p); orb.material.opacity = (0.5 + 0.4 * p) * k * f; }
+      if (motif === "orb") { orb.scale.setScalar(0.55 * k * (1 + 0.06 * Math.sin(t * 6))); orb.material.opacity = 0.95 * k * f; }
+      if (motif === "heart") { const p = Math.pow(Math.max(0, Math.sin(t * 7)), 4); orb.position.z = 0.4; orb.scale.setScalar(0.3 + 0.2 * p); orb.material.opacity = (0.5 + 0.4 * p) * k * f; }
       if (motif === "leaves" && t < DUR - 0.8) for (let i = 0; i < 2; i++) { const a = rand(0, TAU); extra.emit({ x: X + Math.cos(a) * 0.4, y: Math.sin(a) * 0.4, z: rand(0.1, 0.5), vz: 0.3, orbit: 3, ttl: 0.9, size: rand(0.06, 0.09), size1: 0.03, color: Math.random() < 0.5 ? C("#8ee05a") : C("#c8a060") }); }
       if (motif === "stars" && t < 0.6) for (let i = 0; i < 5; i++) { const a = rand(0, TAU), sp = rand(0.4, 1.2); extra.emit({ x: X, y: 0, z: 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.2, 1), drag: 1.5, ttl: 0.7, size: 0.06, size1: 0, color: new THREE.Color().setHSL(Math.random(), 0.9, 0.7) }); }
       if (motif === "stitch" && t < 1.2) for (let i = 0; i < 3; i++) { const a = t * 10 + i * 2; extra.emit({ x: X + Math.cos(a) * 0.25, y: Math.sin(a) * 0.25, z: 0.2, ttl: 0.4, size: 0.05, size1: 0, color: cs[0] }); }
@@ -3532,7 +3556,7 @@ function spBuff(fx, el, motif) {
       for (const m of lines) {
         const c = 1 - easeOut(seg(t, 0, 0.5)), a = m.userData.a;
         const d = 0.25 + 0.6 * c;
-        m.position.set(X + Math.cos(a) * d, Math.sin(a) * d, 0.4); m.rotation.z = a; m.scale.set(0.18, 0.02, 1); m.material.opacity = 0.9 * k * f;
+        m.position.set(X + Math.cos(a) * d, Math.sin(a) * d, 0.4); m.rotation.z = a; m.scale.set(0.28, 0.035, 1); m.material.opacity = 0.9 * k * f;
       }
     },
   };
@@ -3542,7 +3566,7 @@ function spBuff(fx, el, motif) {
 function spLights(fx, el) {
   const T = textures(), cs = elc(el);
   const X = fx.travel >= 0.5 ? fx.travel : 0;
-  const orbs = [0, 1, 2, 3].map((i) => ({ m: fx.add(plane(T.glow, i % 2 ? cs[0] : cs[1], 0.18, 0)), ph: i * Math.PI / 2 }));
+  const orbs = [0, 1, 2, 3].map((i) => ({ m: fx.add(plane(T.glow, i % 2 ? cs[0] : cs[1], 0.28, 0)), ph: i * Math.PI / 2 }));
   const dust = fx.particles(200);
   return {
     duration: 4.5,
@@ -3551,8 +3575,8 @@ function spLights(fx, el) {
       for (const o of orbs) {
         const a = t * 0.9 + o.ph, r = 0.45 + 0.1 * Math.sin(t * 2 + o.ph);
         o.m.position.set(X + Math.cos(a) * r, Math.sin(a) * r, 0.6 + 0.12 * Math.sin(t * 3 + o.ph));
-        o.m.scale.setScalar(0.18 * (1 + 0.15 * Math.sin(t * 7 + o.ph))); o.m.material.opacity = k * f;
-        if (Math.random() < 0.3 * f) dust.emit({ x: o.m.position.x, y: o.m.position.y, z: o.m.position.z, vz: -0.15, ttl: 0.6, size: 0.04, size1: 0, color: cs[0] });
+        o.m.scale.setScalar(0.28 * (1 + 0.15 * Math.sin(t * 7 + o.ph))); o.m.material.opacity = k * f;
+        if (Math.random() < 0.8 * f) dust.emit({ x: o.m.position.x, y: o.m.position.y, z: o.m.position.z, vz: -0.15, ttl: 0.6, size: 0.04, size1: 0, color: cs[0] });
       }
     },
   };
@@ -3574,7 +3598,7 @@ function spHand(fx, el) {
     update(t) {
       const k = easeOut(seg(t, 0, 0.5)), f = 1 - seg(t, 2.4, 3.0);
       g.position.z = 0.5 + 0.06 * Math.sin(t * 2.5); g.rotation.z = Math.sin(t * 1.5) * 0.15 - Math.PI / 2;
-      g.scale.setScalar(0.6 + 0.4 * k); mat.opacity = 0.55 * k * f; glow.material.opacity = 0.35 * k * f;
+      g.scale.setScalar((0.6 + 0.4 * k) * 1.7); mat.opacity = 0.75 * k * f; glow.scale.setScalar(0.85); glow.material.opacity = 0.5 * k * f;
       if (Math.random() < 0.5 * f) dust.emit({ x: X + rand(-0.15, 0.15), y: rand(-0.15, 0.15), z: 0.45, vz: -0.2, ttl: 0.6, size: 0.04, size1: 0, color: cs[0] });
     },
   };
@@ -3590,10 +3614,10 @@ function spWhisper(fx, el) {
     duration: FLY + 0.9,
     update(t) {
       if (t > FLY) return;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 14; i++) {
         const k = Math.min(1, t / FLY - rand(0, 0.08));
         const x = from + (to - from) * k, y = Math.sin(k * Math.PI * 3) * 0.12, z = 0.4 + Math.sin(k * Math.PI) * 0.3;
-        ps.emit({ x, y, z, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.05), vz: rand(-0.05, 0.05), ttl: rand(0.4, 0.7), size: rand(0.03, 0.06), size1: 0, color: pick3(cs) });
+        ps.emit({ x, y, z, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.05), vz: rand(-0.05, 0.05), ttl: rand(0.5, 0.9), size: rand(0.05, 0.09), size1: 0, color: pick3(cs) });
       }
     },
   };
@@ -3610,9 +3634,9 @@ function spIllusion(fx, el) {
     duration: 3.2,
     update(t) {
       const k = easeOut(seg(t, 0, 0.4)), f = 1 - seg(t, 2.4, 3.0);
-      fill.material.opacity = (0.15 + 0.08 * Math.sin(t * 6)) * k * f;
-      for (const m of edges) m.material.opacity = 0.7 * k * f * (0.7 + 0.3 * Math.sin(t * 9 + m.position.x * 5));
-      if (Math.random() < 0.9 * f) shimmer.emit({ x: X + rand(-0.5, 0.5), y: rand(-0.5, 0.5), z: rand(0.05, 0.9), vz: rand(-0.1, 0.2), ttl: rand(0.3, 0.6), size: 0.04, size1: 0, color: new THREE.Color().setHSL(0.55 + rand(-0.1, 0.15), 0.8, 0.75) });
+      fill.material.opacity = (0.25 + 0.1 * Math.sin(t * 6)) * k * f;
+      for (const m of edges) m.material.opacity = 0.95 * k * f * (0.7 + 0.3 * Math.sin(t * 9 + m.position.x * 5));
+      for (let i = 0; i < 3; i++) if (Math.random() < 0.9 * f) shimmer.emit({ x: X + rand(-0.5, 0.5), y: rand(-0.5, 0.5), z: rand(0.05, 0.9), vz: rand(-0.1, 0.2), ttl: rand(0.3, 0.6), size: 0.04, size1: 0, color: new THREE.Color().setHSL(0.55 + rand(-0.1, 0.15), 0.8, 0.75) });
     },
   };
 }
@@ -3622,7 +3646,7 @@ function spNature(fx, kind) {
   const T = textures();
   const X = fx.travel >= 0.5 ? fx.travel : 0;
   const cols = kind === "elements" ? ["#ff7a1a", "#3fb3ff", "#e8f6ff", "#b08a50"].map((h) => C(h)) : [C("#8ee05a"), C("#c8ff8a"), C("#ffd0e8"), C("#c8a060")];
-  const orbs = kind === "elements" ? cols.map((c, i) => ({ m: fx.add(plane(T.glow, c, 0.15, 0)), ph: i * Math.PI / 2, c })) : [];
+  const orbs = kind === "elements" ? cols.map((c, i) => ({ m: fx.add(plane(T.glow, c, 0.24, 0)), ph: i * Math.PI / 2, c })) : [];
   const ps = fx.particles(500);
   let popped = false;
   return {
@@ -3634,9 +3658,9 @@ function spNature(fx, kind) {
           o.m.position.set(X + Math.cos(a) * r, Math.sin(a) * r, 0.5); o.m.material.opacity = t < 1.1 ? easeOut(seg(t, 0, 0.3)) : 0;
           if (t < 1.1) ps.emit({ x: o.m.position.x, y: o.m.position.y, z: 0.5, ttl: 0.3, size: 0.06, size1: 0, color: o.c });
         }
-        if (!popped && t >= 1.1) { popped = true; for (let i = 0; i < 80; i++) { const a = rand(0, TAU), sp = rand(0.5, 1.6); ps.emit({ x: X, y: 0, z: 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.2, 0.8), drag: 1.5, ttl: 0.7, size: 0.06, size1: 0, color: cols[i % 4] }); } }
+        if (!popped && t >= 1.1) { popped = true; fx.flash(0.15, 0.2); for (let i = 0; i < 180; i++) { const a = rand(0, TAU), sp = rand(0.6, 2.2); ps.emit({ x: X, y: 0, z: 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.2, 0.8), drag: 1.5, ttl: 0.7, size: 0.06, size1: 0, color: cols[i % 4] }); } }
       } else if (t < 1.5) {
-        for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(0.1, 0.5); ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.3, 0.7), orbit: 2.5, ttl: rand(0.8, 1.2), size: rand(0.05, 0.09), size1: 0.03, color: cols[(Math.random() * 4) | 0] }); }
+        for (let i = 0; i < 7; i++) { const a = rand(0, TAU), r = rand(0.1, 0.7); ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.3, 0.7), orbit: 2.5, ttl: rand(0.8, 1.2), size: rand(0.05, 0.09), size1: 0.03, color: cols[(Math.random() * 4) | 0] }); }
       }
     },
   };

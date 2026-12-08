@@ -11,6 +11,9 @@ export function loadSel() { try { const v = localStorage.getItem(SEL_KEY); retur
 export function saveSel(id) { try { localStorage.setItem(SEL_KEY, id); } catch { /* ignore */ } }
 export function loadFav() { try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch { return new Set(); } }
 export function saveFav(set) { try { localStorage.setItem(FAV_KEY, JSON.stringify([...set])); } catch { /* ignore */ } }
+const MULT_KEY = `${SX}/mult-v1`;
+export function loadMult() { try { const v = parseFloat(localStorage.getItem(MULT_KEY)); return v >= 0.5 && v <= 3 ? v : 1; } catch { return 1; } }
+export function saveMult(v) { try { localStorage.setItem(MULT_KEY, String(v)); } catch { /* ignore */ } }
 export function loadCls() { try { return localStorage.getItem(CLS_KEY) || "all"; } catch { return "all"; } }
 export function saveCls(v) { try { localStorage.setItem(CLS_KEY, v); } catch { /* ignore */ } }
 // รัศมีพื้นที่ (ช่องกริด) ของเวท · เวทเป้าเดียว = 0
