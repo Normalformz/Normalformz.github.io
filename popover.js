@@ -49,7 +49,7 @@ function renderPanel() {
   $("angle").value = settings.angle;
   $("angleVal").textContent = settings.angle + "°";
   $("arrow").style.transform = `rotate(${settings.angle}deg)`;
-  $("wallRow").hidden = sp.id !== "icewall";
+  $("wallRow").hidden = !(sp.id === "icewall" || sp.persist);
 }
 
 // ---------- ลบ Ice Wall ----------
@@ -68,7 +68,7 @@ async function removeWalls(which) {
     const drop = which === "all" ? ids : [ids[ids.length - 1]];
     for (const id of drop) delete cur[id];
     await setWalls(OBR, cur);
-    $("status").textContent = which === "all" ? "ลบ Ice Wall ทั้งหมดแล้ว" : "ลบ Ice Wall อันล่าสุดแล้ว";
+    $("status").textContent = which === "all" ? "ลบเวทค้างทั้งหมดแล้ว" : "ลบเวทค้างอันล่าสุดแล้ว";
   } catch (e) {
     $("status").textContent = "ลบไม่สำเร็จ ลองใหม่อีกครั้ง";
     console.warn(e);

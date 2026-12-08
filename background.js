@@ -53,15 +53,17 @@ async function castAt(pos, angleOverride, dragDist = 0) {
     // ระยะเคลื่อนที่ในหน่วยรัศมี (คงระยะจริงไว้แม้ปรับตัวคูณ)
     travel: spell.travelFt ? spell.travelFt / (radiusUnits * s.mult) : 0,
   };
+  // Chaos Meteor: กลิ้งไปถึงจุดที่ลากปล่อย (ไม่ลาก = 2 เท่าของรัศมี)
+  if (spell.id === "chaosmeteor") cast.travel = dragDist > 0 ? Math.max(0.8, Math.min(12, dragDist / cast.r)) : 2;
   // Ice Wall: บันทึกลงฉาก ค้างอยู่จนกว่ามีคนกดลบ (overlay ของทุกคนจะวาดให้เอง)
-  if (spell.id === "icewall") {
+  if (spell.persist || spell.id === "icewall") {
     cast.t = Date.now();
     try {
       const walls = await getWalls(OBR);
       walls[cast.id] = cast;
       await setWalls(OBR, walls);
     } catch (e) {
-      OBR.notification.show("บันทึก Ice Wall ไม่สำเร็จ ลองเปิดฉากก่อน", "ERROR").catch(() => {});
+      OBR.notification.show("บันทึกเวทค้างไม่สำเร็จ ลองเปิดฉากก่อน", "ERROR").catch(() => {});
     }
     return;
   }

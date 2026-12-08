@@ -72,7 +72,7 @@ const INVOKER = [
   { id: "alacrity",       name: "Alacrity",        orbs: "WWE", radiusFt: 5 },
   { id: "sunstrike",      name: "Sun Strike",      orbs: "EEE", radiusFt: 10 },
   { id: "forgespirit",    name: "Forge Spirit",    orbs: "EEQ", radiusFt: 5 },
-  { id: "chaosmeteor",    name: "Chaos Meteor",    orbs: "EEW", radiusFt: 10, directional: true, hint: "อุกกาบาตกลิ้งไปตามทิศ" },
+  { id: "chaosmeteor",    name: "Chaos Meteor",    orbs: "EEW", radiusFt: 10, directional: true, persist: true, hint: "ลากจากจุดตกไปจุดหยุด: อุกกาบาตกลิ้งไปตามทาง ทิ้งทางไฟลุกไว้จนกว่าจะกดลบ" },
   { id: "deafeningblast", name: "Deafening Blast", orbs: "QWE", radiusFt: 30, directional: true, hint: "รัศมี = ความยาวคลื่นรูปกรวย" },
 ].map((s) => ({ ...s, cat: "spell" }));
 

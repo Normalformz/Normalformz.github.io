@@ -44,9 +44,10 @@ OBR.onReady(async () => {
       for (const [id, c] of Object.entries(walls)) {
         if (live[id] || !c || typeof c.x !== "number") continue;
         const fresh = Date.now() - (+c.t || 0) < 4000; // เพิ่งร่าย = เล่นช่วงงอกขึ้นด้วย
+        const spell = c.spell || "icewall";
         live[id] = stage.cast({
-          spell: "icewall", angle: +c.angle || 0, sx: 0, sy: 0, rpx: 1,
-          persist: true, startAt: fresh ? 0 : 3, follow: follow(c),
+          spell, angle: +c.angle || 0, travel: +c.travel || 0, sx: 0, sy: 0, rpx: 1,
+          persist: true, startAt: fresh ? 0 : spell === "icewall" ? 3 : 30, follow: follow(c),
         });
       }
       for (const id of Object.keys(live)) {

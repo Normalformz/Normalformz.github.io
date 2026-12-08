@@ -903,85 +903,150 @@ const SPELL_FX = {
     };
   },
 
-  // ------------------------------ EEW  (ตกจากฟ้าแล้วกลิ้งไปตามทิศ +x)
+  // ------------------------------ EEW  Chaos Meteor (ตกจากฟ้าแล้วกลิ้งไปตามทิศ +x เป็นระยะ fx.travel)
+  // รอยแยกนรกเปิดบนฟ้า → อุกกาบาตหินลาวาขนาดใหญ่ลุกเป็นไฟพุ่งเฉียงลงพร้อมควันดำหนา จอสั่นแรงขึ้นเรื่อยๆ
+  // → กระแทก: แสงวาบ จอสั่นหนัก คลื่น 2 ชั้น เสาไฟพุ่ง เศษหินกระเด็น หลุมลาวา
+  // → กลิ้งไปตามทาง ระเบิดไฟเป็นจังหวะ ทิ้ง "ทางไฟลุก" ไว้ตลอดทาง · persist = ทางไฟค้างจนกว่าจะ release()
   chaosmeteor(fx) {
     const T = textures();
-    const H = Math.min(5, fx.zCap);
-    const orange = C("#ff6a1a"), yellow = C("#ffcf5a"), red = C("#d9260b"), smokeC = C("#2b211d");
+    const H = Math.min(6, fx.zCap);
+    const orange = C("#ff6a1a"), yellow = C("#ffcf5a"), red = C("#d9260b"), crimson = C("#8a0a05"), smokeC = C("#1d1512"), rockC = C("#2a1408");
+    const L = Math.max(0.8, fx.travel || 2);                 // ระยะกลิ้ง (หน่วยรัศมี)
+    const FALL = 1.15, ROLL = Math.min(4.2, Math.max(1.2, L * 0.55)), ROLL_END = FALL + ROLL;
     const rockMat = fx.track(new THREE.MeshStandardMaterial({
-      color: 0x2a1408, emissive: 0xff4a10, emissiveIntensity: 1.4, roughness: 0.9, flatShading: true, transparent: true,
+      color: 0x1e0d05, emissive: 0xff3a08, emissiveIntensity: 1.6, roughness: 0.9, flatShading: true, transparent: true,
     }));
-    const rock = new THREE.Mesh(fx.track(new THREE.IcosahedronGeometry(0.28, 0)), rockMat);
-    rock.scale.set(1, 0.85, 0.92);
+    const rock = new THREE.Mesh(fx.track(new THREE.IcosahedronGeometry(0.42, 1)), rockMat);
+    // ขรุขระ: ดันจุดยอดเข้าออกแบบสุ่ม
+    { const pa = rock.geometry.attributes.position; for (let k = 0; k < pa.count; k++) { const f = rand(0.82, 1.12); pa.setXYZ(k, pa.getX(k) * f, pa.getY(k) * f, pa.getZ(k) * f); } rock.geometry.computeVertexNormals(); }
     fx.add(rock);
-    const halo = fx.add(plane(T.glow, orange, 0.7, 1));
-    const warn = fx.add(plane(T.disc, red, 0.6, 0));
-    const shock = fx.add(plane(T.ring, orange, 0.01, 0));
-    const flash = fx.add(plane(T.glow, yellow, 0.01, 0));
-    const trail = fx.particles(900);
-    const embers = fx.particles(400);
-    const smoke = fx.particles(250, { tex: T.smoke, blending: THREE.NormalBlending });
-    const burn = fx.particles(500);
-    const FALL = 0.85, ROLL_END = 3.2, ROLL = 1.8;
-    const start = new THREE.Vector3(-1.8, 0, H), land = new THREE.Vector3(0, 0, 0.28);
-    let impacted = false;
+    const halo = fx.add(plane(T.glow, orange, 1.0, 0));
+    const aura = fx.add(plane(T.glow, red, 1.4, 0));
+    // รอยแยกนรกบนฟ้า
+    const riftZ = H * 0.95;
+    const rift = fx.add(plane(T.sigil, red, 0.01, 0)); rift.position.set(-2.4, 0, riftZ);
+    const riftGlow = fx.add(plane(T.glow, crimson, 0.01, 0)); riftGlow.position.set(-2.4, 0, riftZ - 0.01);
+    const warn = fx.add(plane(T.disc, red, 0.6, 0)); warn.position.z = 0.01;
+    const warnRing = fx.add(plane(T.ring, orange, 0.6, 0)); warnRing.position.z = 0.012;
+    const shock = fx.add(plane(T.ring, yellow, 0.01, 0)); shock.position.z = 0.02;
+    const shock2 = fx.add(plane(T.ring, red, 0.01, 0)); shock2.position.z = 0.021;
+    const flash = fx.add(plane(T.glow, yellow, 0.01, 0)); flash.position.z = 0.4;
+    const pillar = fx.add(beam(orange, 0)); pillar.scale.set(0.001, 0.001, H);
+    const crater = fx.add(plane(T.disc, red, 0.7, 0)); crater.position.z = 0.009;
+    // ทางไฟลุก: พื้นไหม้ + ลาวาเรือง ยืดตามระยะที่กลิ้งไปแล้ว
+    const scorch = fx.add(plane(T.square, C("#140804"), 1, 0, THREE.NormalBlending)); scorch.position.z = 0.004;
+    const lava = fx.add(plane(T.square, C("#ff3d0a"), 1, 0)); lava.position.z = 0.007;
+    const endPit = fx.add(plane(T.disc, orange, 0.55, 0)); endPit.position.set(L, 0, 0.011);
+    const trail = fx.particles(1400);
+    const embers = fx.particles(700);
+    const smoke = fx.particles(420, { tex: T.smoke, blending: THREE.NormalBlending });
+    const debris = fx.particles(160, { blending: THREE.NormalBlending });
+    const flames = fx.particles(1400);
+    const sparks = fx.particles(300);
+    const W = 0.34;                                           // ครึ่งความกว้างทางไฟ
+    let impacted = false, lastPulse = 0;
+    const start = new THREE.Vector3(-2.4, 0, riftZ), land = new THREE.Vector3(0, 0, 0.4);
+    const endAt = () => (fx.endAt != null ? fx.endAt : fx.persist ? Infinity : ROLL_END + 2.5);
+    const p = new THREE.Vector3();
+    const burst = (x, n, big) => {
+      for (let i = 0; i < n; i++) {
+        const a = rand(0, TAU), sp = rand(0.6, big ? 3.4 : 2);
+        embers.emit({ x, y: 0, z: 0.15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1, big ? 4 : 2.5), grav: -6, drag: 0.8,
+          ttl: rand(0.6, 1.3), size: rand(0.05, 0.11), size1: 0.01, color: Math.random() < 0.4 ? yellow : Math.random() < 0.6 ? orange : red });
+      }
+    };
     return {
-      duration: 4.0,
+      get duration() { return endAt() + 1.2; },
       update(t, dt) {
-        let p;
+        const E = endAt();
+        const fresh = t < ROLL_END + 0.2;                      // false = โหลดกลับมาตอนรีโหลด (ข้ามฉากตก/กลิ้ง)
+        // รอยแยกนรกบนฟ้า
+        const rk0 = easeOut(seg(t, 0, 0.5)), rf0 = 1 - seg(t, FALL, FALL + 0.8);
+        rift.scale.setScalar(1.6 * rk0); rift.rotation.z = t * 1.2; rift.material.opacity = 0.85 * rk0 * rf0;
+        riftGlow.scale.setScalar(2.2 * rk0 * (1 + 0.1 * Math.sin(t * 9))); riftGlow.material.opacity = 0.7 * rk0 * rf0;
         if (t < FALL) {
-          const k = seg(t, 0, FALL);
-          p = new THREE.Vector3().lerpVectors(start, land, k * k);
-          warn.material.opacity = 0.5 * k;
-          warn.scale.setScalar(0.3 + 0.4 * k);
-          for (let i = 0; i < 14; i++) {
-            trail.emit({ x: p.x + rand(-0.08, 0.08), y: p.y + rand(-0.08, 0.08), z: p.z + rand(-0.08, 0.08),
-              vx: rand(-0.2, 0.2), vy: rand(-0.2, 0.2), vz: rand(0, 0.4),
-              ttl: rand(0.25, 0.55), size: rand(0.12, 0.24), size1: 0.02, color: Math.random() < 0.4 ? yellow : orange });
-          }
-          if (Math.random() < 0.6) smoke.emit({ x: p.x, y: p.y, z: p.z, vz: 0.2, ttl: 1, size: 0.2, size1: 0.5, color: smokeC, alpha: 0.5 });
+          const k = seg(t, 0.25, FALL);
+          p.lerpVectors(start, land, k * k);
+          if (k > 0) {
+            warn.material.opacity = 0.55 * k; warn.scale.setScalar(0.35 + 0.5 * k);
+            warnRing.material.opacity = 0.8 * k * (0.6 + 0.4 * Math.sin(t * 25)); warnRing.scale.setScalar(0.9 - 0.4 * k);
+            fx.shake(0.012 + 0.04 * k, 0.05);
+            for (let i = 0; i < 22; i++) {
+              trail.emit({ x: p.x + rand(-0.15, 0.15), y: p.y + rand(-0.15, 0.15), z: p.z + rand(-0.15, 0.15),
+                vx: rand(-0.3, 0.3) - 0.6, vy: rand(-0.3, 0.3), vz: rand(0, 0.6),
+                ttl: rand(0.3, 0.7), size: rand(0.18, 0.34), size1: 0.03, color: Math.random() < 0.35 ? yellow : Math.random() < 0.7 ? orange : red });
+            }
+            for (let i = 0; i < 3; i++) smoke.emit({ x: p.x + rand(-0.1, 0.1), y: p.y + rand(-0.1, 0.1), z: p.z, vx: -0.4, vz: 0.25, ttl: rand(1.2, 1.8), size: 0.32, size1: 0.9, color: smokeC, alpha: 0.6 });
+          } else p.copy(start);
         } else {
           if (!impacted) {
             impacted = true;
-            for (let i = 0; i < 220; i++) {
-              const a = rand(0, TAU), sp = rand(0.6, 3);
-              embers.emit({ x: 0, y: 0, z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1, 3.5),
-                grav: -6, drag: 1, ttl: rand(0.6, 1.3), size: rand(0.04, 0.1), size1: 0.01, color: Math.random() < 0.5 ? yellow : orange });
-            }
-            for (let i = 0; i < 30; i++) {
-              const a = rand(0, TAU);
-              smoke.emit({ x: Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: 0.05, vx: Math.cos(a) * 0.8, vy: Math.sin(a) * 0.8, vz: 0.2,
-                drag: 1.5, ttl: rand(1, 1.8), size: 0.3, size1: 0.8, color: smokeC, alpha: 0.45 });
+            if (fresh) {
+              fx.flash(0.8, 0.5); fx.shake(0.22, 0.6);
+              burst(0, 320, true);
+              for (let i = 0; i < 70; i++) {
+                const a = rand(0, TAU), sp = rand(1, 3.2);
+                debris.emit({ x: 0, y: 0, z: 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.5, 3.5), grav: -7,
+                  ttl: rand(0.8, 1.4), size: rand(0.05, 0.1), size1: 0.04, color: rockC, alpha: 1 });
+              }
+              for (let i = 0; i < 40; i++) {
+                const a = rand(0, TAU);
+                smoke.emit({ x: Math.cos(a) * 0.25, y: Math.sin(a) * 0.25, z: 0.05, vx: Math.cos(a) * 1, vy: Math.sin(a) * 1, vz: 0.3,
+                  drag: 1.5, ttl: rand(1.2, 2), size: 0.35, size1: 1.0, color: smokeC, alpha: 0.55 });
+              }
             }
           }
-          warn.material.opacity = 0.5 * (1 - seg(t, FALL, FALL + 0.3));
-          const s = seg(t, FALL, FALL + 0.6);
-          shock.scale.setScalar(0.2 + 1.5 * easeOut(s));
-          shock.material.opacity = 1 - s;
-          const f = seg(t, FALL, FALL + 0.4);
-          flash.scale.setScalar(0.5 + 1.8 * easeOut(f));
-          flash.material.opacity = 1 - f;
-          const rk = seg(t, FALL, ROLL_END);
-          p = new THREE.Vector3(ROLL * rk, Math.sin(rk * 9) * 0.04, 0.28);
-          rock.rotation.y += dt * 9;
+          warn.material.opacity = 0.55 * (1 - seg(t, FALL, FALL + 0.3)); warnRing.material.opacity = 0;
+          const s1 = seg(t, FALL, FALL + 0.7), s2 = seg(t, FALL + 0.12, FALL + 0.95);
+          shock.scale.setScalar(0.2 + 2.2 * easeOut(s1)); shock.material.opacity = fresh ? 1 - s1 : 0;
+          shock2.scale.setScalar(0.2 + 3 * easeOut(s2)); shock2.material.opacity = fresh ? 0.8 * (1 - s2) : 0;
+          const f = seg(t, FALL, FALL + 0.45);
+          flash.scale.setScalar(0.5 + 2.4 * easeOut(f)); flash.material.opacity = fresh ? 1 - f : 0;
+          const pk = seg(t, FALL, FALL + 0.15), pf = 1 - seg(t, FALL + 0.2, FALL + 0.8);
+          pillar.scale.set(0.5 * pk + 0.001, 0.5 * pk + 0.001, H); pillar.material.opacity = fresh ? 0.75 * pk * pf : 0;
+          const rk = easeOut(seg(t, FALL, ROLL_END));
+          p.set(L * rk, Math.sin(rk * 11) * 0.05, 0.4);
           if (t < ROLL_END) {
-            for (let i = 0; i < 6; i++) {
-              burn.emit({ x: p.x + rand(-0.25, 0.1), y: p.y + rand(-0.2, 0.2), z: 0.02, vz: rand(0.4, 1.1),
-                ttl: rand(0.5, 1.0), size: rand(0.08, 0.16), size1: 0.02, color: Math.random() < 0.5 ? orange : red });
+            rock.rotation.y += dt * 8;
+            // ระเบิดไฟเป็นจังหวะระหว่างกลิ้ง
+            if (t - lastPulse > 0.4) { lastPulse = t; burst(p.x, 50, false); fx.shake(0.04, 0.15); }
+            for (let i = 0; i < 8; i++) {
+              trail.emit({ x: p.x + rand(-0.25, 0.25), y: p.y + rand(-0.25, 0.25), z: p.z + rand(-0.1, 0.3), vx: rand(-0.3, 0.1), vz: rand(0.4, 1),
+                ttl: rand(0.3, 0.55), size: rand(0.14, 0.26), size1: 0.02, color: Math.random() < 0.5 ? yellow : orange });
             }
-            for (let i = 0; i < 5; i++) {
-              trail.emit({ x: p.x + rand(-0.15, 0.15), y: p.y + rand(-0.15, 0.15), z: p.z + rand(-0.1, 0.2), vz: 0.5,
-                ttl: 0.35, size: rand(0.1, 0.2), size1: 0.02, color: yellow });
-            }
+            if (Math.random() < 0.6) smoke.emit({ x: p.x, y: p.y, z: 0.6, vx: rand(-0.1, 0.1), vy: rand(-0.1, 0.1), vz: 0.35, ttl: rand(1.2, 1.8), size: 0.3, size1: 0.9, color: smokeC, alpha: 0.5 });
           }
         }
         rock.position.copy(p);
-        rock.rotation.x += dt * 5;
-        halo.position.set(p.x, p.y, p.z);
-        const vanish = seg(t, ROLL_END, 3.7);
-        rock.scale.set(1 - vanish, 0.85 * (1 - vanish), 0.92 * (1 - vanish)).addScalar(0.0001);
-        rockMat.opacity = 1 - vanish;
-        halo.material.opacity = 0.8 * (1 - vanish);
+        rock.rotation.x += dt * 4;
+        rockMat.emissiveIntensity = 1.4 + 0.6 * Math.sin(t * 13);
+        const vanish = seg(t, ROLL_END, ROLL_END + 0.5);
+        const rs = Math.max(0.0001, 1 - vanish);
+        rock.scale.setScalar(rs); rockMat.opacity = 1 - vanish;
+        halo.position.set(p.x, p.y, p.z); halo.material.opacity = 0.85 * (1 - vanish) * seg(t, 0.25, 0.45);
+        aura.position.set(p.x, p.y, p.z - 0.02); aura.material.opacity = 0.5 * (1 - vanish) * seg(t, 0.25, 0.45) * (0.8 + 0.2 * Math.sin(t * 11));
+        if (vanish > 0 && vanish < 1 && fresh && Math.random() < 0.8) burst(L, 12, false);
+        // ทางไฟลุก (ยาวตามระยะที่กลิ้งไปแล้ว) — ค้างจนกว่าจะลบ
+        const reached = t < FALL ? 0 : L * easeOut(seg(t, FALL, ROLL_END));
+        const fade = 1 - seg(t, E, E + 1.0);
+        const span = Math.max(0.001, reached + 0.4);
+        scorch.scale.set(span / 2, W * 1.15, 1); scorch.position.x = reached / 2;
+        scorch.material.opacity = 0.75 * seg(t, FALL, FALL + 0.3) * fade;
+        lava.scale.set(span / 2, W * 0.8, 1); lava.position.x = reached / 2;
+        lava.material.opacity = (0.22 + 0.08 * Math.sin(t * 4)) * seg(t, FALL, FALL + 0.4) * fade;
+        crater.material.opacity = (0.5 + 0.12 * Math.sin(t * 5)) * seg(t, FALL, FALL + 0.3) * fade;
+        endPit.material.opacity = (0.45 + 0.1 * Math.sin(t * 6)) * seg(t, ROLL_END, ROLL_END + 0.4) * fade;
+        if (t < E && reached > 0) {
+          const calm = t > ROLL_END + 4;
+          const n = nEmit((calm ? 2.2 : 3.5) * span, 1);
+          for (let i = 0; i < n; i++) {
+            const x = rand(-0.2, reached + 0.2), y = rand(-W, W) * (1 - Math.abs(Math.random() - 0.5) * 0.4);
+            flames.emit({ x, y, z: 0.02, vx: rand(-0.06, 0.06), vy: rand(-0.06, 0.06), vz: rand(0.45, 1.05), ttl: rand(0.45, 0.9),
+              size: rand(0.11, 0.2), size1: 0.02, color: Math.random() < 0.3 ? yellow : Math.random() < 0.65 ? orange : red });
+          }
+          if (Math.random() < 0.35 * span) { const x = rand(0, reached); sparks.emit({ x, y: rand(-W, W), z: 0.1, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0.8, 1.6), drag: 0.6, ttl: rand(0.6, 1.1), size: 0.035, size1: 0, color: yellow }); }
+          if (Math.random() < (calm ? 0.12 : 0.25) * span) { const x = rand(0, reached); smoke.emit({ x, y: rand(-W, W), z: 0.55, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.05), vz: rand(0.2, 0.4), ttl: rand(1.6, 2.4), size: 0.3, size1: 0.8, color: smokeC, alpha: 0.32 }); }
+        }
       },
     };
   },
