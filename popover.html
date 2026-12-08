@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Attack FX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="./ui.css" />
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./popover.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Attack FX</h1>
+    <p class="sub">เลือกการโจมตี แล้วลากจากผู้โจมตีไปหาเป้าบนแผนที่</p>
+  </header>
+  <nav id="tabs" class="tabs" role="tablist"></nav>
+  <div id="grid" class="spells"></div>
+  <section class="panel">
+    <div id="radiusRow" class="row">
+      <label for="radius">รัศมี <span id="unit">(ft)</span></label>
+      <input id="radius" type="number" min="1" max="500" step="1" />
+    </div>
+    <p id="hint" class="hint"></p>
+    <div class="row">
+      <label for="mult">ตัวคูณขนาด <b id="multVal">1.00×</b></label>
+      <input id="mult" type="range" min="0.25" max="3" step="0.05" />
+    </div>
+    <div id="angleRow" class="row">
+      <label for="angle">ทิศทาง <b id="angleVal">0°</b>
+        <span id="arrow" class="arrow">➜</span></label>
+      <input id="angle" type="range" min="0" max="359" step="5" />
+    </div>
+  </section>
+  <section id="wallRow" class="panel walls" hidden>
+    <div class="wallhead">🧊 Ice Wall ในฉากนี้: <b id="wallCount">0</b> อัน</div>
+    <p class="hint">กำแพงจะค้างอยู่จนกว่าจะมีคนกดลบ (ทุกคนในห้องลบได้)</p>
+    <div class="btns">
+      <button id="wallLast" class="btn" type="button">ลบอันล่าสุด</button>
+      <button id="wallAll" class="btn danger" type="button">ลบทั้งหมด</button>
+    </div>
+  </section>
+  <p id="status" class="status">กดเลือกการโจมตีเพื่อเข้าโหมดใช้งาน</p>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "Attack FX",
+  "version": "2.0.0",
+  "manifest_version": 1,
+  "author": "One Shot DnD",
+  "description": "เอฟเฟกต์ 3D การโจมตี: ระยะประชิด อาวุธปา/ธนู และเวท Invoker ลากจากผู้โจมตีไปเป้า",
+  "icon": "/icon.svg",
+  "action": {
+    "title": "Attack FX",
+    "icon": "/icon.svg",
+    "popover": "/popover.html",
+    "width": 360,
+    "height": 660
+  },
+  "background_url": "/background.html"
+}

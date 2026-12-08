@@ -1,0 +1,16 @@
+{
+  "name": "Minigame Hub",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "One Shot DnD",
+  "description": "DM เลือกมินิเกมและผู้เล่น เกมเด้งขึ้นบนเครื่องผู้เล่น คะแนนส่งกลับหา DM (ยิงธนูต้านลม · ปาเป้าในโรงเตี๊ยม)",
+  "icon": "/minigames/icon.svg",
+  "action": {
+    "title": "Minigame Hub",
+    "icon": "/minigames/icon.svg",
+    "popover": "/minigames/popover.html",
+    "width": 380,
+    "height": 640
+  },
+  "background_url": "/minigames/background.html"
+}

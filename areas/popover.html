@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Area FX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    .zone .ico { font-size: 22px; }
+    .list { display: grid; gap: 6px; }
+    .zrow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: #15131c; }
+    .sw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+    .sw button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #ffffff33; cursor: pointer; padding: 0; }
+    .sw button.on { border-color: #fff; box-shadow: 0 0 0 2px #ffffff55; }
+    .sw label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+    .sw input[type=color], .zrow input[type=color] { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+    .zrow .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .zrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .zrow .ft { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .zrow button { min-height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #6b3340; background: transparent; color: #ffb3c1; font: inherit; cursor: pointer; }
+    .empty { color: var(--muted); font-size: 12.5px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./popover.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Area FX</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <nav class="tabs" role="tablist" style="grid-template-columns:repeat(3,1fr)">
+    <button id="shCircle" class="tab" type="button" role="tab">⭕ วงกลม</button>
+    <button id="shRect" class="tab" type="button" role="tab">▭ สี่เหลี่ยม</button>
+    <button id="shBlock" class="tab" type="button" role="tab">⬛ บล็อก 5 ฟุต</button>
+  </nav>
+  <div id="grid" class="spells"></div>
+  <section id="tintBox" class="panel" hidden style="margin-top:8px">
+    <div class="wallhead">สีไฟ: <b id="tintName"></b></div>
+    <div id="swatches" class="sw"></div>
+  </section>
+  <section class="panel walls">
+    <div class="wallhead">พื้นที่ในฉากนี้: <b id="count">0</b></div>
+    <div id="list" class="list"></div>
+    <div class="btns">
+      <button id="last" class="btn" type="button">ลบอันล่าสุด</button>
+      <button id="all" class="btn danger" type="button">ลบทั้งหมด</button>
+    </div>
+  </section>
+  <p class="hint" style="margin:8px 2px 0">ย้าย/ปรับขนาด: กด "เลือก" ในรายการ (หรือใช้เครื่องมือเลือกของ Owlbear คลิกที่เส้นประ) แล้วลากเพื่อย้าย ลากมุมเพื่อย่อ-ขยาย · Delete = ลบ · Ctrl+Z ย้อนได้</p>
+  <p id="status" class="status">พื้นที่จะค้างอยู่จนกว่าจะลบ · ทุกคนในห้องวาง/ลบได้</p>
+</body>
+</html>

@@ -1,0 +1,132 @@
+import OBR from "@owlbear-rodeo/sdk";
+import { SPELLS, CATEGORIES, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
+
+const $ = (id) => document.getElementById(id);
+let settings = loadSettings();
+let tab = (SPELLS.find((x) => x.id === settings.spell) || SPELLS[0]).cat;
+
+function renderTabs() {
+  const nav = $("tabs");
+  nav.innerHTML = "";
+  for (const c of CATEGORIES) {
+    const b = document.createElement("button");
+    b.className = "tab" + (c.id === tab ? " on" : "");
+    b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(c.id === tab));
+    b.textContent = c.name;
+    b.addEventListener("click", () => { tab = c.id; renderTabs(); renderGrid(); });
+    nav.appendChild(b);
+  }
+}
+
+function renderGrid() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  for (const sp of SPELLS.filter((x) => x.cat === tab)) {
+    const b = document.createElement("button");
+    b.className = "spell" + (sp.id === settings.spell ? " on" : "");
+    b.dataset.id = sp.id;
+    if (sp.attack) {
+      b.innerHTML = `<span class="ico" aria-hidden="true">${sp.icon}</span><span class="name">${sp.name}</span><span class="en">${sp.en}</span>`;
+    } else {
+      const orbs = [...sp.orbs].map((o) => `<span class="orb" style="background:${ORB_COLORS[o]};color:${ORB_COLORS[o]}"></span>`).join("");
+      b.innerHTML = `<span class="orbs">${orbs}</span><span class="name">${sp.name}</span>`;
+    }
+    b.addEventListener("click", () => selectSpell(sp.id));
+    grid.appendChild(b);
+  }
+}
+
+function renderPanel() {
+  const sp = SPELLS.find((x) => x.id === settings.spell) || SPELLS[0];
+  $("radiusRow").hidden = !!sp.attack;
+  $("radius").value = radiusFor(settings, sp.id);
+  $("hint").textContent = sp.attack
+    ? sp.hint || (sp.cat === "melee" ? "ลากจากผู้โจมตีไปเป้า เอฟเฟกต์จะเกิดที่เป้า (แตะเฉยๆ = เกิดตรงที่แตะ)" : "ลากจากผู้โจมตีไปเป้า อาวุธจะบินไปปักที่เป้า")
+    : (sp.hint || "");
+  $("mult").value = settings.mult;
+  $("multVal").textContent = settings.mult.toFixed(2) + "×";
+  $("angleRow").style.display = sp.directional && !sp.attack ? "" : "none";
+  $("angle").value = settings.angle;
+  $("angleVal").textContent = settings.angle + "°";
+  $("arrow").style.transform = `rotate(${settings.angle}deg)`;
+  $("wallRow").hidden = sp.id !== "icewall";
+}
+
+// ---------- ลบ Ice Wall ----------
+let walls = {};
+function renderWalls() {
+  const n = Object.keys(walls).length;
+  $("wallCount").textContent = String(n);
+  $("wallLast").disabled = n === 0;
+  $("wallAll").disabled = n === 0;
+}
+async function removeWalls(which) {
+  try {
+    const cur = await getWalls(OBR);
+    const ids = Object.keys(cur).sort((a, b) => (+cur[a].t || 0) - (+cur[b].t || 0));
+    if (!ids.length) return;
+    const drop = which === "all" ? ids : [ids[ids.length - 1]];
+    for (const id of drop) delete cur[id];
+    await setWalls(OBR, cur);
+    $("status").textContent = which === "all" ? "ลบ Ice Wall ทั้งหมดแล้ว" : "ลบ Ice Wall อันล่าสุดแล้ว";
+  } catch (e) {
+    $("status").textContent = "ลบไม่สำเร็จ ลองใหม่อีกครั้ง";
+    console.warn(e);
+  }
+}
+$("wallLast").addEventListener("click", () => removeWalls("last"));
+$("wallAll").addEventListener("click", () => removeWalls("all"));
+
+async function activateCastMode() {
+  try {
+    await OBR.tool.activateTool(TOOL_ID);
+    await OBR.tool.activateMode(TOOL_ID, MODE_ID);
+    const sp = SPELLS.find((x) => x.id === settings.spell);
+    $("status").textContent = sp && sp.attack
+      ? `พร้อมใช้ ${sp.name} แล้ว กดค้างที่ผู้โจมตีแล้วลากไปปล่อยที่เป้า`
+      : `พร้อมร่าย ${sp ? sp.name : ""} แล้ว คลิกบนแผนที่ได้เลย หรือกดค้างแล้วลากเพื่อเล็งทิศ`;
+  } catch (e) {
+    $("status").textContent = "เข้าโหมดร่ายไม่ได้ ลองเปิดฉาก (scene) ก่อนนะครับ";
+    console.warn(e);
+  }
+}
+
+function selectSpell(id) {
+  settings.spell = id;
+  saveSettings(settings);
+  document.querySelectorAll(".spell").forEach((el) => el.classList.toggle("on", el.dataset.id === id));
+  renderPanel();
+  activateCastMode();
+}
+
+$("radius").addEventListener("input", (e) => {
+  const v = parseFloat(e.target.value);
+  if (v > 0) { settings.radius[settings.spell] = v; saveSettings(settings); }
+});
+$("mult").addEventListener("input", (e) => {
+  settings.mult = parseFloat(e.target.value);
+  $("multVal").textContent = settings.mult.toFixed(2) + "×";
+  saveSettings(settings);
+});
+$("angle").addEventListener("input", (e) => {
+  settings.angle = parseInt(e.target.value, 10);
+  $("angleVal").textContent = settings.angle + "°";
+  $("arrow").style.transform = `rotate(${settings.angle}deg)`;
+  saveSettings(settings);
+});
+
+renderTabs();
+renderGrid();
+renderPanel();
+renderWalls();
+
+OBR.onReady(async () => {
+  walls = await getWalls(OBR);
+  renderWalls();
+  OBR.scene.onMetadataChange((m) => { walls = wallsFromMeta(m); renderWalls(); });
+  OBR.scene.onReadyChange(async () => { walls = await getWalls(OBR); renderWalls(); });
+  try {
+    const scale = await OBR.scene.grid.getScale();
+    if (scale?.parsed?.unit) $("unit").textContent = `(${scale.parsed.unit})`;
+  } catch { /* ยังไม่มีฉาก */ }
+});

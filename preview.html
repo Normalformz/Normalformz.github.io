@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attack FX — Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; height: 100%; overflow: hidden; font: 13px 'Noto Sans Thai', system-ui, sans-serif; color: #ece8f6; }
+    body {
+      background:
+        linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px) 0 0 / 50px 50px,
+        linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px) 0 0 / 50px 50px,
+        radial-gradient(circle at 40% 40%, #3b4a3a, #1e2620 70%);
+      cursor: crosshair; touch-action: none;
+    }
+    #bar { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      background: rgba(20,18,28,.85); border: 1px solid #34304a; border-radius: 12px; padding: 8px; cursor: default; }
+    #bar button { border: 1px solid #34304a; background: #221f2d; color: #ece8f6; border-radius: 8px; padding: 6px 9px; font: inherit; cursor: pointer; }
+    #bar button.on { border-color: #c06bff; background: #2c2440; }
+    #tabs, #list, #ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+    #tabs button { font-weight: 600; }
+    #tabs button.on { border-color: #ff8a2a; background: #3a2a1c; }
+    .orb { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 2px; vertical-align: middle; }
+    #bar label { display: flex; align-items: center; gap: 6px; color: #a49fb8; }
+    .note { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #a49fb8; background: rgba(20,18,28,.7); padding: 6px 12px; border-radius: 99px; pointer-events: none; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="bar"></div>
+  <div class="note">โจมตี/ฟื้นฟู: แตะที่เป้า หรือลากจากผู้ใช้ไปเป้า (1 ช่อง = 5 ft)</div>
+  <script type="module">
+    import { createStage } from "./effects.js";
+    import { SPELLS, CATEGORIES, ORB_COLORS } from "./spells.js";
+    const CELL = 50; // px ต่อ 5 ft ในหน้าทดลองนี้
+    let stage = null;
+    try { stage = createStage(document.body); }
+    catch (e) { document.querySelector(".note").textContent = "อุปกรณ์/เบราว์เซอร์นี้เปิด 3D (WebGL) ไม่ได้ เลยเล่นเอฟเฟกต์ไม่ได้"; }
+    const bar = document.getElementById("bar");
+    let current = "slash", mult = 1, angle = 0, tab = "melee";
+    // หมวดทดลองของ Area FX (พื้นที่ค้าง)
+    const AREAS = [
+      { id: "zone_fire", name: "พื้นที่ไฟไหม้", icon: "🔥" }, { id: "zone_ritual", name: "ไฟพิธีกรรม", icon: "🕯️" }, { id: "zone_ice", name: "พื้นน้ำแข็ง", icon: "🧊" },
+      { id: "zone_shock", name: "ไฟฟ้าช็อต", icon: "⚡" }, { id: "zone_dark", name: "ไอดำพลังมืด", icon: "🌑" }, { id: "zone_smoke", name: "ควันไฟ", icon: "💨" },
+    ].map((z) => ({ ...z, cat: "area", area: true }));
+    const ALL = [...SPELLS, ...AREAS];
+    const CATS = [...CATEGORIES, { id: "area", name: "พื้นที่ (Area FX)" }];
+    const zonesLive = [];
+    // แถว 1: หมวด · แถว 2: ปุ่มในหมวด · แถว 3: ตัวคูณ/ทิศ
+    const tabsEl = document.createElement("div"); tabsEl.id = "tabs";
+    const listEl = document.createElement("div"); listEl.id = "list";
+    const ctlEl = document.createElement("div"); ctlEl.id = "ctl";
+    bar.append(tabsEl, listEl, ctlEl);
+    function renderTabs() {
+      tabsEl.innerHTML = "";
+      for (const c of CATS) {
+        const b = document.createElement("button");
+        b.textContent = c.name; b.className = c.id === tab ? "on" : "";
+        b.onclick = (e) => { e.stopPropagation(); tab = c.id; renderTabs(); renderList(); };
+        tabsEl.appendChild(b);
+      }
+    }
+    function renderList() {
+      listEl.innerHTML = "";
+      for (const sp of ALL.filter((s) => s.cat === tab)) {
+        const b = document.createElement("button");
+        b.dataset.id = sp.id;
+        if (sp.icon) b.textContent = sp.icon + " " + sp.name;
+        else { b.innerHTML = [...sp.orbs].map((o) => `<span class="orb" style="background:${ORB_COLORS[o]}"></span>`).join(""); b.append(" " + sp.name); }
+        if (sp.id === current) b.classList.add("on");
+        b.onclick = (e) => { e.stopPropagation(); current = sp.id; listEl.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.id === current)); };
+        listEl.appendChild(b);
+      }
+    }
+    renderTabs(); renderList();
+    const mk = (html) => { const l = document.createElement("label"); l.innerHTML = html; ctlEl.appendChild(l); return l.querySelector("input"); };
+    const m = mk('ตัวคูณ <input type="range" min="0.25" max="3" step="0.05" value="1">');
+    m.oninput = () => mult = parseFloat(m.value);
+    const a = mk('ทิศ <input type="range" min="0" max="359" step="5" value="0">');
+    const blk = mk('<input type="checkbox"> พื้นที่แบบบล็อก 5 ฟุต');
+    const clr = document.createElement("button"); clr.textContent = "ล้างพื้นที่"; ctlEl.appendChild(clr);
+    clr.onclick = (e) => { e.stopPropagation(); zonesLive.splice(0).forEach((h) => h && h.release()); };
+    a.oninput = () => angle = parseInt(a.value, 10);
+    bar.addEventListener("pointerdown", (e) => e.stopPropagation());
+    // คลิก = ร่ายด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    Object.assign(svg.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: 4 });
+    svg.innerHTML = '<defs><marker id="hd" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ff8a2a"/></marker></defs><line id="aimLine" stroke="#ff8a2a" stroke-width="4" stroke-dasharray="10 7" marker-end="url(#hd)" visibility="hidden"/>';
+    document.body.appendChild(svg);
+    const aimLine = svg.querySelector("#aimLine");
+    let down = null;
+    const castNow = (x, y, dist = 0) => {
+      const sp = ALL.find((s) => s.id === current);
+      if (!stage) return;
+      if (sp.area) {                                   // พื้นที่: ลากจากจุดกลาง = รัศมี · แตะ = 10 ฟุต
+        const rpx = dist > 15 ? dist : (10 / 5) * CELL;
+        zonesLive.push(stage.cast({ spell: sp.id, sx: x, sy: y, rpx, persist: true }));
+        return;
+      }
+      if (sp.attack) { const rpx = CELL * mult; stage.cast({ spell: current, sx: x, sy: y, rpx, angle, travel: dist / rpx }); return; }
+      const rpx = (sp.radiusFt / 5) * CELL * mult;
+      const travel = sp.travelFt ? sp.travelFt / (sp.radiusFt * mult) : 0;
+      stage.cast({ spell: current, sx: x, sy: y, rpx, angle: sp.directional ? angle : 0, travel });
+    };
+    // บล็อก: ช่องตาม grid พื้นหลัง (50px) · ระบายตามทางที่ลาก
+    let paint = null;
+    const cellOf = (x, y) => [Math.floor(x / CELL), Math.floor(y / CELL)];
+    const paintAdd = (i, j) => {
+      const k = i + "," + j; if (paint.set.has(k)) return; paint.set.add(k); paint.cells.push([i, j]);
+      const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      Object.entries({ x: i * CELL, y: j * CELL, width: CELL, height: CELL, fill: "rgba(255,138,42,.3)", stroke: "#ff8a2a", "stroke-width": 2 }).forEach(([k2, v]) => r.setAttribute(k2, v));
+      svg.appendChild(r); paint.rects.push(r);
+    };
+    document.body.addEventListener("pointerdown", (e) => {
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      document.body.setPointerCapture?.(e.pointerId);
+      const sp = ALL.find((s) => s.id === current);
+      if (sp.area && blk.checked) { paint = { set: new Set(), cells: [], rects: [], last: cellOf(e.clientX, e.clientY) }; paintAdd(...paint.last); }
+    });
+    document.body.addEventListener("pointermove", (e) => {
+      if (!down) return;
+      if (paint) {
+        const [i, j] = cellOf(e.clientX, e.clientY), [li, lj] = paint.last;
+        const n = Math.max(Math.abs(i - li), Math.abs(j - lj));
+        for (let s = 1; s <= n; s++) paintAdd(Math.round(li + ((i - li) * s) / n), Math.round(lj + ((j - lj) * s) / n));
+        paint.last = [i, j];
+        return;
+      }
+      const sp = ALL.find((s) => s.id === current);
+      const far = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 15;
+      if ((sp.directional || sp.attack || sp.area) && far) {
+        for (const [k, v] of [["x1", down.x], ["y1", down.y], ["x2", e.clientX], ["y2", e.clientY]]) aimLine.setAttribute(k, v);
+        aimLine.setAttribute("visibility", "visible");
+      } else aimLine.setAttribute("visibility", "hidden");
+    });
+    const finish = (e) => {
+      if (!down) return;
+      if (paint) {
+        const [ai, aj] = paint.cells[0];
+        const cells = paint.cells.map(([i, j]) => [(i - ai) * 0.5, (j - aj) * 0.5]);
+        if (stage) zonesLive.push(stage.cast({ spell: current, sx: (ai + 0.5) * CELL, sy: (aj + 0.5) * CELL, rpx: 2 * CELL, persist: true, area: { kind: "cells", cells } }));
+        paint.rects.forEach((r) => r.remove()); paint = null; down = null;
+        return;
+      }
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (Math.hypot(dx, dy) > 15) {
+        angle = Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360);
+        a.value = angle;
+      }
+      aimLine.setAttribute("visibility", "hidden");
+      castNow(down.x, down.y, Math.hypot(dx, dy) > 15 ? Math.hypot(dx, dy) : 0);
+      down = null;
+    };
+    document.body.addEventListener("pointerup", finish);
+    document.body.addEventListener("pointercancel", () => { down = null; aimLine.setAttribute("visibility", "hidden"); });
+  </script>
+</body>
+</html>

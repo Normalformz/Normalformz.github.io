@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Minigame Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <style>
+    :root { color-scheme: dark; --bg: #1a120b; --card: #2a1a0e; --line: #4a3220; --text: #f3e6c8; --muted: #c4ab86; --accent: #ffcf6a; --ok: #6fd36a; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 'Noto Sans Thai', system-ui, sans-serif; }
+    body { padding: 14px; }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { margin: 2px 0 12px; color: var(--muted); font-size: 12.5px; }
+    h2 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+    .games { display: grid; gap: 8px; }
+    .game { display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+    .game .ic { grid-row: span 2; font-size: 24px; text-align: center; }
+    .game .d { color: var(--muted); font-size: 12px; }
+    .game.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .players { display: grid; gap: 6px; }
+    .pl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; min-height: 44px; }
+    .pl input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .pl .r { margin-left: auto; color: var(--muted); font-size: 12px; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn { flex: 1; min-height: 42px; border-radius: 10px; border: 1px solid #6b4a2a; background: #3a2414; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: #c8402c; border-color: #e0604a; color: #fff; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .btn:focus-visible, .game:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 7px 6px; border-bottom: 1px solid var(--line); }
+    td.n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    td.w { color: var(--muted); }
+    .empty { color: var(--muted); font-size: 12.5px; padding: 8px 2px; }
+    .wait { padding: 18px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
+    [hidden] { display: none !important; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+</head>
+<body>
+  <h1>🎲 Minigame Hub</h1>
+  <p class="sub" id="sub">DM เลือกเกมและผู้เล่น เกมจะเด้งขึ้นบนเครื่องของคนที่ถูกเลือก</p>
+
+  <div id="gm" hidden>
+    <h2>1. เลือกเกม</h2>
+    <div class="games" id="games"></div>
+    <h2>2. เลือกผู้เล่น</h2>
+    <div class="players" id="players"></div>
+    <div class="row"><button class="btn" id="all" type="button">เลือกทุกคน</button><button class="btn primary" id="start" type="button">▶ เริ่มเกม</button></div>
+    <h2>3. ผลรอบล่าสุด <span id="rg"></span></h2>
+    <table><tbody id="results"></tbody></table>
+    <div class="row"><button class="btn" id="announce" type="button">📣 ประกาศผลให้ทั้งห้อง</button></div>
+  </div>
+
+  <div id="player" hidden>
+    <div class="wait">รอ DM เริ่มมินิเกม<br />เมื่อถึงตาคุณ เกมจะเด้งขึ้นมาเอง</div>
+  </div>
+  <script type="module" src="./popover.js"></script>
+</body>
+</html>
