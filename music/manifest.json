@@ -1,0 +1,16 @@
+{
+  "name": "Scene Music",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "One Shot DnD",
+  "description": "เพลงประกอบซีน: YouTube หรือไฟล์เสียง GM คุม ทุกคนได้ยินพร้อมกัน ซ้อนหลายแทร็ก เฟดเสียง ปุ่มเพลงด่วน",
+  "icon": "/music/icon.svg",
+  "action": {
+    "title": "Scene Music",
+    "icon": "/music/icon.svg",
+    "popover": "/music/gm.html",
+    "width": 380,
+    "height": 600
+  },
+  "background_url": "/music/background.html"
+}

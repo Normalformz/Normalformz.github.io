@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Scene Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .q { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 11.5px; cursor: pointer; }
+    .q span { font-size: 20px; line-height: 1; }
+    .q:hover { border-color: var(--accent); }
+    .q[disabled] { opacity: .35; cursor: default; }
+    .list { display: grid; gap: 6px; }
+    .tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #15131c; }
+    .tr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    .tr .nm small { display: block; color: var(--muted); font-size: 11px; }
+    .tr .ic { font-size: 18px; }
+    .tr .ctl { display: flex; gap: 4px; }
+    .tr .vol { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .ib { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-size: 14px; }
+    .ib.on { border-color: var(--accent); background: #2c2440; }
+    .ib:hover { border-color: #5a5376; }
+    .btn { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+    .btn.pri { background: #3a2a5a; border-color: var(--accent); }
+    .btn.warn { border-color: #ff6b6b88; color: #ffb4b4; }
+    .btn:disabled { opacity: .4; cursor: default; }
+    input[type=text], input[type=url], select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: #15131c; color: var(--text); font: inherit; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sec { margin: 14px 0 6px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .empty { color: var(--muted); font-size: 12.5px; padding: 10px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+    .note { color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+    .hide { display: none !important; }
+    .msg { min-height: 18px; font-size: 12px; color: #ffcf7a; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./gm.js"></script>
+</head>
+<body>
+  <header><h1>🎵 Scene Music</h1><p class="sub">GM เลือกเพลง ทุกคนในห้องได้ยินพร้อมกัน</p></header>
+  <div id="player" class="hide">
+    <div class="panel"><b>เฉพาะ GM ที่เปลี่ยนเพลงได้</b><span class="note">ปรับระดับเสียงหรือปิดเสียงของตัวเองได้ที่แถบเพลงมุมซ้ายล่างของจอ ถ้ายังไม่ได้ยินเพลงให้แตะแถบนั้น 1 ครั้ง</span></div>
+    <div class="sec">กำลังเล่น</div><div class="list" id="pnow"></div>
+  </div>
+  <div id="gm" class="hide">
+    <div class="tabs">
+      <button class="tab on" data-tab="now" type="button">🎶 กำลังเล่น</button>
+      <button class="tab" data-tab="lib" type="button">📚 คลังเพลง</button>
+      <button class="tab" data-tab="scene" type="button">🗺️ ซีน</button>
+    </div>
+
+    <section data-sec="now">
+      <div class="quick" id="quick"></div>
+      <div class="list" id="now"></div>
+      <div class="panel">
+        <label>เฟดเสียงเข้า/ออก <b id="fadeV">2.5</b> วินาที</label>
+        <input id="fade" type="range" min="0.5" max="8" step="0.5" value="2.5" />
+        <div class="btns"><button class="btn warn" id="stopAll" type="button">⏹ หยุดทั้งหมด</button></div>
+      </div>
+      <p class="note">ปุ่มเพลงด่วนจะสุ่มเพลงในหมวดนั้นจากคลัง แล้วเฟดแทนเพลงเดิม ยกเว้นหมวดเสียงบรรยากาศที่จะเล่นซ้อนเพิ่มขึ้นไป</p>
+    </section>
+
+    <section data-sec="lib" class="hide">
+      <div class="panel">
+        <b>เพิ่มเพลง</b>
+        <input id="url" type="url" placeholder="วางลิงก์ YouTube หรือไฟล์ MP3 / Google Drive / Dropbox" />
+        <input id="title" type="text" placeholder="ชื่อเพลง (ไม่ใส่ก็ได้)" maxlength="60" />
+        <div class="grid2"><select id="cat"></select><label><input id="loop" type="checkbox" checked /> วนซ้ำ</label></div>
+        <div class="btns"><button class="btn pri" id="add" type="button">💾 เก็บเข้าคลัง</button><button class="btn" id="playNow" type="button">▶ เล่นเลย</button></div>
+        <div class="msg" id="msg"></div>
+      </div>
+      <div id="lib"></div>
+      <p class="note">▶ = เล่นแทนเพลงเดิม · ＋ = เล่นซ้อนเพิ่ม (เช่น เพลง + เสียงฝน)<br>YouTube จะไม่มีโฆษณาสำหรับคนที่ล็อกอิน YouTube Premium ไว้ในเบราว์เซอร์ที่เปิด Owlbear เท่านั้น ไฟล์ MP3 ไม่มีโฆษณาเลย</p>
+    </section>
+
+    <section data-sec="scene" class="hide">
+      <div class="panel">
+        <b id="sceneName">เพลงของซีนนี้</b>
+        <div class="list" id="sceneList"></div>
+        <label><input id="auto" type="checkbox" /> เล่นอัตโนมัติเมื่อเปิดซีนนี้</label>
+        <div class="btns" style="flex-wrap:wrap">
+          <button class="btn pri" id="saveScene" type="button">💾 ใช้เพลงที่เล่นอยู่</button>
+          <button class="btn" id="playScene" type="button">▶ เล่น</button>
+          <button class="btn warn" id="clearScene" type="button">ล้าง</button>
+        </div>
+      </div>
+      <p class="note">ผูกเพลงกับแต่ละซีน เช่น ซีนดันเจี้ยนใช้เพลงลึกลับ + เสียงหยดน้ำ พอเปิดซีนนั้นเพลงจะเฟดเปลี่ยนให้เอง</p>
+    </section>
+  </div>
+</body>
+</html>
