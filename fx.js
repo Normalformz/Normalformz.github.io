@@ -37,9 +37,10 @@ const follow = (c) => () => (view.ok ? { sx: c.x * view.s + view.x, sy: c.y * vi
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
-  // การโจมตีระยะประชิด/ระยะไกล และฟื้นฟู อยู่บนโทเคน · เวท Invoker และของค้างในฉาก อยู่หลังโทเคน
+  // Attack FX ทุกหมวดอยู่บนโทเคน · Spell FX: เวทพื้นที่อยู่หลังโทเคน (cast.top = false)
   const sp = cast && SPELLS.find((x) => x.id === cast.spell);
-  const onTop = !wallsMode && ((sp && (sp.cat === "melee" || sp.cat === "ranged" || sp.cat === "heal")) || (cast && cast.top));
+  // เวท Invoker (รวม Ice Wall / ทางไฟ Meteor ที่ค้างในฉาก) อยู่บนโทเคนด้วย
+  const onTop = wallsMode || (sp && (sp.cat === "melee" || sp.cat === "ranged" || sp.cat === "heal" || sp.cat === "spell")) || (cast && cast.top);
   if (!onTop) stage.setHoles(trackTokens(OBR, view));
 
   if (wallsMode) {
