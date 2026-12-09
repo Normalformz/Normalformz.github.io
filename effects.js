@@ -4508,17 +4508,17 @@ Object.assign(SPELL_FX, {
 
 // ===================== Spell FX · ระดับ 3 =====================
 // ลูกไฟ (Fireball): ลูกไฟเม็ดเล็กพุ่งโค้งจากผู้ร่าย → ระเบิดเป็นทรงกลมเพลิงเต็มรัศมี คลื่นกระแทก เสาเพลิง ควันดำ รอยไหม้
-function spFireball(fx) {
-  const T = textures(), cs = elc("fire");
+function spFireball(fx, el = "fire") {
+  const T = textures(), cs = elc(el);
   const L = fx.travel || 0, X = L >= 0.5 ? L : 0, from = L >= 0.5 ? 0 : -4;
   const R = (fx.area && fx.area.r) || 4;
   const FLY = Math.max(0.25, Math.min(0.7, (X - from) / 18 + 0.15));
   const cm = comet(fx, cs, 0.45), trail = fx.particles(900);
-  const ball = fx.add(fresnelSphere("#ff7a1a", 0)); ball.position.set(X, 0, 0.3);
-  const core = fx.add(fresnelSphere("#ffe7a0", 0)); core.position.set(X, 0, 0.3);
+  const ball = fx.add(fresnelSphere(EL[el][1], 0)); ball.position.set(X, 0, 0.3);
+  const core = fx.add(fresnelSphere(EL[el][0], 0)); core.position.set(X, 0, 0.3);
   const ring = fx.add(plane(T.ring, cs[0], 0.01, 0)); ring.position.set(X, 0, 0.03);
   const ring2 = fx.add(plane(T.ring, cs[1], 0.01, 0)); ring2.position.set(X, 0, 0.035);
-  const scorch = fx.add(plane(T.disc, C("#1a0a04"), 0.01, 0, THREE.NormalBlending)); scorch.position.set(X, 0, 0.01);
+  const scorch = fx.add(plane(T.disc, C(el === "fire" ? "#1a0a04" : "#2a4a08"), 0.01, 0, THREE.NormalBlending)); scorch.position.set(X, 0, 0.01);
   const glow = fx.add(plane(T.glow, cs[1], 0.01, 0)); glow.position.set(X, 0, 0.02);
   const flames = fx.particles(2600), embers = fx.particles(700), smoke = fx.particles(260, { tex: T.smoke, blending: THREE.NormalBlending });
   const castRune = fx.add(plane(T.sigil, cs[1], 0.01, 0)); castRune.position.set(from, 0, 0.015);
@@ -4540,7 +4540,7 @@ function spFireball(fx) {
           flames.emit({ x: X, y: 0, z: 0.3, vx: Math.cos(a) * ch * s, vy: Math.sin(a) * ch * s, vz: up * s * 0.6 + 0.6, drag: 3.2, ttl: rand(0.6, 1.3), size: rand(0.35, 0.7) * Math.min(1.6, R / 3), size1: 0.06, color: Math.random() < 0.25 ? cs[0] : Math.random() < 0.6 ? cs[1] : cs[2] });
         }
         for (let i = 0; i < 500; i++) { const a = rand(0, TAU), s = rand(1, 3) * R; embers.emit({ x: X, y: 0, z: 0.3, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(1, 5), grav: -6, drag: 1.2, ttl: rand(0.8, 1.8), size: rand(0.05, 0.1), size1: 0, color: cs[0] }); }
-        for (let i = 0; i < 70; i++) { const a = rand(0, TAU), r = rand(0.2, 0.9) * R; smoke.emit({ x: X + Math.cos(a) * r * 0.4, y: Math.sin(a) * r * 0.4, z: 0.4, vx: Math.cos(a) * r * 0.9, vy: Math.sin(a) * r * 0.9, vz: rand(0.4, 1.2), drag: 1.4, ttl: rand(1.6, 2.6), size: 0.5 * R / 3, size1: 1.6 * R / 3, color: C("#2a1a12"), alpha: 0.55 }); }
+        for (let i = 0; i < 70; i++) { const a = rand(0, TAU), r = rand(0.2, 0.9) * R; smoke.emit({ x: X + Math.cos(a) * r * 0.4, y: Math.sin(a) * r * 0.4, z: 0.4, vx: Math.cos(a) * r * 0.9, vy: Math.sin(a) * r * 0.9, vz: rand(0.4, 1.2), drag: 1.4, ttl: rand(1.6, 2.6), size: 0.5 * R / 3, size1: 1.6 * R / 3, color: C(el === "fire" ? "#2a1a12" : "#1c2a0c"), alpha: 0.55 }); }
       }
       const e = t - FLY;
       if (e >= 0) {
@@ -4837,6 +4837,152 @@ const L3_FX = {
 };
 Object.assign(SPELL_FX, L3_FX);
 
+// ===================== Spell FX · ระดับ 4 =====================
+// หนวดดำ (Black Tentacles): หนวดเงาดำม่วงโผล่จากพื้นบิดตัวทั่วสี่เหลี่ยม
+function spTentacles(fx, size = 4) {
+  const T = textures(), cs = elc("necrotic");
+  const X = fx.travel >= 0.5 ? fx.travel : 0;
+  const pool = fx.add(plane(T.disc, C("#0a0210"), 0.01, 0, THREE.NormalBlending)); pool.position.set(X, 0, 0.01);
+  const box = fx.add(plane(T.square, cs[1], 1, 0)); box.position.set(X, 0, 0.012);
+  const N = 12, SEG = 18;
+  const tents = Array.from({ length: N }, () => ({ x: X + rand(-0.45, 0.45) * size, y: rand(-0.45, 0.45) * size, ph: rand(0, TAU), len: rand(0.9, 1.6), d: rand(0, TAU), t0: rand(0, 0.6),
+    segs: Array.from({ length: SEG }, (_, j) => fx.add(plane(T.disc, j % 3 === 0 ? C("#7a3ac0") : C("#160420"), 1, 0, THREE.NormalBlending))), rim: Array.from({ length: SEG }, () => fx.add(plane(T.glow, cs[1], 1, 0))) }));
+  const ooze = fx.particles(800, { tex: T.smoke, blending: THREE.NormalBlending }), sp = fx.particles(600);
+  return {
+    duration: 4.4,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.5)), f = 1 - seg(t, 3.5, 4.3);
+      pool.scale.setScalar(size * 0.75 * k); pool.material.opacity = 0.85 * k * f;
+      box.scale.set(size / 2 * k, size / 2 * k, 1); box.material.opacity = 0.1 * k * f;
+      for (const q of tents) {
+        const g = easeOut(seg(t, q.t0, q.t0 + 0.5)) * f;
+        q.segs.forEach((m, j) => {
+          const u = j / (SEG - 1), r = q.len * u * g, w = Math.sin(t * 3 + q.ph + u * 4) * 0.5 * u;
+          const a = q.d + w;
+          m.position.set(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, 0.05 + u * 0.6 * g);
+          m.scale.setScalar(Math.max(0.001, (0.22 - 0.16 * u) * g)); m.material.opacity = 0.95 * g; const rm = q.rim[j]; rm.position.copy(m.position); rm.position.z -= 0.01; rm.scale.setScalar(Math.max(0.001, (0.4 - 0.26 * u) * g)); rm.material.opacity = 0.35 * g;
+        });
+      }
+      if (t < 3.5) for (let i = 0; i < 5; i++) { const x = X + rand(-0.5, 0.5) * size, y = rand(-0.5, 0.5) * size; ooze.emit({ x, y, z: 0.05, vz: 0.15, ttl: rand(1, 1.6), size: 0.3, size1: 0.7, color: C("#14051e"), alpha: 0.6 }); sp.emit({ x, y, z: 0.1, vz: rand(0.3, 0.8), ttl: 0.8, size: 0.07, size1: 0, color: cs[0] }); }
+    },
+  };
+}
+
+// พายุน้ำแข็ง (Ice Storm): ก้อนน้ำแข็งใหญ่ตกกระหน่ำในวงกลม แตกกระจาย พื้นน้ำแข็ง
+function spIceStorm(fx) {
+  const T = textures(), cs = elc("cold");
+  const X = fx.travel >= 0.5 ? fx.travel : 0, R = (fx.area && fx.area.r) || 4, H = Math.min(5, fx.zCap);
+  const floor = fx.add(plane(T.disc, cs[2], 0.01, 0)); floor.position.set(X, 0, 0.012);
+  const ring = fx.add(plane(T.ring, cs[1], 0.01, 0)); ring.position.set(X, 0, 0.02);
+  const cloud = fx.particles(400, { tex: T.smoke, blending: THREE.NormalBlending });
+  const geo = new THREE.OctahedronGeometry(1, 0), mat = iceMaterial();
+  const rocks = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; fx.root.add(m); const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.95; return { m, x: X + Math.cos(a) * r, y: Math.sin(a) * r, t0: rand(0.3, 2.2), s: rand(0.12, 0.28), hit: false }; });
+  const shards = fx.particles(1600), mist = fx.particles(200, { tex: T.smoke });
+  return {
+    duration: 4,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.5)), f = 1 - seg(t, 3.2, 3.9);
+      floor.scale.setScalar(R * 1.05 * k); floor.material.opacity = 0.35 * k * f;
+      ring.scale.setScalar(R * k); ring.material.opacity = 0.6 * k * f;
+      if (t < 2.6) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; cloud.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: H, ttl: 1.2, size: 0.8, size1: 1.4, color: C("#8090a8"), alpha: 0.55 }); }
+      for (const q of rocks) {
+        const u = (t - q.t0) / 0.45;
+        if (u < 0 || q.hit) { q.m.visible = false; continue; }
+        if (u >= 1) {
+          q.hit = true; q.m.visible = false; fx.shake(0.05, 0.12);
+          for (let i = 0; i < 50; i++) { const a = rand(0, TAU), s = rand(0.6, 2.5); shards.emit({ x: q.x, y: q.y, z: 0.1, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0.5, 2.5), grav: -8, ttl: rand(0.3, 0.6), size: rand(0.05, 0.11), size1: 0.02, color: Math.random() < 0.5 ? cs[0] : cs[1] }); }
+          for (let i = 0; i < 4; i++) mist.emit({ x: q.x, y: q.y, z: 0.1, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), ttl: 0.8, size: 0.3, size1: 0.8, color: cs[1], alpha: 0.4 });
+          continue;
+        }
+        q.m.visible = true; q.m.position.set(q.x + 0.8 * (1 - u), q.y, H * (1 - u)); q.m.scale.set(q.s, q.s, q.s * 1.5); q.m.rotation.set(t * 5, t * 3, 0);
+        shards.emit({ x: q.m.position.x, y: q.y, z: q.m.position.z, ttl: 0.2, size: q.s * 1.4, size1: 0, color: cs[1], alpha: 0.6 });
+      }
+    },
+  };
+}
+
+// กำแพงไฟ (Wall of Fire): กำแพงเปลวไฟลุกโชนตามแนวเส้น
+function spFireWall(fx, len = 12) {
+  const T = textures(), cs = elc("fire");
+  const flames = fx.particles(3200), smoke = fx.particles(300, { tex: T.smoke, blending: THREE.NormalBlending });
+  const glow = fx.add(plane(T.square, cs[1], 1, 0)); glow.position.set(0.3 + len / 2, 0, 0.012);
+  const pal = [C("#fff2b0"), C("#ffb02a"), C("#ff6a10"), C("#e8340f"), C("#ffd36b")];
+  return {
+    duration: 4.2,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.5)), f = 1 - seg(t, 3.4, 4.1), reach = len * k;
+      glow.scale.set(reach / 2, 0.45, 1); glow.position.x = 0.3 + reach / 2; glow.material.opacity = 0.5 * f;
+      if (t < 3.4) for (let i = 0; i < 40; i++) {
+        const x = 0.3 + rand(0, reach), tall = Math.random() < 0.2;
+        flames.emit({ x, y: rand(-0.15, 0.15), z: 0.05, vx: rand(-0.2, 0.2), vy: rand(-0.3, 0.3), vz: rand(1.2, tall ? 3.4 : 2.2), drag: 0.6, ttl: rand(0.35, 0.7), size: rand(0.25, tall ? 0.6 : 0.42), size1: 0.04, color: pal ? pal[(Math.random() * pal.length) | 0] : pick3(cs) });
+      }
+      if (t < 3.4 && Math.random() < 0.6) smoke.emit({ x: 0.3 + rand(0, reach), y: rand(-0.2, 0.2), z: 1.4, vz: 0.6, ttl: 1.4, size: 0.4, size1: 1.1, color: C("#2a1a12"), alpha: 0.4 });
+      if (t > 0.05 && t < 0.1) fx.shake(0.06, 0.3);
+    },
+  };
+}
+
+// เนรเทศ (Banishment): วงประตูมิติหมุนใต้เป้า ร่างเป้าถูกดูดหายลงไป แล้วประตูปิด
+function spBanish(fx, el = "radiant") {
+  const T = textures(), cs = elc(el);
+  const X = fx.travel >= 0.5 ? fx.travel : 0;
+  const rift = fx.add(plane(T.disc, C("#05000a"), 0.01, 0, THREE.NormalBlending)); rift.position.set(X, 0, 0.012);
+  const r1 = fx.add(plane(T.sigil, cs[1], 0.01, 0)); r1.position.set(X, 0, 0.02);
+  const r2 = fx.add(plane(T.ring, cs[0], 0.01, 0)); r2.position.set(X, 0, 0.025);
+  const pillar = fx.add(beam(cs[1], 0)); pillar.position.x = X;
+  const ps = fx.particles(1200);
+  return {
+    duration: 2.8,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.5)), f = 1 - seg(t, 1.8, 2.5);
+      rift.scale.setScalar(1.1 * k * f); rift.material.opacity = 0.9 * k;
+      r1.scale.setScalar(1.6 * k * f + 0.001); r1.rotation.z = t * 4; r1.material.opacity = 0.9 * k;
+      r2.scale.setScalar(1.3 * k * (1 + 0.1 * Math.sin(t * 20)) * f + 0.001); r2.material.opacity = 0.8 * k;
+      const pk = seg(t, 0.4, 0.7) * (1 - seg(t, 1.2, 1.8)); pillar.scale.set(0.45 * pk + 0.001, 0.45 * pk + 0.001, Math.min(4, fx.zCap)); pillar.material.opacity = 0.8 * pk;
+      if (t < 1.8) for (let i = 0; i < 14; i++) { const a = rand(0, TAU), r = rand(0.6, 1.4); ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.1, 1.2), vx: -Math.cos(a) * r * 2 - Math.sin(a) * 2, vy: -Math.sin(a) * r * 2 + Math.cos(a) * 2, vz: -0.8, drag: 0.5, ttl: 0.45, size: 0.09, size1: 0, color: pick3(cs) }); }
+      if (t > 1.75 && t < 1.8) { fx.flash(0.3, 0.2); fx.shake(0.06, 0.2); }
+    },
+  };
+}
+
+const L4_FX = {
+  sp_arcane_eye: (fx) => spLights(fx, "arcane"),
+  sp_aura_of_life: (fx) => spSpiritGuard(fx, "radiant"),
+  sp_banishment: (fx) => spBanish(fx, "radiant"),
+  sp_black_tentacles: (fx) => spTentacles(fx, 4),
+  sp_blight: (fx) => spPillar(fx, "necrotic"),
+  sp_charm_monster: (fx) => spBuff(fx, "psychic", "stars"),
+  sp_compulsion: (fx) => spMind(fx, "psychic"),
+  sp_confusion: (fx) => spHypno(fx, 4),
+  sp_conjure_minor_elementals: (fx) => spSpiritGuard(fx, fx.tint && EL[fx.tint] ? fx.tint : "fire"),
+  sp_conjure_woodland_beings: (fx) => spSpiritGuard(fx, "nature"),
+  sp_control_water: (fx) => spRain(fx, 8),
+  sp_death_ward: (fx) => spWard(fx, "radiant", "armor"),
+  sp_dimension_door: (fx) => spTeleport(fx, "force"),
+  sp_divination: (fx) => spScan(fx, "radiant", 4),
+  sp_dominate_beast: (fx) => spMark(fx, "psychic", "chain"),
+  sp_fabricate: (fx) => spBuff(fx, "arcane", "stitch"),
+  sp_faithful_hound: (fx) => spSummon(fx, "force", "servant"),
+  sp_fire_shield: (fx) => spWard(fx, fx.tint === "cold" ? "cold" : "fire", "armor"),
+  sp_freedom_of_movement: (fx) => spAura(fx, "arcane", "speed"),
+  sp_giant_insect: (fx) => spSummon(fx, "nature", "servant"),
+  sp_greater_invisibility: (fx) => spMirror(fx, "arcane", "invis"),
+  sp_guardian_of_faith: (fx) => spSummon(fx, "radiant", "servant"),
+  sp_hallucinatory_terrain: (fx) => spCube(fx, "nature", 8, "image"),
+  sp_ice_storm: (fx) => spIceStorm(fx),
+  sp_locate_creature: (fx) => spScan(fx, "nature", 6),
+  sp_phantasmal_killer: (fx) => spMind(fx, "psychic"),
+  sp_polymorph: (fx) => spIllusion(fx, "arcane"),
+  sp_private_sanctum: (fx) => spDome(fx, "#cfd8ff", 6, "light"),
+  sp_resilient_sphere: (fx) => spWard(fx, "force", "shield"),
+  sp_secret_chest: (fx) => spSummon(fx, "arcane", "disk"),
+  sp_stone_shape: (fx) => spBuff(fx, "nature", "tremor"),
+  sp_stoneskin: (fx) => spWard(fx, "nature", "armor"),
+  sp_vitriolic_sphere: (fx) => spFireball(fx, "acid"),
+  sp_wall_of_fire: (fx) => spFireWall(fx, 12),
+};
+Object.assign(SPELL_FX, L4_FX);
+
 // ===================== Spell FX · สัญลักษณ์ลายเส้นนีออนตามบริบทเวท =====================
 // สัญลักษณ์ทุกตัววาดเองในกล่อง 100×100 (คำสั่งแบบ SVG ย่อ: M L Q C Z และ O = วงกลม cx cy r)
 const GLYPHS = {
@@ -4907,6 +5053,15 @@ const GLYPHS = {
   fang: "M18 30 Q50 18 82 30 L74 36 L66 64 L58 38 L42 38 L34 64 L26 36 Z",
   fireburst: "O50 50 14 M50 8 L50 26 M50 74 L50 92 M8 50 L26 50 M74 50 L92 50 M20 20 L33 33 M67 67 L80 80 M80 20 L67 33 M33 67 L20 80",
   rune: "O50 50 36 O50 50 26 M50 14 L50 86 M18 32 L82 68 M18 68 L82 32",
+  frog: "M30 70 C14 70 14 50 26 44 C22 30 36 24 42 34 L58 34 C64 24 78 30 74 44 C86 50 86 70 70 70 Z O38 36 4 O62 36 4 M38 56 Q50 64 62 56 M26 70 L16 82 M74 70 L84 82",
+  tentacle: "M30 88 C30 60 54 60 50 40 C46 22 66 14 74 24 C80 32 70 40 64 34 M54 88 C56 72 70 70 72 56 M16 88 C16 74 26 70 24 58",
+  wave: "M8 60 C20 40 34 40 40 56 C46 70 60 70 66 54 C72 40 86 40 92 56 M8 78 C20 62 34 62 40 74 C46 84 60 84 66 72 C72 62 86 62 92 74 M58 30 C66 18 82 20 84 34 C76 30 70 34 70 42",
+  question: "M34 32 C34 14 66 14 66 32 C66 46 50 46 50 62 L50 66 O50 80 5",
+  bug: "O50 30 9 O50 58 18 M50 40 L50 76 M34 50 L18 42 M34 60 L16 62 M36 70 L20 82 M66 50 L82 42 M66 60 L84 62 M64 70 L80 82 M44 22 L38 12 M56 22 L62 12",
+  chest: "M18 46 L82 46 L82 82 L18 82 Z M18 46 L18 36 Q50 16 82 36 L82 46 M44 52 L56 52 L56 62 L44 62 Z",
+  deadtree: "M50 88 L50 50 M50 64 L32 46 L26 30 M32 46 L18 42 M50 56 L68 40 L72 24 M68 40 L82 36 M50 50 L46 26 L50 14 M30 88 L70 88",
+  hound: "M20 60 L30 40 L28 26 L40 34 Q54 30 64 38 L84 40 L88 48 L74 52 L70 70 L60 70 L58 58 L40 60 L36 74 L26 74 Z O42 42 2.5",
+  bubble: "O50 50 34 M30 38 Q36 26 50 24 O50 50 8",
   door: "M30 86 L30 20 Q50 8 70 20 L70 86 Z O60 54 3",
 };
 // แปลงคำสั่งเป็นเส้น (polylines) ในหน่วย -0.5..0.5 (แกน y ขึ้นบน)
@@ -5068,6 +5223,19 @@ const SPELL_GLYPHS = {
   sp_speak_with_plants: ["leaf", "nature", {}], sp_spirit_guardians: ["wings", "radiant", { at: "caster", size: 1.8 }], sp_stinking_cloud: ["skull", "poison", { size: 1.8, z: 1.4 }],
   sp_tiny_hut: ["tent", "force", { size: 1.6 }], sp_tongues: ["speech", "radiant", {}], sp_vampiric_touch: ["fang", "necrotic", { size: 1.5, delay: 0.2 }],
   sp_water_breathing: ["drop", "cold", {}], sp_water_walk: ["feet", "cold", {}], sp_wind_wall: ["wind", "arcane", { at: "caster", size: 1.6 }],
+  // ระดับ 4
+  sp_arcane_eye: ["eye", "arcane", { size: 1.6 }], sp_aura_of_life: ["heart", "radiant", { at: "caster", size: 1.6 }], sp_banishment: ["door", "radiant", { size: 1.6, delay: 0.4 }],
+  sp_black_tentacles: ["tentacle", "necrotic", { size: 1.8, z: 1.4 }], sp_blight: ["deadtree", "necrotic", { size: 1.6, delay: 0.3 }], sp_charm_monster: ["heart", "psychic", { size: 1.6 }],
+  sp_compulsion: ["arrow", "psychic", {}], sp_confusion: ["question", "psychic", { size: 1.8 }], sp_conjure_minor_elementals: ["flame", "fire", { at: "caster", size: 1.6 }],
+  sp_conjure_woodland_beings: ["tree", "nature", { at: "caster", size: 1.6 }], sp_control_water: ["wave", "cold", { size: 2 }], sp_death_ward: ["skull", "radiant", {}],
+  sp_dimension_door: ["door", "force", { draw: 0.3, hold: 0.6 }], sp_divination: ["star", "radiant", { size: 1.6 }], sp_dominate_beast: ["paw", "psychic", { size: 1.6, z: 1.5, delay: 0.3 }],
+  sp_fabricate: ["hammer", "arcane", {}], sp_faithful_hound: ["hound", "force", { size: 2.2, z: 1.4, delay: 0.5, hold: 1.6 }], sp_fire_shield: ["shield", "fire", { at: "caster", size: 1.5 }],
+  sp_freedom_of_movement: ["unlock", "arcane", {}], sp_giant_insect: ["bug", "nature", { size: 2.2, z: 1.4, delay: 0.5, hold: 1.6 }], sp_greater_invisibility: ["ghost", "arcane", { size: 1.6 }],
+  sp_guardian_of_faith: ["sword", "radiant", { size: 2, z: 1.4, delay: 0.5, hold: 1.6 }], sp_hallucinatory_terrain: ["mountain", "nature", { size: 2 }], sp_ice_storm: ["snow", "cold", { size: 2, z: 2 }],
+  sp_locate_creature: ["lens", "nature", {}], sp_phantasmal_killer: ["skull", "psychic", { size: 1.8, z: 1.5, delay: 0.3 }], sp_polymorph: ["frog", "arcane", { size: 1.8, delay: 0.3 }],
+  sp_private_sanctum: ["lock", "force", { size: 1.8 }], sp_resilient_sphere: ["bubble", "force", { size: 1.5 }], sp_secret_chest: ["chest", "arcane", { size: 1.6, delay: 0.4 }],
+  sp_stone_shape: ["mountain", "nature", {}], sp_stoneskin: ["shield", "nature", { size: 1.5 }], sp_vitriolic_sphere: ["drop", "acid", { at: "caster", draw: 0.25, hold: 0.4 }],
+  sp_wall_of_fire: ["flame", "fire", { at: "caster", size: 1.6 }],
 };
 for (const [id, [name, el, o]] of Object.entries(SPELL_GLYPHS)) if (SPELL_FX[id]) SPELL_FX[id] = withGlyph(SPELL_FX[id], name, el, o);
 
