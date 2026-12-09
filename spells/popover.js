@@ -22,7 +22,7 @@ function renderLv() {
 function tags(s) {
   const out = [];
   if (s.dmg) out.push(`${s.dt.map((d) => DT_ICON[d] || "").join("") || "🎲"} ${s.dmg}${s.dt.length === 1 ? " " + s.dt[0] : ""}`);
-  out.push(s.shape === "sphere" ? `💥 วงรัศมี ${s.size} ฟุต` : s.shape === "cone" ? `🔺 กรวย ${s.size} ฟุต` : s.shape === "cube" ? `⬛ ลูกบาศก์ ${s.size} ฟุต` : s.shape === "self" ? "🧍 ตัวเอง" : "🎯 เป้า");
+  out.push(s.shape === "sphere" ? `💥 วงรัศมี ${s.size} ฟุต` : s.shape === "cone" ? `🔺 กรวย ${s.size} ฟุต` : s.shape === "line" ? `➖ เส้นตรง ${s.size} ฟุต` : s.shape === "cylinder" ? `🔵 ทรงกระบอก ${s.size} ฟุต` : s.shape === "cube" ? `⬛ ลูกบาศก์ ${s.size} ฟุต` : s.shape === "self" ? "🧍 ตัวเอง" : "🎯 เป้า");
   out.push(`📏 ${s.range.replace(" feet", " ฟุต").replace("Touch", "แตะ").replace("Self", "ตัวเอง")}`);
   if (s.atk) out.push("🎯 โจมตีเวท");
   if (s.save) out.push(`🛡 เซฟ ${s.save}`);

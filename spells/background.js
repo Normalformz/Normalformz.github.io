@@ -54,6 +54,10 @@ function areaGeom(sp, start, end) {
     const w = n / 2, P = (a, b) => ({ x: start.x + ux * a + vx * b, y: start.y + uy * a + vy * b });
     return { kind: "poly", pts: [P(0, 0), P(n, w), P(n, -w)] };
   }
+  if (sp.shape === "line") {
+    const w = ((sp.width || 10) / G.multiplier) * cell / 2, P = (a, b) => ({ x: start.x + ux * a + vx * b, y: start.y + uy * a + vy * b });
+    return { kind: "poly", pts: [P(0, -w), P(n, -w), P(n, w), P(0, w)] };
+  }
   if (sp.shape === "cube" || sp.shape === "square") {
     const h = n / 2;
     if (fromSelf) { const P = (a, b) => ({ x: start.x + ux * a + vx * b, y: start.y + uy * a + vy * b }); const o = cell / 2; return { kind: "poly", pts: [P(o, -h), P(o + n, -h), P(o + n, h), P(o, h)] }; }
