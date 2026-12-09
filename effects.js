@@ -4060,7 +4060,7 @@ function spSummon(fx, el, kind) {
       col.scale.set(0.35 * ck + 0.001, 0.35 * ck + 0.001, 2); col.material.opacity = 0.7 * ck * cf;
       if (t > 0.45 && t < 0.5) fx.flash(0.15, 0.2);
       const bk = easeOutBack(seg(t, 0.5, 0.9)), z = 0.5 + 0.08 * Math.sin(t * 3);
-      body.position.set(X, 0, kind === "disk" ? 0.4 : z); body.scale.setScalar(Math.max(0.001, (kind === "servant" ? 0.6 : 0.5) * bk)); body.material.opacity = 0.9 * Math.min(1, bk) * f;
+      body.position.set(X, 0, kind === "disk" ? 0.4 : z); body.scale.setScalar(Math.max(0.001, (kind === "servant" ? 0.6 : 0.5) * bk)); body.material.opacity = 0.45 * Math.min(1, bk) * f;
       for (const w of wings) { const fl = Math.sin(t * 14) * 0.4; w.position.set(X, w.userData.s * 0.22, z); w.rotation.z = w.userData.s * (0.6 + fl); w.scale.set(0.45 * bk, 0.11, 1); w.material.opacity = 0.8 * Math.min(1, bk) * f; }
       if (disk) { disk.position.set(X, 0, 0.35); disk.scale.setScalar(Math.max(0.001, 0.9 * bk)); disk.rotation.z = t; disk.material.opacity = 0.9 * Math.min(1, bk) * f; }
       if (t < 1.2) for (let i = 0; i < 5; i++) { const a = rand(0, TAU), r = rand(0.2, 0.9); ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.6, 1.4), ttl: rand(0.5, 0.9), size: rand(0.07, 0.12), size1: 0, color: pick3(cs) }); }
@@ -4091,11 +4091,11 @@ function spWard(fx, el, kind) {
 
 const L1_FX = {
   sp_alarm: (fx) => spCube(fx, "arcane", 4, "ward"),
-  sp_animal_friendship: (fx) => spBuff(fx, "nature", "heart"),
+  sp_animal_friendship: (fx) => spBuff(fx, "nature", "leaves"),
   sp_bane: (fx) => spMark(fx, "necrotic", "chain"),
   sp_bless: (fx) => spBuff(fx, "radiant", "eye"),
   sp_burning_hands: (fx) => spCone(fx, "fire", 3),
-  sp_charm_person: (fx) => spBuff(fx, "psychic", "heart"),
+  sp_charm_person: (fx) => spBuff(fx, "psychic", "stars"),
   sp_chromatic_orb: (fx) => spBolt(fx, fx.tint && EL[fx.tint] ? fx.tint : ["acid", "cold", "fire", "lightning", "poison", "thunder"][(Math.random() * 6) | 0], { style: "orb", speed: 14, size: 1.3 }),
   sp_color_spray: (fx) => spCone(fx, "arcane", 3, true),
   sp_command: (fx) => spMind(fx, "radiant"),
@@ -4257,7 +4257,7 @@ function spMirror(fx, el, kind) {
 
 const L2_FX = {
   sp_acid_arrow: (fx) => spBolt(fx, "acid", { style: "orb", speed: 15, size: 1.2 }),
-  sp_aid: (fx) => spBuff(fx, "radiant", "heart"),
+  sp_aid: (fx) => spBuff(fx, "radiant", "stars"),
   sp_alter_self: (fx) => spMirror(fx, "arcane", "blur"),
   sp_animal_messenger: (fx) => spSummon(fx, "nature", "familiar"),
   sp_arcane_lock: (fx) => spBuff(fx, "arcane", "stitch"),
@@ -4505,6 +4505,216 @@ Object.assign(SPELL_FX, {
   sp_alarm: (fx) => spAlarm(fx, 4),
   sp_create_or_destroy_water: (fx) => spRain(fx, 6),
 });
+
+// ===================== Spell FX · สัญลักษณ์ลายเส้นนีออนตามบริบทเวท =====================
+// สัญลักษณ์ทุกตัววาดเองในกล่อง 100×100 (คำสั่งแบบ SVG ย่อ: M L Q C Z และ O = วงกลม cx cy r)
+const GLYPHS = {
+  owl: "M38 50 Q20 40 6 46 Q20 52 24 60 Q30 58 38 58 M62 50 Q80 40 94 46 Q80 52 76 60 Q70 58 62 58 M50 28 C38 28 34 42 38 56 C41 66 46 72 50 74 C54 72 59 66 62 56 C66 42 62 28 50 28 Z M41 32 L38 22 L46 29 M59 32 L62 22 L54 29 O44 42 5 O56 42 5 M48 48 L50 53 L52 48 M46 74 L44 80 M54 74 L56 80",
+  horse: "M30 85 L34 60 Q30 45 38 30 L36 18 L44 26 Q54 20 64 26 Q78 34 84 50 Q86 56 80 58 L70 56 Q62 54 58 60 L56 85 M38 30 Q30 40 32 55 M42 28 Q34 42 36 58 O62 36 2.5 O80 52 1.5",
+  paw: "M50 58 C36 58 34 76 50 78 C66 76 64 58 50 58 Z O32 46 6 O44 36 6 O56 36 6 O68 46 6",
+  heart: "M50 80 C30 64 18 50 22 36 C26 24 42 22 50 36 C58 22 74 24 78 36 C82 50 70 64 50 80 Z",
+  skull: "M50 18 C30 18 22 32 24 48 C25 56 30 60 32 62 L32 72 L42 72 L42 78 L58 78 L58 72 L68 72 L68 62 C70 60 75 56 76 48 C78 32 70 18 50 18 Z O40 46 7 O60 46 7 M50 54 L46 62 L54 62 Z M44 72 L44 78 M50 72 L50 78 M56 72 L56 78",
+  eye: "M10 50 Q50 14 90 50 Q50 86 10 50 Z O50 50 14 O50 50 5 M50 18 L50 10 M30 26 L24 18 M70 26 L76 18",
+  chain: "M14 42 L30 42 C38 42 38 58 30 58 L14 58 C6 58 6 42 14 42 Z M50 34 C58 34 58 66 50 66 C42 66 42 34 50 34 Z M70 42 L86 42 C94 42 94 58 86 58 L70 58 C62 58 62 42 70 42 Z M34 50 L66 50",
+  lock: "M36 46 L36 34 C36 18 64 18 64 34 L64 46 M28 46 L72 46 L72 82 L28 82 Z O50 60 5 M50 64 L50 72",
+  unlock: "M36 46 L36 34 C36 18 64 18 64 28 M28 46 L72 46 L72 82 L28 82 Z O50 60 5 M50 64 L50 72",
+  hammer: "M28 20 L64 20 L64 36 L28 36 Z M64 24 L76 24 L76 32 L64 32 M44 36 L44 84 L52 84 L52 36",
+  sword: "M50 10 L56 22 L56 66 L44 66 L44 22 Z M32 66 L68 66 L68 72 L32 72 Z M47 72 L47 86 L53 86 L53 72 O50 90 4 M50 18 L50 62",
+  shield: "M50 14 L80 24 L78 52 C74 70 62 80 50 88 C38 80 26 70 22 52 L20 24 Z M50 24 L70 31 L68 52 C65 64 58 72 50 78 C42 72 35 64 32 52 L30 31 Z",
+  feather: "M30 86 Q34 50 70 14 Q80 40 60 62 Q46 76 30 86 Z M30 86 L66 22 M44 62 L36 58 M52 50 L44 44 M58 38 L52 32",
+  berries: "O40 56 9 O58 52 9 O50 70 9 M50 40 Q52 28 60 22 M56 26 Q70 20 72 30 Q62 34 56 26 Z",
+  hand: "M34 88 L32 60 L26 46 C24 40 30 38 33 44 L38 54 L38 22 C38 16 45 16 45 22 L45 46 L46 16 C46 10 53 10 53 16 L53 46 L55 20 C55 14 62 14 62 20 L61 48 L64 30 C64 24 71 24 71 30 L68 66 C66 78 60 86 56 88 Z",
+  lips: "M14 50 Q30 30 50 40 Q70 30 86 50 Q70 74 50 72 Q30 74 14 50 Z M14 50 Q50 58 86 50",
+  speech: "M16 24 L84 24 L84 64 L46 64 L30 80 L32 64 L16 64 Z O36 44 3 O50 44 3 O64 44 3",
+  book: "M50 30 Q34 22 14 26 L14 78 Q34 74 50 82 Q66 74 86 78 L86 26 Q66 22 50 30 Z M50 30 L50 82 M22 40 L42 42 M22 52 L42 54 M58 42 L78 40 M58 54 L78 52",
+  moon: "M60 14 C36 18 24 40 30 62 C36 82 60 90 78 80 C58 78 44 62 46 44 C48 30 54 20 60 14 Z M72 30 L74 36 L80 38 L74 40 L72 46 L70 40 L64 38 L70 36 Z",
+  sun: "O50 50 16 M50 14 L50 26 M50 74 L50 86 M14 50 L26 50 M74 50 L86 50 M24 24 L33 33 M67 67 L76 76 M76 24 L67 33 M33 67 L24 76",
+  snow: "M50 12 L50 88 M17 31 L83 69 M17 69 L83 31 M44 18 L50 24 L56 18 M44 82 L50 76 L56 82 M20 40 L26 36 L24 28 M80 60 L74 64 L76 72 M20 60 L26 64 L24 72 M80 40 L74 36 L76 28",
+  bolt: "M58 10 L28 54 L48 54 L40 90 L74 42 L54 42 L64 10 Z",
+  flame: "M50 88 C30 86 22 70 28 54 C32 44 40 40 40 28 C48 34 52 42 52 50 C56 44 58 38 56 30 C70 40 78 56 74 70 C70 82 62 88 50 88 Z M50 86 C42 84 40 74 44 66 C46 62 50 60 50 54 C56 60 60 68 58 76 C56 82 54 86 50 86 Z",
+  drop: "M50 12 C40 32 26 48 26 62 C26 78 38 88 50 88 C62 88 74 78 74 62 C74 48 60 32 50 12 Z M38 64 Q40 74 48 78",
+  leaf: "M20 80 Q30 30 80 20 Q74 70 20 80 Z M20 80 Q48 52 70 30",
+  spider: "O50 46 8 O50 62 11 M44 42 Q30 30 22 34 M44 46 Q28 42 18 48 M44 54 Q28 58 20 68 M44 58 Q32 68 28 82 M56 42 Q70 30 78 34 M56 46 Q72 42 82 48 M56 54 Q72 58 80 68 M56 58 Q68 68 72 82",
+  wing: "M20 70 Q30 30 80 20 Q76 34 66 40 Q74 44 70 52 Q60 54 52 54 Q58 60 52 66 Q36 70 20 70 Z",
+  target: "O50 50 26 O50 50 6 M50 14 L50 34 M50 66 L50 86 M14 50 L34 50 M66 50 L86 50",
+  mask: "M14 38 Q50 26 86 38 Q86 64 66 70 Q56 72 50 62 Q44 72 34 70 Q14 64 14 38 Z M28 46 Q34 40 42 46 Q34 52 28 46 Z M58 46 Q66 40 72 46 Q66 52 58 46 Z",
+  note: "M40 74 L40 24 L74 16 L74 66 M40 34 L74 26 O32 76 9 O66 68 9",
+  star: "M50 12 L59 38 L86 38 L64 54 L72 82 L50 66 L28 82 L36 54 L14 38 L41 38 Z",
+  cloud: "M24 70 C10 70 10 50 24 48 C24 32 44 28 50 40 C56 26 80 30 76 48 C90 48 90 70 76 70 Z",
+  feet: "M40 30 C30 30 28 52 34 60 C38 66 46 64 46 56 C46 46 50 30 40 30 Z O38 22 3 O45 20 3 M62 52 C52 52 50 74 56 82 C60 88 68 86 68 78 C68 68 72 52 62 52 Z O60 44 3 O67 42 3",
+  brain: "M50 22 C40 14 26 20 26 32 C16 36 16 52 24 56 C20 66 30 76 40 72 C44 80 50 78 50 72 Z M50 22 C60 14 74 20 74 32 C84 36 84 52 76 56 C80 66 70 76 60 72 C56 80 50 78 50 72 M34 38 Q40 44 36 50 M66 38 Q60 44 64 50",
+  bell: "M50 16 C36 16 30 30 30 44 L30 62 L22 72 L78 72 L70 62 L70 44 C70 30 64 16 50 16 Z O50 78 5 M46 16 L46 10 L54 10 L54 16",
+  lens: "O44 42 20 M58 56 L82 80",
+  needle: "M24 76 L76 24 M70 22 L78 30 M24 76 Q40 90 50 70 Q60 50 76 64",
+  candle: "M40 50 L60 50 L60 86 L40 86 Z M50 44 C42 40 44 28 50 20 C56 28 58 40 50 44 Z",
+  ghost: "M30 86 L30 44 C30 22 70 22 70 44 L70 86 L63 78 L57 86 L50 78 L43 86 L37 78 Z O42 46 4 O58 46 4",
+  rope: "M50 88 Q40 78 50 68 Q60 58 50 48 Q40 38 50 28 Q60 18 50 10 O50 8 4",
+  arrow: "M14 50 L80 50 M66 38 L82 50 L66 62 M14 50 L22 42 M14 50 L22 58",
+  bang: "M44 16 L56 16 L53 62 L47 62 Z O50 76 6",
+  laugh: "O50 50 32 M34 56 Q50 74 66 56 Z M36 40 Q40 34 44 40 M56 40 Q60 34 64 40",
+  crack: "M50 50 L20 18 M50 50 L84 22 M50 50 L88 66 M50 50 L58 88 M50 50 L14 70 M32 32 L40 24 M70 34 L62 26 M72 60 L80 52 M54 72 L64 72 M28 60 L32 70",
+  tree: "M50 88 L50 56 M50 66 L38 58 M50 62 L62 52 M50 14 C30 14 22 34 30 46 C22 56 34 66 44 60 C48 66 56 66 58 60 C68 66 80 56 72 46 C80 34 70 14 50 14 Z",
+  dragon: "M14 60 L34 52 L40 38 L52 44 L62 34 L60 46 L80 48 L90 58 L78 62 L84 70 L66 68 L52 74 L34 70 Z O60 52 3 M40 38 L36 26 M52 44 L54 30",
+  web: "M50 10 L50 90 M10 50 L90 50 M22 22 L78 78 M78 22 L22 78 M50 30 L64 36 L70 50 L64 64 L50 70 L36 64 L30 50 L36 36 Z M50 18 L73 27 L82 50 L73 73 L50 82 L27 73 L18 50 L27 27 Z",
+  up: "M50 86 L50 20 M34 36 L50 18 L66 36 M34 58 L50 42 L66 58",
+  holy: "M44 14 L56 14 L56 38 L80 38 L80 50 L56 50 L56 88 L44 88 L44 50 L20 50 L20 38 L44 38 Z",
+  plus: "M42 18 L58 18 L58 42 L82 42 L82 58 L58 58 L58 82 L42 82 L42 58 L18 58 L18 42 L42 42 Z",
+  mirror: "O50 42 22 M50 64 L50 86 M38 86 L62 86 M40 32 Q46 26 54 28",
+  wind: "M14 36 L60 36 C72 36 72 20 60 22 M14 52 L78 52 C92 52 92 72 78 70 M14 68 L50 68 C60 68 60 82 50 80",
+  muted: "M24 40 L38 40 L54 26 L54 74 L38 60 L24 60 Z M64 38 L84 62 M84 38 L64 62",
+  dark: "O50 50 30 M50 20 C34 30 34 70 50 80 C40 70 40 30 50 20 Z",
+  hourglass: "M30 16 L70 16 L70 22 C70 38 54 44 54 50 C54 56 70 62 70 78 L70 84 L30 84 L30 78 C30 62 46 56 46 50 C46 44 30 38 30 22 Z",
+  scale: "M50 16 L50 84 M30 84 L70 84 M20 30 L80 30 M20 30 L10 56 L30 56 Z M80 30 L70 56 L90 56 Z",
+  orb: "O50 50 28 O50 50 18 M30 30 Q40 22 50 22",
+  vine: "M20 86 C30 60 60 70 50 46 C42 28 70 24 80 14 M44 64 Q34 58 32 50 M58 38 Q66 40 70 34",
+  door: "M30 86 L30 20 Q50 8 70 20 L70 86 Z O60 54 3",
+};
+// แปลงคำสั่งเป็นเส้น (polylines) ในหน่วย -0.5..0.5 (แกน y ขึ้นบน)
+const GLYPH_CACHE = {};
+function glyphLines(name) {
+  if (GLYPH_CACHE[name]) return GLYPH_CACHE[name];
+  const src = GLYPHS[name] || GLYPHS.star;
+  const tok = src.match(/[MLQCZO]|-?\d*\.?\d+/g) || [];
+  const lines = []; let cur = null, i = 0, px = 0, py = 0, sx = 0, sy = 0;
+  const P = (x, y) => [x / 100 - 0.5, 0.5 - y / 100];
+  const num = () => parseFloat(tok[i++]);
+  while (i < tok.length) {
+    const c = tok[i++];
+    if (c === "M") { px = num(); py = num(); sx = px; sy = py; cur = [P(px, py)]; lines.push(cur); }
+    else if (c === "L") { px = num(); py = num(); cur.push(P(px, py)); }
+    else if (c === "Q") { const x1 = num(), y1 = num(), x = num(), y = num(); for (let k = 1; k <= 10; k++) { const t = k / 10, u = 1 - t; cur.push(P(u * u * px + 2 * u * t * x1 + t * t * x, u * u * py + 2 * u * t * y1 + t * t * y)); } px = x; py = y; }
+    else if (c === "C") { const x1 = num(), y1 = num(), x2 = num(), y2 = num(), x = num(), y = num(); for (let k = 1; k <= 12; k++) { const t = k / 12, u = 1 - t; cur.push(P(u * u * u * px + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x, u * u * u * py + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y)); } px = x; py = y; }
+    else if (c === "Z") { cur.push(P(sx, sy)); px = sx; py = sy; }
+    else if (c === "O") { const cx = num(), cy = num(), r = num(); const ln = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; ln.push(P(cx + Math.cos(a) * r, cy + Math.sin(a) * r)); } lines.push(ln); }
+  }
+  // จุดสุ่มตัวอย่างตามเส้นระยะเท่ากัน (สำหรับวาดทีละเส้น)
+  const pts = [];
+  for (const ln of lines) for (let k = 1; k < ln.length; k++) {
+    const a = ln[k - 1], b = ln[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / 0.012));
+    for (let j = 0; j < n; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
+  }
+  return (GLYPH_CACHE[name] = { lines, pts });
+}
+const GLYPH_TEX = {};
+function glyphTex(name) {
+  if (GLYPH_TEX[name]) return GLYPH_TEX[name];
+  const { lines } = glyphLines(name);
+  return (GLYPH_TEX[name] = canvasTex(256, 256, (g, s) => {
+    g.lineCap = "round"; g.lineJoin = "round";
+    const stroke = (w, a, blur) => {
+      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.shadowColor = "rgba(255,255,255,0.9)"; g.shadowBlur = blur;
+      for (const ln of lines) { g.beginPath(); ln.forEach(([x, y], k) => { const X = (x + 0.5) * s, Y = (0.5 - y) * s; k ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
+    };
+    stroke(14, 0.25, 18); stroke(6, 0.85, 8); stroke(2.5, 1, 0);
+  }));
+}
+
+// สัญลักษณ์ลอยขึ้นมา: เส้นแสงวาดตัวเองทีละเส้น (หัวปากกาประกาย) → ภาพคมชัดเรืองแสงเต้นเบาๆ → สลายเป็นประกายลอยขึ้น
+function glyphFX(fx, name, el, o = {}) {
+  const T = textures(), cs = elc(el);
+  const L = fx.travel || 0;
+  const X = o.at === "caster" ? 0 : L >= 0.5 ? L : 0;
+  const S = o.size || 1.3, Z = o.z || 0.9, D = o.delay || 0, DRAW = o.draw || 0.5, HOLD = o.hold || 1.1;
+  const { pts } = glyphLines(name);
+  const g = new THREE.Group(); g.position.set(X, 0, Z); fx.root.add(g);
+  const img = plane(glyphTex(name), cs[0], 0.5, 0); img.scale.setScalar(S / 2); g.add(img);
+  const halo = plane(T.glow, cs[1], 0.5, 0); halo.scale.setScalar(S * 0.75); halo.position.z = -0.01; g.add(halo);
+  const pen = fx.particles(Math.min(2400, pts.length * 3 + 200)), dust = fx.particles(600);
+  let drawn = 0, dissolved = false;
+  const END = D + DRAW + HOLD;
+  const world = (p) => {           // จุดในสัญลักษณ์ → พิกัด root (หักการหมุนของ root ให้สัญลักษณ์ตั้งตรงเสมอ)
+    const r = -fx.root.rotation.z, c = Math.cos(r), s = Math.sin(r);
+    const x = p[0] * S, y = p[1] * S;
+    return [X + x * c - y * s, x * s + y * c];
+  };
+  return {
+    duration: END + 1.0,
+    update(t) {
+      g.rotation.z = -fx.root.rotation.z;
+      const lt = t - D;
+      if (lt < 0) { img.material.opacity = 0; halo.material.opacity = 0; return; }
+      // วาดเส้นทีละจุด
+      const want = Math.min(pts.length, Math.floor((lt / DRAW) * pts.length));
+      for (; drawn < want; drawn++) {
+        const [x, y] = world(pts[drawn]);
+        pen.emit({ x, y, z: Z, ttl: Math.max(0.2, DRAW - lt + 0.35), size: 0.07 * S, size1: 0.05 * S, color: cs[1] });
+        if (drawn % 3 === 0) pen.emit({ x, y, z: Z + 0.01, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0, 0.4), ttl: 0.35, size: 0.06 * S, size1: 0, color: cs[0] });
+      }
+      const show = seg(lt, DRAW * 0.7, DRAW + 0.15), fade = 1 - seg(lt, DRAW + HOLD - 0.25, DRAW + HOLD + 0.2);
+      const pulse = 1 + 0.06 * Math.sin(t * 7);
+      img.material.opacity = show * fade * (0.85 + 0.15 * Math.sin(t * 9));
+      img.scale.setScalar((S / 2) * pulse * (1 + 0.15 * (1 - fade)));
+      halo.material.opacity = 0.45 * show * fade;
+      g.position.z = Z + (o.rise || 0.25) * seg(lt, DRAW, DRAW + HOLD) ;
+      if (o.flap) img.scale.y = (S / 2) * (1 - 0.18 * Math.abs(Math.sin(t * 9)));
+      if (!dissolved && lt > DRAW + HOLD - 0.15) {
+        dissolved = true;
+        for (let k = 0; k < pts.length; k += 2) { const [x, y] = world(pts[k]); dust.emit({ x, y, z: g.position.z, vx: rand(-0.4, 0.4), vy: rand(-0.4, 0.4), vz: rand(0.4, 1.2), drag: 1.5, ttl: rand(0.5, 0.9), size: 0.06 * S, size1: 0, color: Math.random() < 0.5 ? cs[0] : cs[1] }); }
+      }
+    },
+  };
+}
+// รวมเอฟเฟกต์เดิม + สัญลักษณ์
+function withGlyph(base, name, el, o) {
+  return (fx) => {
+    const a = base(fx), b = glyphFX(fx, name, el, o);
+    return { get duration() { return Math.max(a.duration, b.duration); }, update(t, dt) { a.update(t, dt); b.update(t, dt); } };
+  };
+}
+// [สัญลักษณ์, ธาตุสี, ตัวเลือก] · at: caster = เหนือผู้ร่าย, ไม่ระบุ = เหนือเป้า/จุดที่ร่าย · delay = เริ่มวาดหลังเอฟเฟกต์หลัก
+const SPELL_GLYPHS = {
+  // Cantrip
+  sp_acid_splash: ["drop", "acid", { delay: 0.35 }], sp_chill_touch: ["skull", "necrotic", { delay: 0.1 }], sp_dancing_lights: ["star", "radiant", {}],
+  sp_druidcraft: ["leaf", "nature", {}], sp_eldritch_blast: ["eye", "force", { at: "caster", draw: 0.25, hold: 0.5 }], sp_elementalism: ["orb", "arcane", {}],
+  sp_fire_bolt: ["flame", "fire", { at: "caster", draw: 0.25, hold: 0.45 }], sp_guidance: ["star", "arcane", {}], sp_light: ["candle", "radiant", {}],
+  sp_mage_hand: ["hand", "arcane", { delay: 0.2 }], sp_mending: ["needle", "arcane", {}], sp_message: ["speech", "arcane", { at: "caster" }],
+  sp_minor_illusion: ["mask", "psychic", {}], sp_poison_spray: ["skull", "poison", { at: "caster", draw: 0.25, hold: 0.5 }], sp_prestidigitation: ["star", "arcane", {}],
+  sp_produce_flame: ["flame", "fire", { at: "caster", draw: 0.3, hold: 0.5 }], sp_ray_of_frost: ["snow", "cold", { at: "caster", draw: 0.25, hold: 0.5 }], sp_resistance: ["shield", "arcane", {}],
+  sp_sacred_flame: ["sun", "radiant", { delay: 0.2 }], sp_shillelagh: ["tree", "nature", {}], sp_shocking_grasp: ["bolt", "lightning", { delay: 0.05 }],
+  sp_sorcerous_burst: ["star", "arcane", { at: "caster", draw: 0.25, hold: 0.45 }], sp_spare_the_dying: ["heart", "radiant", {}], sp_starry_wisp: ["star", "radiant", { at: "caster", draw: 0.25, hold: 0.45 }],
+  sp_thaumaturgy: ["eye", "thunder", {}], sp_true_strike: ["target", "radiant", {}], sp_vicious_mockery: ["laugh", "psychic", { delay: 0.1 }],
+  // ระดับ 1
+  sp_alarm: ["bell", "arcane", {}], sp_animal_friendship: ["paw", "nature", {}], sp_bane: ["chain", "necrotic", { size: 1.7, z: 1.5, delay: 0.3 }], sp_bless: ["holy", "radiant", {}],
+  sp_burning_hands: ["flame", "fire", { at: "caster", draw: 0.3, hold: 0.5 }], sp_charm_person: ["heart", "psychic", {}], sp_chromatic_orb: ["orb", "arcane", { at: "caster", draw: 0.3, hold: 0.5 }],
+  sp_color_spray: ["star", "psychic", { at: "caster", draw: 0.25, hold: 0.5 }], sp_command: ["bang", "radiant", {}], sp_comprehend_languages: ["book", "radiant", {}],
+  sp_create_or_destroy_water: ["drop", "cold", {}], sp_cure_wounds: ["plus", "nature", { delay: 0.5 }], sp_detect_evil_and_good: ["eye", "radiant", {}],
+  sp_detect_magic: ["eye", "arcane", {}], sp_detect_poison_and_disease: ["skull", "poison", {}], sp_disguise_self: ["mask", "psychic", {}],
+  sp_dissonant_whispers: ["lips", "psychic", {}], sp_divine_favor: ["sword", "radiant", {}], sp_divine_smite: ["holy", "radiant", { delay: 0.3 }],
+  sp_ensnaring_strike: ["vine", "nature", {}], sp_entangle: ["vine", "nature", {}], sp_expeditious_retreat: ["feet", "arcane", {}],
+  sp_faerie_fire: ["star", "psychic", {}], sp_false_life: ["skull", "necrotic", {}], sp_feather_fall: ["feather", "arcane", {}],
+  sp_find_familiar: ["owl", "arcane", { size: 2.4, z: 1.4, delay: 0.5, flap: true, hold: 1.6 }], sp_floating_disk: ["orb", "force", { delay: 0.5 }], sp_fog_cloud: ["cloud", "cold", {}],
+  sp_goodberry: ["berries", "nature", {}], sp_grease: ["drop", "acid", {}], sp_guiding_bolt: ["holy", "radiant", { at: "caster", draw: 0.3, hold: 0.5 }],
+  sp_healing_word: ["plus", "nature", { delay: 0.45 }], sp_hellish_rebuke: ["flame", "fire", {}], sp_heroism: ["shield", "radiant", {}],
+  sp_hex: ["eye", "poison", { size: 1.6, z: 1.5, delay: 0.3 }], sp_hideous_laughter: ["laugh", "psychic", {}], sp_hunters_mark: ["target", "fire", { size: 1.6, z: 1.5, delay: 0.3 }],
+  sp_ice_knife: ["snow", "cold", { at: "caster", draw: 0.25, hold: 0.5 }], sp_identify: ["lens", "arcane", {}], sp_illusory_script: ["book", "psychic", {}],
+  sp_inflict_wounds: ["skull", "necrotic", { delay: 0.1 }], sp_jump: ["up", "arcane", {}], sp_longstrider: ["feet", "nature", {}],
+  sp_mage_armor: ["shield", "arcane", {}], sp_magic_missile: ["arrow", "force", { at: "caster", draw: 0.3, hold: 0.5 }], sp_protection_from_evil_and_good: ["holy", "radiant", {}],
+  sp_purify_food_and_drink: ["drop", "radiant", {}], sp_ray_of_sickness: ["skull", "poison", { at: "caster", draw: 0.25, hold: 0.5 }], sp_sanctuary: ["shield", "radiant", {}],
+  sp_searing_smite: ["flame", "fire", { delay: 0.3 }], sp_shield: ["shield", "force", { draw: 0.25, hold: 0.8 }], sp_shield_of_faith: ["shield", "radiant", {}],
+  sp_silent_image: ["mask", "arcane", {}], sp_sleep: ["moon", "psychic", {}], sp_speak_with_animals: ["paw", "nature", {}],
+  sp_thunderwave: ["crack", "thunder", { at: "caster", draw: 0.25, hold: 0.5 }], sp_unseen_servant: ["ghost", "arcane", { size: 1.8, z: 1.4, delay: 0.5 }],
+  // ระดับ 2
+  sp_acid_arrow: ["arrow", "acid", { at: "caster", draw: 0.3, hold: 0.5 }], sp_aid: ["heart", "radiant", {}], sp_alter_self: ["mask", "arcane", {}],
+  sp_animal_messenger: ["owl", "nature", { size: 2.2, z: 1.4, delay: 0.5, flap: true }], sp_arcane_lock: ["lock", "arcane", {}], sp_arcanists_magic_aura: ["mask", "arcane", {}],
+  sp_augury: ["hourglass", "radiant", {}], sp_barkskin: ["tree", "nature", {}], sp_blindnessdeafness: ["eye", "necrotic", { size: 1.6, z: 1.5, delay: 0.3 }],
+  sp_blur: ["mirror", "arcane", {}], sp_calm_emotions: ["heart", "psychic", {}], sp_continual_flame: ["candle", "fire", {}],
+  sp_darkness: ["dark", "necrotic", { size: 1.8 }], sp_darkvision: ["eye", "necrotic", {}], sp_detect_thoughts: ["brain", "psychic", {}],
+  sp_dragons_breath: ["dragon", "fire", { at: "caster", size: 1.6, draw: 0.35, hold: 0.6 }], sp_enhance_ability: ["star", "radiant", {}], sp_enlargereduce: ["up", "arcane", {}],
+  sp_enthrall: ["note", "psychic", {}], sp_find_steed: ["horse", "radiant", { size: 2.4, z: 1.4, delay: 0.5, hold: 1.6 }], sp_find_traps: ["lens", "arcane", {}],
+  sp_flame_blade: ["sword", "fire", {}], sp_flaming_sphere: ["flame", "fire", { at: "caster", draw: 0.3, hold: 0.5 }], sp_gentle_repose: ["skull", "radiant", {}],
+  sp_gust_of_wind: ["wind", "arcane", { at: "caster" }], sp_heat_metal: ["hammer", "fire", { size: 1.6, z: 1.5, delay: 0.3 }], sp_hold_person: ["chain", "arcane", { size: 1.7, z: 1.5, delay: 0.3 }],
+  sp_invisibility: ["ghost", "arcane", {}], sp_knock: ["unlock", "thunder", {}], sp_lesser_restoration: ["plus", "cold", { delay: 0.6 }],
+  sp_levitate: ["up", "arcane", {}], sp_locate_animals_or_plants: ["paw", "nature", {}], sp_locate_object: ["lens", "arcane", {}],
+  sp_magic_mouth: ["lips", "arcane", {}], sp_magic_weapon: ["sword", "arcane", {}], sp_mind_spike: ["brain", "psychic", { delay: 0.4 }],
+  sp_mirror_image: ["mirror", "arcane", {}], sp_misty_step: ["cloud", "arcane", { at: "caster", draw: 0.25, hold: 0.4 }], sp_moonbeam: ["moon", "cold", {}],
+  sp_pass_without_trace: ["feet", "nature", {}], sp_phantasmal_force: ["brain", "psychic", {}], sp_prayer_of_healing: ["holy", "radiant", {}],
+  sp_protection_from_poison: ["shield", "poison", {}], sp_ray_of_enfeeblement: ["skull", "necrotic", { at: "caster", draw: 0.25, hold: 0.5 }], sp_rope_trick: ["rope", "arcane", {}],
+  sp_scorching_ray: ["flame", "fire", { at: "caster", draw: 0.25, hold: 0.5 }], sp_see_invisibility: ["eye", "arcane", {}], sp_shatter: ["crack", "thunder", { delay: 0.35 }],
+  sp_shining_smite: ["sun", "radiant", { delay: 0.3 }], sp_silence: ["muted", "arcane", { size: 1.6 }], sp_spider_climb: ["spider", "poison", {}],
+  sp_spike_growth: ["vine", "nature", { size: 1.6 }], sp_spiritual_weapon: ["hammer", "force", { size: 1.5 }], sp_suggestion: ["speech", "psychic", {}],
+  sp_warding_bond: ["chain", "radiant", {}], sp_web: ["web", "arcane", { size: 1.6 }], sp_zone_of_truth: ["scale", "radiant", { size: 1.5 }],
+};
+for (const [id, [name, el, o]] of Object.entries(SPELL_GLYPHS)) if (SPELL_FX[id]) SPELL_FX[id] = withGlyph(SPELL_FX[id], name, el, o);
 
 export const SPELL_IDS = Object.keys(SPELL_FX);
 
