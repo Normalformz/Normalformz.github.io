@@ -4506,6 +4506,337 @@ Object.assign(SPELL_FX, {
   sp_create_or_destroy_water: (fx) => spRain(fx, 6),
 });
 
+// ===================== Spell FX · ระดับ 3 =====================
+// ลูกไฟ (Fireball): ลูกไฟเม็ดเล็กพุ่งโค้งจากผู้ร่าย → ระเบิดเป็นทรงกลมเพลิงเต็มรัศมี คลื่นกระแทก เสาเพลิง ควันดำ รอยไหม้
+function spFireball(fx) {
+  const T = textures(), cs = elc("fire");
+  const L = fx.travel || 0, X = L >= 0.5 ? L : 0, from = L >= 0.5 ? 0 : -4;
+  const R = (fx.area && fx.area.r) || 4;
+  const FLY = Math.max(0.25, Math.min(0.7, (X - from) / 18 + 0.15));
+  const cm = comet(fx, cs, 0.45), trail = fx.particles(900);
+  const ball = fx.add(fresnelSphere("#ff7a1a", 0)); ball.position.set(X, 0, 0.3);
+  const core = fx.add(fresnelSphere("#ffe7a0", 0)); core.position.set(X, 0, 0.3);
+  const ring = fx.add(plane(T.ring, cs[0], 0.01, 0)); ring.position.set(X, 0, 0.03);
+  const ring2 = fx.add(plane(T.ring, cs[1], 0.01, 0)); ring2.position.set(X, 0, 0.035);
+  const scorch = fx.add(plane(T.disc, C("#1a0a04"), 0.01, 0, THREE.NormalBlending)); scorch.position.set(X, 0, 0.01);
+  const glow = fx.add(plane(T.glow, cs[1], 0.01, 0)); glow.position.set(X, 0, 0.02);
+  const flames = fx.particles(2600), embers = fx.particles(700), smoke = fx.particles(260, { tex: T.smoke, blending: THREE.NormalBlending });
+  const castRune = fx.add(plane(T.sigil, cs[1], 0.01, 0)); castRune.position.set(from, 0, 0.015);
+  let boom = false;
+  return {
+    duration: FLY + 3.2,
+    update(t) {
+      const ck = seg(t, 0, FLY);
+      castRune.scale.setScalar(0.9 * easeOut(seg(t, 0, 0.2))); castRune.rotation.z = t * 3; castRune.material.opacity = 0.8 * (1 - seg(t, FLY, FLY + 0.4));
+      if (t < FLY) {
+        const x = from + (X - from) * ck, z = 0.4 + Math.sin(ck * Math.PI) * Math.min(2, (X - from) * 0.15);
+        cm.set(x, z, 1, t); cm.g.rotation.y = -Math.atan2(Math.cos(ck * Math.PI) * 0.6, 1);
+        for (let i = 0; i < 10; i++) trail.emit({ x: x + rand(-0.06, 0.06), y: rand(-0.06, 0.06), z: z + rand(-0.06, 0.06), vz: rand(0.1, 0.5), ttl: rand(0.25, 0.5), size: rand(0.12, 0.22), size1: 0.02, color: pick3(cs) });
+      } else cm.set(X, 0.3, 0, t);
+      if (!boom && t >= FLY) {
+        boom = true; fx.flash(0.85, 0.5); fx.shake(0.28, 0.8);
+        for (let i = 0; i < 1500; i++) {
+          const a = rand(0, TAU), up = rand(-0.2, 1), s = rand(0.5, 1.15) * R * 2.2, ch = Math.sqrt(1 - up * up);
+          flames.emit({ x: X, y: 0, z: 0.3, vx: Math.cos(a) * ch * s, vy: Math.sin(a) * ch * s, vz: up * s * 0.6 + 0.6, drag: 3.2, ttl: rand(0.6, 1.3), size: rand(0.35, 0.7) * Math.min(1.6, R / 3), size1: 0.06, color: Math.random() < 0.25 ? cs[0] : Math.random() < 0.6 ? cs[1] : cs[2] });
+        }
+        for (let i = 0; i < 500; i++) { const a = rand(0, TAU), s = rand(1, 3) * R; embers.emit({ x: X, y: 0, z: 0.3, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(1, 5), grav: -6, drag: 1.2, ttl: rand(0.8, 1.8), size: rand(0.05, 0.1), size1: 0, color: cs[0] }); }
+        for (let i = 0; i < 70; i++) { const a = rand(0, TAU), r = rand(0.2, 0.9) * R; smoke.emit({ x: X + Math.cos(a) * r * 0.4, y: Math.sin(a) * r * 0.4, z: 0.4, vx: Math.cos(a) * r * 0.9, vy: Math.sin(a) * r * 0.9, vz: rand(0.4, 1.2), drag: 1.4, ttl: rand(1.6, 2.6), size: 0.5 * R / 3, size1: 1.6 * R / 3, color: C("#2a1a12"), alpha: 0.55 }); }
+      }
+      const e = t - FLY;
+      if (e >= 0) {
+        const g = easeOut(seg(e, 0, 0.35)), f = 1 - seg(e, 0.3, 1.1);
+        const r = Math.max(0.001, R * 0.95 * g);
+        ball.scale.set(r, r, r * 0.75); ball.material.uniforms.uOpacity.value = 1.1 * f;
+        const rc = Math.max(0.001, R * 0.55 * g * (1 - 0.5 * seg(e, 0.2, 0.9)));
+        core.scale.set(rc, rc, rc * 0.75); core.material.uniforms.uOpacity.value = 1.2 * (1 - seg(e, 0.15, 0.8));
+        const s1 = seg(e, 0, 0.45), s2 = seg(e, 0.1, 0.7);
+        ring.scale.setScalar(0.3 + R * 1.25 * easeOut(s1)); ring.material.opacity = 0.95 * (1 - s1);
+        ring2.scale.setScalar(0.3 + R * 1.5 * easeOut(s2)); ring2.material.opacity = 0.7 * (1 - s2);
+        scorch.scale.setScalar(R * 1.15 * easeOut(seg(e, 0, 0.3))); scorch.material.opacity = 0.7 * (1 - seg(e, 2.2, 3.1));
+        glow.scale.setScalar(R * 2.4 * g); glow.material.opacity = 0.75 * (1 - seg(e, 0.2, 1.6));
+        if (e > 0.25 && e < 2.2) for (let i = 0; i < 6; i++) { const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * R; flames.emit({ x: X + Math.cos(a) * rr, y: Math.sin(a) * rr, z: 0.05, vz: rand(0.6, 1.6), ttl: rand(0.35, 0.7), size: rand(0.18, 0.34), size1: 0.02, color: pick3(cs), alpha: 1 - seg(e, 1.2, 2.2) }); }
+      }
+    },
+  };
+}
+
+// สายฟ้าฟาด (Lightning Bolt): สายฟ้าหยักยาวเต็มเส้นตรง แตกกิ่ง กะพริบ 3 ระลอก ประกายตามแนว รอยไหม้
+function spLightningBolt(fx, len = 20) {
+  const T = textures(), cs = elc("lightning");
+  const A = new THREE.Vector3(0.3, 0, 0.35), B = new THREE.Vector3(0.3 + len, 0, 0.35);
+  const main = [0, 1, 2].map((i) => { const b = new Bolt(i ? cs[1] : cs[0], 40); fx.add(b.line); return b; });
+  const forks = Array.from({ length: 10 }, () => { const b = new Bolt(cs[1], 8); fx.add(b.line); return b; });
+  const band = fx.add(plane(T.glow, cs[1], 1, 0)); band.position.set(0.3 + len / 2, 0, 0.34);
+  const coreB = fx.add(plane(T.glow, cs[0], 1, 0)); coreB.position.set(0.3 + len / 2, 0, 0.36);
+  const scar = fx.add(plane(T.square, C("#10142a"), 1, 0, THREE.NormalBlending)); scar.position.set(0.3 + len / 2, 0, 0.01);
+  const sparks = fx.particles(1600), mist = fx.particles(120, { tex: T.smoke, blending: THREE.NormalBlending });
+  const castRune = fx.add(plane(T.sigil, cs[1], 0.01, 0)); castRune.position.set(0, 0, 0.015);
+  const STR = [0.25, 0.42, 0.6]; let si = 0;
+  const strike = () => {
+    main.forEach((b, i) => b.set(A, B, 0.035 + i * 0.012));
+    for (const f of forks) { const p = main[0].pts[(Math.random() * 36 + 2) | 0], d = new THREE.Vector3(rand(0.4, 1.6), rand(-1.4, 1.4), rand(-0.2, 0.3)); f.set(p, p.clone().add(d), 0.25); }
+    for (const p of main[0].pts) { sparks.emit({ x: p.x, y: p.y, z: p.z, ttl: 0.18, size: 0.45, size1: 0.2, color: cs[1], alpha: 0.8 }); sparks.emit({ x: p.x, y: p.y, z: p.z, ttl: 0.14, size: 0.16, size1: 0.08, color: cs[0] }); }
+    for (let i = 0; i < 260; i++) { const p = main[0].pts[(Math.random() * 40) | 0], a = rand(0, TAU), s = rand(0.5, 3); sparks.emit({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0, 2), grav: -5, drag: 1.5, ttl: rand(0.2, 0.5), size: rand(0.05, 0.11), size1: 0, color: Math.random() < 0.5 ? cs[0] : cs[1] }); }
+    fx.flash(0.5, 0.2); fx.shake(0.12, 0.25);
+  };
+  return {
+    duration: 2.4,
+    update(t) {
+      castRune.scale.setScalar(0.9 * easeOut(seg(t, 0, 0.2))); castRune.rotation.z = -t * 4; castRune.material.opacity = 0.85 * (1 - seg(t, 0.7, 1.1));
+      if (t < STR[0]) for (let i = 0; i < 10; i++) { const a = rand(0, TAU), r = rand(0.3, 0.7); sparks.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.35, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, ttl: 0.15, size: 0.07, size1: 0, color: cs[0] }); }
+      while (si < STR.length && t >= STR[si]) { strike(); si++; }
+      const last = STR[Math.max(0, si - 1)], on = si ? Math.max(0, 1 - (t - last) / 0.16) : 0;
+      const tail = 1 - seg(t, 1.2, 1.9);
+      main.forEach((b, i) => { b.line.material.opacity = si ? Math.max(on, 0.35 * tail * (i ? 0.5 : 1)) : 0; if (si && Math.random() < 0.4 && t < 1.8) b.set(A, B, 0.03 + i * 0.012); });
+      forks.forEach((f) => (f.line.material.opacity = si ? on * 0.9 : 0));
+      band.scale.set(len / 2, 0.55, 1); band.material.opacity = si ? 0.55 * Math.max(on, 0.3 * tail) : 0;
+      coreB.scale.set(len / 2, 0.14, 1); coreB.material.opacity = si ? 0.9 * Math.max(on, 0.3 * tail) : 0;
+      scar.scale.set(len / 2, 0.28, 1); scar.material.opacity = si ? 0.45 * (1 - seg(t, 1.6, 2.4)) : 0;
+      if (si && t < 1.6 && Math.random() < 0.5) mist.emit({ x: 0.3 + rand(0, len), y: rand(-0.3, 0.3), z: 0.1, vz: 0.3, ttl: 1, size: 0.3, size1: 0.8, color: C("#6a7090"), alpha: 0.25 });
+    },
+  };
+}
+
+// เรียกสายฟ้า (Call Lightning): เมฆพายุทมึนก่อตัวเหนือจุด แล้วสายฟ้าฟาดลงกลางวง
+function spCallLightning(fx) {
+  const T = textures(), cs = elc("lightning");
+  const X = fx.travel >= 0.5 ? fx.travel : 0, H = Math.min(6, fx.zCap);
+  const R = (fx.area && fx.area.r) || 1;
+  const cloud = fx.particles(500, { tex: T.smoke, blending: THREE.NormalBlending }), glowc = fx.particles(200, { tex: T.smoke });
+  const bolts = [0, 1, 2].map(() => { const b = new Bolt(cs[0], 22); b.line.material.opacity = 0; fx.add(b.line); return b; });
+  const shadow = fx.add(plane(T.disc, C("#05060c"), 0.01, 0, THREE.NormalBlending)); shadow.position.set(X, 0, 0.01);
+  const mark = fx.add(plane(T.ring, cs[1], 0.01, 0)); mark.position.set(X, 0, 0.02);
+  const hit = elementHit(fx, "lightning", 1.1 * Math.max(1, R));
+  const HIT = 0.9; let fired = false;
+  return {
+    duration: 2.8,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.7)), f = 1 - seg(t, 2.0, 2.7);
+      if (t < 2.0) for (let i = 0; i < 6; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 2.6; cloud.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: H + rand(-0.3, 0.3), vx: -Math.sin(a) * 0.4, vy: Math.cos(a) * 0.4, ttl: rand(0.9, 1.4), size: 0.9, size1: 1.6, color: C(Math.random() < 0.5 ? "#1c1f2e" : "#2c3046"), alpha: 0.75 * k }); }
+      if (t < 2.0 && Math.random() < 0.25) { const a = rand(0, TAU), r = rand(0, 2); glowc.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: H, ttl: 0.12, size: 1.2, size1: 1.8, color: cs[2], alpha: 0.7 }); }
+      shadow.scale.setScalar(2.8 * k); shadow.material.opacity = 0.35 * k * f;
+      mark.scale.setScalar(R * (0.9 + 0.1 * Math.sin(t * 20))); mark.material.opacity = 0.8 * seg(t, 0.3, HIT) * (1 - seg(t, HIT + 0.2, HIT + 0.8));
+      if (!fired && t >= HIT) { fired = true; hit.fire(X, 0, 0.1, t); fx.flash(0.75, 0.3); fx.shake(0.2, 0.4); }
+      const on = fired ? Math.max(0, 1 - (t - HIT) / 0.35) : 0;
+      bolts.forEach((b, i) => { if (on > 0) b.set(new THREE.Vector3(X + rand(-0.4, 0.4), rand(-0.4, 0.4), H), new THREE.Vector3(X + rand(-0.15, 0.15) * i, rand(-0.15, 0.15) * i, 0.05), 0.08); b.line.material.opacity = on * (i ? 0.6 : 1); });
+      hit.update(t);
+    },
+  };
+}
+
+// วิญญาณพิทักษ์ (Spirit Guardians): วิญญาณเรืองแสงโคจรรอบผู้ร่ายเต็มรัศมี ม่านแสงทอง
+function spSpiritGuard(fx, el = "radiant") {
+  const T = textures(), cs = elc(el);
+  const R = (fx.area && fx.area.r) || 3, X = fx.travel >= 0.5 ? fx.travel : 0;
+  const ring = fx.add(plane(T.ring, cs[1], 0.01, 0)); ring.position.set(X, 0, 0.03);
+  const sig = fx.add(plane(T.sigil, cs[2], 0.01, 0)); sig.position.set(X, 0, 0.02);
+  const disc = fx.add(plane(T.disc, cs[2], 0.01, 0)); disc.position.set(X, 0, 0.015);
+  const N = 8, sp = Array.from({ length: N }, (_, i) => ({ h: fx.add(plane(T.glow, cs[0], 1, 0)), b: fx.add(plane(T.glow, cs[1], 1, 0)), w: [1, -1].map(() => fx.add(plane(T.glow, cs[1], 1, 0))), a: (i / N) * TAU, rr: rand(0.7, 0.95) }));
+  const trail = fx.particles(1600), motes = fx.particles(500);
+  return {
+    duration: 4.2,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.6)), f = 1 - seg(t, 3.4, 4.1);
+      ring.scale.setScalar(R * k); ring.rotation.z = -t * 0.4; ring.material.opacity = 0.75 * k * f;
+      sig.scale.setScalar(R * 0.95 * k); sig.rotation.z = t * 0.25; sig.material.opacity = 0.35 * k * f;
+      disc.scale.setScalar(R * 1.05 * k); disc.material.opacity = 0.12 * k * f;
+      for (const s of sp) {
+        const a = s.a + t * 1.6, r = R * s.rr * k, x = X + Math.cos(a) * r, y = Math.sin(a) * r, z = 0.6 + 0.2 * Math.sin(t * 4 + s.a * 3);
+        s.h.position.set(x, y, z + 0.25); s.h.scale.setScalar(0.28); s.h.material.opacity = k * f;
+        s.b.position.set(x, y, z); s.b.scale.set(0.22, 0.42, 1); s.b.rotation.z = a; s.b.material.opacity = 0.8 * k * f;
+        s.w.forEach((w, j) => { const fl = 0.5 + 0.5 * Math.sin(t * 12 + s.a); w.position.set(x + Math.cos(a + (j ? -1.6 : 1.6)) * 0.22, y + Math.sin(a + (j ? -1.6 : 1.6)) * 0.22, z + 0.1); w.rotation.z = a + (j ? -0.6 : 0.6); w.scale.set(0.35 * (0.6 + 0.4 * fl), 0.08, 1); w.material.opacity = 0.7 * k * f; });
+        if (t < 3.4) trail.emit({ x, y, z, vz: 0.15, ttl: 0.6, size: 0.16, size1: 0.02, color: pick3(cs), alpha: 0.8 });
+      }
+      if (t < 3.4) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; motes.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.3, 0.8), ttl: 1, size: 0.07, size1: 0, color: cs[0] }); }
+    },
+  };
+}
+
+// พายุ/เมฆในพื้นที่วงกลม: sleet = ลูกเห็บโปรยหนาแน่นพื้นน้ำแข็ง · stink = เมฆพิษเขียวพวยพุ่ง · daylight = แสงอาทิตย์จ้าทั้งวง
+function spStorm(fx, kind) {
+  const T = textures();
+  const X = fx.travel >= 0.5 ? fx.travel : 0;
+  const R = (fx.area && fx.area.r) || 4;
+  const el = kind === "sleet" ? "cold" : kind === "stink" ? "poison" : "radiant", cs = elc(el);
+  const floor = fx.add(plane(T.disc, cs[kind === "daylight" ? 1 : 2], 0.01, 0)); floor.position.set(X, 0, 0.012);
+  const ring = fx.add(plane(T.ring, cs[1], 0.01, 0)); ring.position.set(X, 0, 0.02);
+  const fog = fx.particles(700, { tex: T.smoke, blending: kind === "daylight" ? THREE.AdditiveBlending : THREE.NormalBlending }), ps = fx.particles(2400);
+  const sun = kind === "daylight" ? fx.add(plane(T.glow, cs[0], 1, 0)) : null; if (sun) sun.position.set(X, 0, Math.min(4, fx.zCap));
+  return {
+    duration: 4.4,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.6)), f = 1 - seg(t, 3.5, 4.3), live = t < 3.5;
+      floor.scale.setScalar(R * 1.05 * k); floor.material.opacity = (kind === "daylight" ? 0.3 : 0.35) * k * f;
+      ring.scale.setScalar(R * k); ring.rotation.z = t * 0.2; ring.material.opacity = 0.6 * k * f;
+      if (sun) { sun.scale.setScalar(3 + 0.3 * Math.sin(t * 6)); sun.material.opacity = 0.9 * k * f; }
+      if (!live) return;
+      const area = R * R;
+      for (let i = 0; i < Math.min(14, 2 + area * 0.25); i++) {
+        const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R, x = X + Math.cos(a) * r, y = Math.sin(a) * r;
+        if (kind === "sleet") ps.emit({ x: x + 0.6, y: y + 0.3, z: rand(2.5, 3.5), vx: -1.2, vy: -0.6, vz: -6, ttl: 0.5, size: rand(0.04, 0.08), size1: 0.03, color: Math.random() < 0.5 ? cs[0] : cs[1] });
+        else if (kind === "stink") ps.emit({ x, y, z: 0.1, vz: rand(0.1, 0.4), ttl: 1, size: 0.06, size1: 0, color: cs[1] });
+        else ps.emit({ x, y, z: rand(1.5, 3), vz: -rand(1.5, 3), ttl: 0.6, size: 0.06, size1: 0.02, color: cs[0] });
+      }
+      for (let i = 0; i < Math.min(6, 1 + area * 0.1); i++) {
+        const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.95;
+        const col = kind === "sleet" ? C(Math.random() < 0.5 ? "#c8d8e8" : "#e8f4ff") : kind === "stink" ? C(Math.random() < 0.5 ? "#6b8a1a" : "#a8c83a") : C("#fff4c0");
+        fog.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.1, 0.8), vx: rand(-0.2, 0.2), vy: rand(-0.2, 0.2), vz: rand(0.05, 0.3), ttl: rand(1.2, 2), size: 0.5 + R * 0.08, size1: 1 + R * 0.15, color: col, alpha: kind === "daylight" ? 0.15 : 0.5 * k });
+      }
+    },
+  };
+}
+
+// ลวดลายสะกดจิต (Hypnotic Pattern): เกลียวสีรุ้งหมุนวนหลายวงในลูกบาศก์
+function spHypno(fx, size = 6) {
+  const T = textures();
+  const X = fx.travel >= 0.5 ? fx.travel : 0;
+  const spirals = Array.from({ length: 7 }, (_, i) => ({ m: fx.add(plane(T.sigil, new THREE.Color().setHSL(i / 7, 0.9, 0.65), 0.01, 0)), x: X + rand(-0.35, 0.35) * size, y: rand(-0.35, 0.35) * size, s: rand(0.8, 1.6), d: i % 2 ? 1 : -1 }));
+  const box = fx.add(plane(T.square, C("#ff9af0"), 1, 0)); box.position.set(X, 0, 0.01);
+  const ps = fx.particles(1600);
+  return {
+    duration: 4.2,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.6)), f = 1 - seg(t, 3.4, 4.1);
+      box.scale.set(size / 2 * k, size / 2 * k, 1); box.material.opacity = 0.08 * k * f;
+      for (const s of spirals) { s.m.position.set(s.x, s.y, 0.03); s.m.scale.setScalar(s.s * k * (1 + 0.15 * Math.sin(t * 3 + s.x))); s.m.rotation.z = t * 2.2 * s.d; s.m.material.color.setHSL((t * 0.25 + s.x * 0.1) % 1, 0.9, 0.65); s.m.material.opacity = 0.75 * k * f; }
+      if (t < 3.4) for (let i = 0; i < 14; i++) { const x = X + rand(-0.5, 0.5) * size, y = rand(-0.5, 0.5) * size, a = rand(0, TAU); ps.emit({ x, y, z: rand(0.1, 1), vx: Math.cos(a) * 0.4, vy: Math.sin(a) * 0.4, ttl: rand(0.5, 1), size: rand(0.06, 0.14), size1: 0, color: new THREE.Color().setHSL(Math.random(), 1, 0.7) }); }
+    },
+  };
+}
+
+// กำแพงลม (Wind Wall): กำแพงลมหมุนพุ่งขึ้นตามแนวเส้น
+function spWindWall(fx, len = 10) {
+  const T = textures(), cs = elc("arcane");
+  const ps = fx.particles(2400), dust = fx.particles(400, { tex: T.smoke, blending: THREE.NormalBlending });
+  const band = fx.add(plane(T.square, cs[1], 1, 0)); band.position.set(len / 2 + 0.3, 0, 0.012);
+  return {
+    duration: 4,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.4)), f = 1 - seg(t, 3.2, 3.9);
+      band.scale.set(len / 2 * k, 0.25, 1); band.material.opacity = 0.25 * k * f;
+      if (t < 3.2) for (let i = 0; i < 30; i++) {
+        const x = 0.3 + rand(0, len * k), a = rand(0, TAU);
+        ps.emit({ x, y: Math.cos(a) * 0.2, z: 0.05, vx: rand(-0.3, 0.3), vy: -Math.sin(a) * 1.5, vz: rand(3, 6), drag: 0.5, ttl: rand(0.4, 0.8), size: rand(0.04, 0.08), size1: 0.02, color: Math.random() < 0.5 ? cs[0] : C("#d8f0ff"), alpha: 0.8 });
+      }
+      if (t < 3.2 && Math.random() < 0.8) dust.emit({ x: 0.3 + rand(0, len), y: rand(-0.3, 0.3), z: 0.1, vz: rand(1.5, 3), ttl: 1, size: 0.3, size1: 0.9, color: C("#c8c0b0"), alpha: 0.35 });
+    },
+  };
+}
+
+// วงเวทแตกสลาย: counter = ผู้ร่ายยิงแสงตัดเวทของเป้าจนวงเวทแตก · dispel = คลื่นคลายมนตร์ อักขระหลุดลอย
+function spUnravel(fx, kind) {
+  const T = textures(), cs = elc(kind === "counter" ? "force" : "arcane");
+  const L = fx.travel || 0, X = L >= 0.5 ? L : 0, from = L >= 0.5 ? 0 : -4;
+  const tgt = fx.add(plane(T.sigil, C("#ff6b9a"), 0.01, 0)); tgt.position.set(X, 0, 0.6);
+  const mine = fx.add(plane(T.sigil, cs[1], 0.01, 0)); mine.position.set(from, 0, 0.015);
+  const ray = fx.add(plane(T.glow, cs[0], 1, 0)), ring = fx.add(plane(T.ring, cs[0], 0.01, 0)); ring.position.set(X, 0, 0.6);
+  const shards = fx.particles(800), runes = fx.particles(300);
+  const HIT = kind === "counter" ? 0.45 : 0.6; let broke = false;
+  return {
+    duration: 2.4,
+    update(t) {
+      const tk = easeOut(seg(t, 0, 0.3)), tf = broke ? 0 : 1;
+      tgt.scale.setScalar(1.3 * tk * (1 + 0.05 * Math.sin(t * 30))); tgt.rotation.z = t * 2; tgt.material.opacity = 0.8 * tk * tf;
+      mine.scale.setScalar(1 * easeOut(seg(t, 0, 0.2))); mine.rotation.z = -t * 3; mine.material.opacity = 0.8 * (1 - seg(t, HIT, HIT + 0.5));
+      if (kind === "counter") { const on = seg(t, HIT - 0.15, HIT) * (1 - seg(t, HIT + 0.05, HIT + 0.3)), d = X - from; ray.position.set(from + d / 2, 0, 0.6); ray.scale.set(Math.max(0.001, d / 2), 0.1, 1); ray.material.opacity = on; }
+      else { const s = seg(t, 0.1, HIT); ring.scale.setScalar(0.2 + 1.4 * easeOut(s)); ring.material.opacity = 0.9 * s * (1 - seg(t, HIT, HIT + 0.3)); }
+      if (!broke && t >= HIT) {
+        broke = true; fx.flash(0.35, 0.2); fx.shake(0.08, 0.25);
+        for (let i = 0; i < 500; i++) { const a = rand(0, TAU), r = rand(0.1, 0.65), s = rand(1, 4); shards.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(-0.5, 1.5), grav: -3, drag: 1.5, ttl: rand(0.5, 1.1), size: rand(0.05, 0.12), size1: 0, color: Math.random() < 0.5 ? C("#ff6b9a") : cs[0] }); }
+        for (let i = 0; i < 40; i++) { const a = rand(0, TAU); runes.emit({ x: X + Math.cos(a) * 0.6, y: Math.sin(a) * 0.6, z: 0.6, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, vz: rand(0.4, 1), drag: 1, ttl: rand(1, 1.6), size: 0.14, size1: 0.02, color: cs[1] }); }
+      }
+    },
+  };
+}
+
+// เร่ง/หน่วงเวลา: haste = หน้าปัดนาฬิกาทองหมุนเร็ว เส้นความเร็ว · slow = นาฬิกาทรายม่วงหมุนอืด คลื่นหนืดในลูกบาศก์
+function spTime(fx, kind, size = 0) {
+  const T = textures(), cs = elc(kind === "haste" ? "radiant" : "psychic");
+  const X = fx.travel >= 0.5 ? fx.travel : 0;
+  const dial = fx.add(plane(T.sigil, cs[1], 0.01, 0)); dial.position.set(X, 0, 0.02);
+  const hand = fx.add(plane(T.glow, cs[0], 1, 0)), hand2 = fx.add(plane(T.glow, cs[1], 1, 0));
+  const box = size ? fx.add(plane(T.square, cs[2], 1, 0)) : null; if (box) box.position.set(X, 0, 0.01);
+  const ps = fx.particles(1400);
+  const fast = kind === "haste";
+  return {
+    duration: 3,
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.4)), f = 1 - seg(t, 2.3, 2.9), R = size ? size / 2 : 1;
+      dial.scale.setScalar((size ? R * 1.05 : 1.7) * k); dial.rotation.z = fast ? -t * 6 : -t * 0.4; dial.material.opacity = 0.7 * k * f;
+      const a1 = fast ? -t * 14 : -t * 0.8, a2 = fast ? -t * 2 : -t * 0.15;
+      for (const [m, a, l, w] of [[hand, a1, 0.8, 0.06], [hand2, a2, 0.55, 0.08]]) { m.position.set(X + Math.cos(a) * l * R / 2, Math.sin(a) * l * R / 2, 0.05); m.rotation.z = a; m.scale.set(l * R / 2, w * (size ? 2 : 1), 1); m.material.opacity = 0.95 * k * f; }
+      if (box) { box.scale.set(size / 2 * k, size / 2 * k, 1); box.material.opacity = 0.12 * k * f * (0.7 + 0.3 * Math.sin(t * 2)); }
+      if (t < 2.3) for (let i = 0; i < 10; i++) {
+        const a = rand(0, TAU), r = rand(0.3, 1) * R;
+        if (fast) ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.1, 0.9), vx: -Math.sin(a) * 4, vy: Math.cos(a) * 4, vz: rand(0.5, 1.5), drag: 2, ttl: 0.35, size: 0.08, size1: 0, color: pick3(cs) });
+        else ps.emit({ x: X + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.3, 1.2), vz: -0.2, ttl: rand(1.2, 1.8), size: 0.1, size1: 0.02, color: pick3(cs), alpha: 0.7 });
+      }
+    },
+  };
+}
+
+// สูบชีวิต (Vampiric Touch): มือเงาดำแดงแตะเป้า สายเลือดไหลกลับเข้าผู้ร่าย
+function spDrain(fx) {
+  const T = textures(), cs = [C("#ffd0d0"), C("#ff2a4a"), C("#4a0010")];
+  const L = fx.travel || 0, X = L >= 0.5 ? L : 1.2;
+  const hand = spTouch(fx, "necrotic");
+  const flow = fx.particles(1400), me = fx.add(plane(T.glow, cs[1], 0.01, 0)); me.position.set(0, 0, 0.4);
+  return {
+    duration: Math.max(hand.duration, 2.6),
+    update(t, dt) {
+      hand.update(t, dt);
+      if (t > 0.45 && t < 1.9) for (let i = 0; i < 10; i++) { const s = rand(0, 1); flow.emit({ x: X * (1 - s), y: Math.sin(s * Math.PI) * rand(-0.5, 0.5), z: 0.4 + Math.sin(s * Math.PI) * 0.4, vx: -X * 1.4, ttl: Math.min(0.6, (1 - s) * 0.7 + 0.05), size: rand(0.08, 0.16), size1: 0.03, color: pick3(cs) }); }
+      me.scale.setScalar(0.9 * seg(t, 0.8, 1.2) * (1 - seg(t, 1.9, 2.5)) * (1 + 0.1 * Math.sin(t * 12))); me.material.opacity = 0.7;
+    },
+  };
+}
+
+const L3_FX = {
+  sp_animate_dead: (fx) => spSummon(fx, "necrotic", "servant"),
+  sp_beacon_of_hope: (fx) => spAura(fx, "radiant", "heroism"),
+  sp_bestow_curse: (fx) => spTouch(fx, "necrotic"),
+  sp_blink: (fx) => spTeleport(fx, "force"),
+  sp_call_lightning: (fx) => spCallLightning(fx),
+  sp_clairvoyance: (fx) => spScan(fx, "arcane", 5),
+  sp_conjure_animals: (fx) => spSpiritGuard(fx, "nature"),
+  sp_counterspell: (fx) => spUnravel(fx, "counter"),
+  sp_create_food_and_water: (fx) => spAura(fx, "nature", "berries"),
+  sp_daylight: (fx) => spStorm(fx, "daylight"),
+  sp_dispel_magic: (fx) => spUnravel(fx, "dispel"),
+  sp_fear: (fx) => spCone(fx, "necrotic", 6),
+  sp_fireball: (fx) => spFireball(fx),
+  sp_fly: (fx) => spAura(fx, "arcane", "feathers"),
+  sp_gaseous_form: (fx) => spCube(fx, "arcane", 2, "fog"),
+  sp_glyph_of_warding: (fx) => spWard(fx, "arcane", "ward"),
+  sp_haste: (fx) => spTime(fx, "haste"),
+  sp_hypnotic_pattern: (fx) => spHypno(fx, 6),
+  sp_lightning_bolt: (fx) => spLightningBolt(fx, 20),
+  sp_magic_circle: (fx) => spSpiritGuard(fx, "radiant"),
+  sp_major_image: (fx) => spCube(fx, "psychic", 4, "image"),
+  sp_mass_healing_word: (fx) => SPELL_FX.massheal(fx),
+  sp_meld_into_stone: (fx) => spBuff(fx, "nature", "tremor"),
+  sp_nondetection: (fx) => spMirror(fx, "arcane", "invis"),
+  sp_phantom_steed: (fx) => spSummon(fx, "psychic", "servant"),
+  sp_plant_growth: (fx) => spCube(fx, "nature", 8, "vines"),
+  sp_protection_from_energy: (fx) => spWard(fx, fx.tint && EL[fx.tint] ? fx.tint : "fire", "armor"),
+  sp_remove_curse: (fx) => SPELL_FX.cleanse(fx),
+  sp_revivify: (fx) => SPELL_FX.revive(fx),
+  sp_sending: (fx) => spWhisper(fx, "arcane"),
+  sp_sleet_storm: (fx) => spStorm(fx, "sleet"),
+  sp_slow: (fx) => spTime(fx, "slow", 8),
+  sp_speak_with_dead: (fx) => spWhisper(fx, "necrotic"),
+  sp_speak_with_plants: (fx) => spNature(fx, "plants"),
+  sp_spirit_guardians: (fx) => spSpiritGuard(fx, "radiant"),
+  sp_stinking_cloud: (fx) => spStorm(fx, "stink"),
+  sp_tiny_hut: (fx) => spWard(fx, "force", "ward"),
+  sp_tongues: (fx) => spWhisper(fx, "radiant"),
+  sp_vampiric_touch: (fx) => spDrain(fx),
+  sp_water_breathing: (fx) => spRain(fx, 3),
+  sp_water_walk: (fx) => spAura(fx, "cold", "speed"),
+  sp_wind_wall: (fx) => { const a = spWindWall(fx, 10), b = spLine(fx, "arcane", 10, 1); return { duration: 4, update(t, dt) { a.update(t, dt); b.update(t, dt); } }; },
+};
+Object.assign(SPELL_FX, L3_FX);
+
 // ===================== Spell FX · สัญลักษณ์ลายเส้นนีออนตามบริบทเวท =====================
 // สัญลักษณ์ทุกตัววาดเองในกล่อง 100×100 (คำสั่งแบบ SVG ย่อ: M L Q C Z และ O = วงกลม cx cy r)
 const GLYPHS = {
@@ -4567,6 +4898,15 @@ const GLYPHS = {
   scale: "M50 16 L50 84 M30 84 L70 84 M20 30 L80 30 M20 30 L10 56 L30 56 Z M80 30 L70 56 L90 56 Z",
   orb: "O50 50 28 O50 50 18 M30 30 Q40 22 50 22",
   vine: "M20 86 C30 60 60 70 50 46 C42 28 70 24 80 14 M44 64 Q34 58 32 50 M58 38 Q66 40 70 34",
+  wolf: "M22 30 L30 12 L40 28 Q50 24 60 28 L70 12 L78 30 Q84 44 76 58 L58 82 Q50 88 42 82 L24 58 Q16 44 22 30 Z M36 46 L44 50 M64 46 L56 50 M44 70 L50 76 L56 70 Q50 66 44 70 Z",
+  mountain: "M8 82 L36 30 L48 50 L62 22 L92 82 Z M30 42 L36 30 L42 40 M56 34 L62 22 L68 34",
+  storm: "M24 50 C10 50 10 30 24 28 C24 12 44 8 50 20 C56 6 80 10 76 28 C90 28 90 50 76 50 Z M52 54 L40 72 L52 72 L44 90 M30 56 L26 66 M70 56 L66 66",
+  clock: "O50 50 34 M50 50 L50 26 M50 50 L66 60 M50 16 L50 22 M84 50 L78 50 M50 84 L50 78 M16 50 L22 50",
+  tent: "M10 82 L50 18 L90 82 Z M50 18 L50 82 M38 82 L50 58 L62 82",
+  wings: "M50 40 Q30 20 8 26 Q18 34 16 42 Q24 44 22 52 Q34 54 44 50 Z M50 40 Q70 20 92 26 Q82 34 84 42 Q76 44 78 52 Q66 54 56 50 Z O50 48 6",
+  fang: "M18 30 Q50 18 82 30 L74 36 L66 64 L58 38 L42 38 L34 64 L26 36 Z",
+  fireburst: "O50 50 14 M50 8 L50 26 M50 74 L50 92 M8 50 L26 50 M74 50 L92 50 M20 20 L33 33 M67 67 L80 80 M80 20 L67 33 M33 67 L20 80",
+  rune: "O50 50 36 O50 50 26 M50 14 L50 86 M18 32 L82 68 M18 68 L82 32",
   door: "M30 86 L30 20 Q50 8 70 20 L70 86 Z O60 54 3",
 };
 // แปลงคำสั่งเป็นเส้น (polylines) ในหน่วย -0.5..0.5 (แกน y ขึ้นบน)
@@ -4713,6 +5053,21 @@ const SPELL_GLYPHS = {
   sp_shining_smite: ["sun", "radiant", { delay: 0.3 }], sp_silence: ["muted", "arcane", { size: 1.6 }], sp_spider_climb: ["spider", "poison", {}],
   sp_spike_growth: ["vine", "nature", { size: 1.6 }], sp_spiritual_weapon: ["hammer", "force", { size: 1.5 }], sp_suggestion: ["speech", "psychic", {}],
   sp_warding_bond: ["chain", "radiant", {}], sp_web: ["web", "arcane", { size: 1.6 }], sp_zone_of_truth: ["scale", "radiant", { size: 1.5 }],
+  // ระดับ 3
+  sp_animate_dead: ["skull", "necrotic", { size: 1.8, z: 1.3, delay: 0.5 }], sp_beacon_of_hope: ["sun", "radiant", { size: 1.6 }], sp_bestow_curse: ["eye", "necrotic", { size: 1.6, z: 1.5, delay: 0.3 }],
+  sp_blink: ["star", "force", { at: "caster", draw: 0.25, hold: 0.5 }], sp_call_lightning: ["storm", "lightning", { size: 2, z: 2.2 }], sp_clairvoyance: ["eye", "arcane", { size: 1.6 }],
+  sp_conjure_animals: ["wolf", "nature", { size: 2.4, z: 1.5, delay: 0.4, hold: 1.6 }], sp_counterspell: ["crack", "force", { size: 1.5, delay: 0.45, draw: 0.25, hold: 0.6 }], sp_create_food_and_water: ["berries", "nature", {}],
+  sp_daylight: ["sun", "radiant", { size: 2.2, z: 1.6 }], sp_dispel_magic: ["rune", "arcane", { size: 1.5, delay: 0.5 }], sp_fear: ["skull", "necrotic", { at: "caster", size: 1.6, draw: 0.3, hold: 0.6 }],
+  sp_fireball: ["fireburst", "fire", { at: "caster", draw: 0.25, hold: 0.4 }], sp_fly: ["wings", "arcane", { size: 1.8, flap: true }], sp_gaseous_form: ["cloud", "arcane", {}],
+  sp_glyph_of_warding: ["rune", "arcane", { size: 1.6 }], sp_haste: ["clock", "radiant", { size: 1.6 }], sp_hypnotic_pattern: ["eye", "psychic", { size: 2 }],
+  sp_lightning_bolt: ["bolt", "lightning", { at: "caster", draw: 0.2, hold: 0.5 }], sp_magic_circle: ["rune", "radiant", { size: 1.8 }], sp_major_image: ["mask", "psychic", { size: 1.6 }],
+  sp_mass_healing_word: ["plus", "nature", { delay: 0.5 }], sp_meld_into_stone: ["mountain", "nature", { size: 1.6 }], sp_nondetection: ["mask", "arcane", {}],
+  sp_phantom_steed: ["horse", "psychic", { size: 2.4, z: 1.4, delay: 0.5, hold: 1.6 }], sp_plant_growth: ["tree", "nature", { size: 2 }], sp_protection_from_energy: ["shield", "fire", { size: 1.5 }],
+  sp_remove_curse: ["unlock", "radiant", { delay: 0.6 }], sp_revivify: ["heart", "radiant", { delay: 0.8, size: 1.6 }], sp_sending: ["speech", "arcane", { at: "caster" }],
+  sp_sleet_storm: ["snow", "cold", { size: 2, z: 1.8 }], sp_slow: ["hourglass", "psychic", { size: 1.8 }], sp_speak_with_dead: ["skull", "necrotic", {}],
+  sp_speak_with_plants: ["leaf", "nature", {}], sp_spirit_guardians: ["wings", "radiant", { at: "caster", size: 1.8 }], sp_stinking_cloud: ["skull", "poison", { size: 1.8, z: 1.4 }],
+  sp_tiny_hut: ["tent", "force", { size: 1.6 }], sp_tongues: ["speech", "radiant", {}], sp_vampiric_touch: ["fang", "necrotic", { size: 1.5, delay: 0.2 }],
+  sp_water_breathing: ["drop", "cold", {}], sp_water_walk: ["feet", "cold", {}], sp_wind_wall: ["wind", "arcane", { at: "caster", size: 1.6 }],
 };
 for (const [id, [name, el, o]] of Object.entries(SPELL_GLYPHS)) if (SPELL_FX[id]) SPELL_FX[id] = withGlyph(SPELL_FX[id], name, el, o);
 

@@ -34,7 +34,7 @@ async function castAt(start, angleDeg = 0, dist = 0) {
   const r = G.dpi * mult;                                // 1 หน่วยเอฟเฟกต์ = 1 ช่อง × ตัวคูณขนาด
   const R = areaCells(sp, G.multiplier) / mult;          // พื้นที่ตามกติกาไม่เปลี่ยนตามตัวคูณ
   const cast = {
-    id: newId(), spell: sp.id, x: start.x, y: start.y, r, angle: angleDeg, travel: dist > 0 ? dist / r : 0,
+    id: newId(), spell: sp.id, x: start.x, y: start.y, r, angle: angleDeg, travel: dist > 0 && sp.aim !== "self" ? dist / r : 0,
     area: R ? { kind: "radius", r: R } : null, top: sp.aim !== "point" || !R,
   };
   OBR.broadcast.sendMessage(CHANNEL, cast).catch(() => {});
@@ -49,7 +49,7 @@ function areaGeom(sp, start, end) {
   const dx = end.x - start.x, dy = end.y - start.y, d = Math.hypot(dx, dy);
   const ux = d > 1 ? dx / d : 1, uy = d > 1 ? dy / d : 0, vx = -uy, vy = ux;
   const fromSelf = sp.aim === "cone";
-  if (sp.shape === "sphere" || sp.shape === "cylinder") return { kind: "circle", c: end, r: n };
+  if (sp.shape === "sphere" || sp.shape === "cylinder") return { kind: "circle", c: sp.aim === "self" ? start : end, r: n };
   if (sp.shape === "cone") {
     const w = n / 2, P = (a, b) => ({ x: start.x + ux * a + vx * b, y: start.y + uy * a + vy * b });
     return { kind: "poly", pts: [P(0, 0), P(n, w), P(n, -w)] };
@@ -130,7 +130,7 @@ async function aimMove(pos) {
         for (const it of items) {
           if (it.id === a.line) it.endPosition = end;
           else if (it.id === a.poly && g && g.kind === "poly") { it.position = { x: 0, y: 0 }; it.points = g.pts; }
-          else if (it.id === a.circle) it.position = end;
+          else if (it.id === a.circle) it.position = g && g.kind === "circle" ? g.c : end;
         }
       }).catch(() => {});
       const hit = hitTokens(end, a.sp, a.start);
