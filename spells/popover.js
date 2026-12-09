@@ -22,11 +22,12 @@ function renderLv() {
 function tags(s) {
   const out = [];
   if (s.dmg) out.push(`${s.dt.map((d) => DT_ICON[d] || "").join("") || "🎲"} ${s.dmg}${s.dt.length === 1 ? " " + s.dt[0] : ""}`);
-  out.push(s.shape === "sphere" ? `💥 วง ${s.size} ฟุต` : s.shape === "self" ? "🧍 ตัวเอง" : "🎯 เป้าเดียว");
+  out.push(s.shape === "sphere" ? `💥 วงรัศมี ${s.size} ฟุต` : s.shape === "cone" ? `🔺 กรวย ${s.size} ฟุต` : s.shape === "cube" ? `⬛ ลูกบาศก์ ${s.size} ฟุต` : s.shape === "self" ? "🧍 ตัวเอง" : "🎯 เป้า");
   out.push(`📏 ${s.range.replace(" feet", " ฟุต").replace("Touch", "แตะ").replace("Self", "ตัวเอง")}`);
   if (s.atk) out.push("🎯 โจมตีเวท");
   if (s.save) out.push(`🛡 เซฟ ${s.save}`);
   if (s.conc) out.push("🌀 สมาธิ");
+  if (s.ritual) out.push("📿 พิธี");
   return out.map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 }
 function renderRows() {
@@ -51,7 +52,7 @@ async function pick(id) {
   const s = SPELL_LIST.find((x) => x.id === id);
   try {
     await OBR.tool.activateTool(TOOL_ID); await OBR.tool.activateMode(TOOL_ID, MODE_ID);
-    $("status").textContent = `พร้อมร่าย ${s.en}: ${s.aim === "bolt" ? "ลากจากผู้ร่ายไปเป้า" : "แตะที่เป้า หรือลากจากผู้ร่ายไปจุดที่ต้องการ"}`;
+    $("status").textContent = `พร้อมร่าย ${s.en}: ${s.aim === "bolt" ? "ลากจากผู้ร่ายไปเป้า" : s.aim === "cone" ? "ลากจากผู้ร่ายไปทิศที่จะปล่อย" : "แตะที่เป้า หรือลากจากผู้ร่ายไปจุดที่ต้องการ"}`;
   } catch { $("status").textContent = "เปิดฉากก่อน แล้วลองเลือกเวทอีกครั้ง"; }
 }
 // ปุ่มเพิ่ม/ลดขนาดเวท (0.5× – 3×, ทีละ 0.25) + ปุ่มลัด
