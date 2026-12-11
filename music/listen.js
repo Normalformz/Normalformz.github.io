@@ -1,12 +1,17 @@
 // หน้าต่างฟังเพลง (ทุกคนมี): อ่านสถานะจาก room metadata แล้วเล่นทุกแทร็กพร้อมกัน ซิงก์ตำแหน่งตามเวลาที่ GM กดเล่น
+// YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
+// ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, emptyState } from "./shared.js";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const VOL_KEY = "th.scene-music/vol", MUTE_KEY = "th.scene-music/mute";
-let unlocked = false, muted = false, master = 0.7, state = emptyState();
+const BAR_H = 58, TAP_H = 136;
+let unlocked = false, muted = false, master = 0.7, state = emptyState(), obrReady = false;
 try { master = +(localStorage.getItem(VOL_KEY) ?? 70) / 100; muted = localStorage.getItem(MUTE_KEY) === "1"; } catch { /* ignore */ }
 $("vol").value = Math.round(master * 100);
+const pos = (t) => Math.max(0, (Date.now() - (t.startedAt || Date.now())) / 1000);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- YouTube IFrame API ----------
 let ytReady = null;
@@ -19,82 +24,128 @@ function loadYT() {
   return ytReady;
 }
 
-// ---------- ตัวเล่นต่อแทร็ก ----------
-const players = new Map(); // key -> player
-const pos = (t) => Math.max(0, (Date.now() - (t.startedAt || Date.now())) / 1000);
-
-function makeFile(t) {
-  const a = new Audio(); a.preload = "auto"; a.loop = t.loop !== false; a.src = t.src.url; a.volume = 0;
-  const p = { t, cur: 0, target: 0, ok: false, setVol(v) { a.volume = Math.min(1, Math.max(0, v)); }, play() { a.play().catch(() => {}); }, destroy() { a.pause(); a.removeAttribute("src"); a.load(); } };
-  a.addEventListener("loadedmetadata", () => { const d = a.duration; const s = pos(t); if (isFinite(d) && d > 0 && s > 1) a.currentTime = p.t.loop !== false ? s % d : Math.min(s, d - 0.1); p.ok = true; if (unlocked) p.play(); });
-  a.addEventListener("error", () => { p.err = "เปิดไฟล์ไม่ได้"; render(); });
-  return p;
-}
-
-function makeYT(t) {
-  const host = document.createElement("div"); $("yt").appendChild(host);
-  const p = { t, cur: 0, target: 0, ok: false, yt: null, setVol(v) { if (p.ok) p.yt.setVolume(Math.round(Math.min(1, Math.max(0, v)) * 100)); }, play() { if (p.ok) p.yt.playVideo(); }, destroy() { try { p.yt && p.yt.destroy(); } catch { /* ignore */ } host.remove(); } };
-  loadYT().then((YT) => {
-    if (p.dead) return;
-    const pv = { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0 };
-    if (t.src.list) { pv.listType = "playlist"; pv.list = t.src.list; if (t.loop !== false) pv.loop = 1; }
-    p.yt = new YT.Player(host, {
-      width: 220, height: 220, videoId: t.src.v || undefined, playerVars: pv,
+// ---------- deck YouTube (ใช้ซ้ำ) ----------
+const decks = [0, 1].map((i) => {
+  const box = document.createElement("div"); box.className = "deck hidden"; $("decks").appendChild(box);
+  const host = document.createElement("div"); box.appendChild(host);
+  return { i, box, host, yt: null, ready: false, owner: null, playing: false, needTap: false, timer: 0, wantKey: null };
+});
+let ytInit = null;
+function initDecks() {
+  if (ytInit) return ytInit;
+  ytInit = loadYT().then((YT) => Promise.all(decks.map((d) => new Promise((res) => {
+    d.yt = new YT.Player(d.host, {
+      width: 220, height: 220,
+      playerVars: { autoplay: 0, controls: 1, disablekb: 1, playsinline: 1, rel: 0, origin: location.origin },
       events: {
-        onReady: () => {
-          p.ok = true; p.yt.setVolume(0);
-          const d = p.yt.getDuration(), s = pos(t);
-          if (!t.src.list && d > 0 && s > 1) p.yt.seekTo(t.loop !== false ? s % d : Math.min(s, d - 1), true);
-          if (unlocked) p.yt.playVideo();
+        onReady: () => { d.ready = true; res(); },
+        onStateChange: (e) => {
+          const S = YT.PlayerState;
+          if (e.data === S.PLAYING) { d.playing = true; if (d.needTap) { d.needTap = false; layout(); } if (d.owner) d.owner.err = ""; render(); }
+          else if (e.data === S.PAUSED || e.data === S.CUED || e.data === -1) { d.playing = false; }
+          if (e.data === S.ENDED && d.owner && d.owner.t.loop !== false && !d.owner.t.src.list) { d.yt.seekTo(0, true); d.yt.playVideo(); }
         },
-        onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED && p.t.loop !== false && !p.t.src.list) { p.yt.seekTo(0, true); p.yt.playVideo(); } if (e.data === YT.PlayerState.PLAYING) { p.err = ""; render(); } },
-        onError: (e) => { p.err = e.data === 101 || e.data === 150 ? "เจ้าของคลิปไม่อนุญาตให้ฝัง" : "เล่นคลิปนี้ไม่ได้"; render(); },
+        onError: (e) => { if (d.owner) { d.owner.err = e.data === 101 || e.data === 150 ? "เจ้าของคลิปไม่อนุญาตให้ฝัง" : e.data === 100 ? "ไม่พบคลิป" : "เล่นคลิปนี้ไม่ได้"; render(); } },
       },
     });
+  }))));
+  return ytInit;
+}
+// ตรวจว่าเล่นได้จริงไหม ถ้าไม่ขึ้น PLAYING ภายใน 2.5 วินาที = เบราว์เซอร์บล็อก → ขอให้แตะที่คลิป
+function watchDeck(d) {
+  clearTimeout(d.timer);
+  d.timer = setTimeout(() => { if (d.owner && unlocked && !muted && !d.playing && !d.owner.err) { d.needTap = true; layout(); } }, 2500);
+}
+function deckLoad(d, p) {
+  const t = p.t;
+  d.owner = p; d.playing = false; d.wantKey = p.key;
+  const s = pos(t);
+  d.yt.setVolume(0);
+  if (t.src.list) {
+    d.yt.loadPlaylist({ list: t.src.list, listType: "playlist", index: 0 });
+    d.yt.setLoop(t.loop !== false);
+  } else d.yt.loadVideoById({ videoId: t.src.v, startSeconds: 0 });
+  // ซิงก์ตำแหน่งเมื่อรู้ความยาวคลิป
+  if (s > 1 && !t.src.list) {
+    let tries = 0;
+    const sync = () => { if (d.wantKey !== p.key) return; const dur = d.yt.getDuration(); if (dur > 0) d.yt.seekTo(t.loop !== false ? pos(t) % dur : Math.min(pos(t), dur - 1), true); else if (tries++ < 20) setTimeout(sync, 300); };
+    setTimeout(sync, 400);
+  }
+  if (!unlocked || muted) d.yt.pauseVideo();
+  else watchDeck(d);
+}
+function makeYT(t, key) {
+  const p = { key, t, cur: 0, target: 0, deck: null, err: "",
+    setVol(v) { if (p.deck && p.deck.ready && p.deck.owner === p) p.deck.yt.setVolume(Math.round(Math.min(1, Math.max(0, v)) * 100)); },
+    play() { const d = p.deck; if (d && d.ready && d.owner === p) { d.yt.playVideo(); watchDeck(d); } },
+    destroy() { const d = p.deck; if (d && d.owner === p) { try { d.yt.stopVideo(); } catch { /* ignore */ } clearTimeout(d.timer); d.owner = null; d.needTap = false; d.playing = false; layout(); } },
+  };
+  initDecks().then(() => {
+    if (p.dead) return;
+    const d = decks.find((x) => !x.owner);
+    if (!d) { p.err = "เล่น YouTube ซ้อนได้สูงสุด 2 คลิป"; render(); return; }
+    p.deck = d; deckLoad(d, p);
   });
   return p;
 }
 
+// ---------- ไฟล์เสียง ----------
+function makeFile(t, key) {
+  const a = new Audio(); a.preload = "auto"; a.loop = t.loop !== false; a.src = t.src.url; a.volume = 0;
+  const p = { key, t, cur: 0, target: 0, err: "", setVol(v) { a.volume = Math.min(1, Math.max(0, v)); }, play() { a.play().catch(() => {}); }, destroy() { a.pause(); a.removeAttribute("src"); a.load(); } };
+  a.addEventListener("loadedmetadata", () => { const d = a.duration, s = pos(t); if (isFinite(d) && d > 0 && s > 1) a.currentTime = p.t.loop !== false ? s % d : Math.min(s, d - 0.1); if (unlocked && !muted) p.play(); });
+  a.addEventListener("error", () => { p.err = "เปิดไฟล์ไม่ได้"; render(); });
+  return p;
+}
+
+// ---------- ซิงก์กับสถานะ ----------
+const players = new Map();
 function sync() {
   const want = new Map(state.tracks.map((t) => [t.key, t]));
-  for (const [k, p] of players) {
-    const t = want.get(k);
-    if (!t) p.target = 0, p.leaving = true;
-    else { p.t = t; p.target = t.vol ?? 0.8; if (p.src && p.t.src.url) { /* noop */ } }
-  }
-  for (const [k, t] of want) if (!players.has(k)) {
-    const p = t.src.type === "yt" ? makeYT(t) : makeFile(t);
-    p.target = t.vol ?? 0.8; players.set(k, p);
-  }
+  for (const [k, p] of players) { const t = want.get(k); if (!t) { p.target = 0; p.leaving = true; } else { p.t = t; p.target = t.vol ?? 0.8; p.leaving = false; } }
+  for (const [k, t] of want) if (!players.has(k)) { const p = t.src.type === "yt" ? makeYT(t, k) : makeFile(t, k); p.target = t.vol ?? 0.8; players.set(k, p); }
   render();
 }
 
-// เฟดเสียงทุกเฟรม (20 ครั้ง/วินาที)
+// เฟดเสียง 20 ครั้ง/วินาที
 let last = performance.now();
 setInterval(() => {
   const now = performance.now(), dt = (now - last) / 1000; last = now;
   const fade = Math.max(0.2, state.fade || 2.5);
   for (const [k, p] of players) {
     const goal = unlocked && !muted ? p.target : 0;
-    const step = dt / fade * Math.max(0.3, Math.abs(goal - p.cur) > 0 ? 1 : 0);
+    const step = dt / fade;
     p.cur = p.cur < goal ? Math.min(goal, p.cur + step) : Math.max(goal, p.cur - step);
     p.setVol(p.cur * master);
     if (p.leaving && p.cur <= 0.001) { p.dead = true; p.destroy(); players.delete(k); render(); }
   }
 }, 50);
 
+// ---------- หน้าตา ----------
+let shownTap = false;
+function layout() {
+  const need = decks.filter((d) => d.needTap && d.owner);
+  decks.forEach((d) => d.box.classList.toggle("hidden", !need.includes(d)));
+  const on = need.length > 0;
+  $("tap").classList.toggle("on", on);
+  if (on !== shownTap && obrReady) {
+    shownTap = on;
+    OBR.popover.setHeight(LISTEN_POP, on ? BAR_H + TAP_H : BAR_H).catch(() => {});
+    OBR.popover.setWidth(LISTEN_POP, on ? Math.max(250, need.length * 156 + 18) : 250).catch(() => {});
+  }
+  render();
+}
 function render() {
-  const bar = $("bar");
-  bar.classList.toggle("need", !unlocked);
+  $("bar").classList.toggle("need", !unlocked);
   $("btn").textContent = !unlocked ? "🎵" : muted ? "🔇" : "🔊";
+  const err = [...players.values()].find((p) => p.err && !p.leaving);
   const live = state.tracks;
-  const err = [...players.values()].find((p) => p.err);
   $("title").innerHTML = !unlocked ? "แตะเพื่อเปิดเพลงประกอบ"
     : err ? `⚠️ ${esc(err.t.title || "")} <small>${err.err}</small>`
+    : decks.some((d) => d.needTap && d.owner) ? "แตะที่คลิป YouTube ด้านบน"
     : live.length ? live.map((t) => esc(t.title || "เพลง")).join(" · ") + (muted ? " <small>(ปิดเสียง)</small>" : "")
     : "<small>ยังไม่มีเพลง</small>";
 }
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function unlock() {
   if (unlocked) return;
@@ -107,13 +158,15 @@ $("btn").addEventListener("click", (e) => {
   e.stopPropagation();
   if (!unlocked) return unlock();
   muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch { /* ignore */ }
-  if (!muted) for (const p of players.values()) p.play();
+  for (const p of players.values()) { if (!muted) p.play(); else if (p.deck && p.deck.owner === p) setTimeout(() => muted && p.deck.yt.pauseVideo(), (state.fade || 2.5) * 1000); }
+  if (muted) decks.forEach((d) => (d.needTap = false)), layout();
   render();
 });
 $("vol").addEventListener("click", (e) => e.stopPropagation());
 $("vol").addEventListener("input", () => { master = $("vol").value / 100; try { localStorage.setItem(VOL_KEY, $("vol").value); } catch { /* ignore */ } if (!unlocked) unlock(); });
 
 OBR.onReady(async () => {
+  obrReady = true;
   const apply = (m) => { state = m[STATE] || emptyState(); sync(); };
   apply(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(apply);
