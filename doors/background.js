@@ -38,7 +38,7 @@ function doorShape(p, pair, side, name, mapId) {
   return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
     .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(false).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
-    .attachedTo(mapId || undefined)
+    .attachedTo(mapId || undefined).disableAttachmentBehavior(["LOCKED"]) // ติดตามภาพแต่ไม่ถูกล็อกตามภาพแผนที่ที่ล็อกไว้
     .metadata({ [META]: { pair, side, name } }).build();
 }
 // ป้ายชื่อเหนือจุดประตู (GM เห็นเท่านั้น) ติดไปกับจุดประตู
@@ -160,7 +160,7 @@ async function attachAll() {
   const doors = await OBR.scene.items.getItems(isDoor);
   const plan = [];
   for (const d of doors) { const mp = await mapAt(d.position); if (mp && d.attachedTo !== mp.m.id) plan.push([d.id, mp.m.id]); }
-  if (plan.length) await OBR.scene.items.updateItems(plan.map((x) => x[0]), (l) => { for (const it of l) it.attachedTo = plan.find((x) => x[0] === it.id)[1]; });
+  if (plan.length) await OBR.scene.items.updateItems(plan.map((x) => x[0]), (l) => { for (const it of l) { it.attachedTo = plan.find((x) => x[0] === it.id)[1]; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
   OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
 }
 // ประตูวาร์ปเคลื่อนไหว: ใช้หน้าต่างเอฟเฟกต์โปร่งใสเต็มจอ (/fx.html เดียวกับ Attack FX) ตามตำแหน่งบนแผนที่แม้เลื่อน/ซูมจอ
@@ -219,8 +219,9 @@ OBR.onReady(async () => {
     const oldLabels = items.filter((i) => i.metadata && i.metadata[LABEL]);
     if (oldLabels.length && role === "GM" && amHandler()) OBR.scene.items.deleteItems(oldLabels.map((i) => i.id)).catch(() => {});
     // ปลดล็อกจุดประตูเก่า ให้ GM ลากย้าย/ย่อขยายได้อิสระ
-    const lockedDoors = doorsNow.filter((d) => d.locked);
-    if (lockedDoors.length && role === "GM" && amHandler()) OBR.scene.items.updateItems(lockedDoors.map((d) => d.id), (l) => { for (const it of l) it.locked = false; }).catch(() => {});
+    // (ประตูที่ผูกกับภาพแผนที่ที่ล็อก จะถูกล็อกตามภาพ → ปิดพฤติกรรม LOCKED ของการผูก)
+    const fix = doorsNow.filter((d) => d.locked || !(d.disableAttachmentBehavior || []).includes("LOCKED"));
+    if (fix.length && role === "GM" && amHandler()) OBR.scene.items.updateItems(fix.map((d) => d.id), (l) => { for (const it of l) { it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } }).catch(() => {});
   };
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));
@@ -273,7 +274,7 @@ async function moveClick(pos) {
   if (hit && hit.id === picked) { OBR.notification.show("คลิกจุดใหม่ที่ว่างอยู่ (คลิกประตูเดิมซ้ำ = ยังไม่ย้าย)", "INFO"); return; }
   const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
   const mp = await mapAt(p);
-  await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mp ? mp.m.id : undefined; } });
+  await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mp ? mp.m.id : undefined; it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
   // ป้ายชื่อ (แนบกับประตู) ย้ายตามไปด้วย
   const labels = await OBR.scene.items.getItems((i) => i.metadata && i.metadata[LABEL] && i.attachedTo === d.id);
   if (labels.length) await OBR.scene.items.updateItems(labels.map((l) => l.id), (l) => { for (const it of l) it.position = { x: p.x, y: p.y - dpi * 0.6 }; });
