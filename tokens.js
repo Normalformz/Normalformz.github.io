@@ -1,7 +1,8 @@
 // ติดตามโทเคนในฉาก (ชั้น CHARACTER / MOUNT) แล้วคืนตำแหน่งบนจอ ให้ stage เจาะรูเอฟเฟกต์ตรงโทเคน
 // view = { x, y, s, ok } ตำแหน่ง/ซูม viewport ล่าสุด (screen = world * s + pos)
 const LAYERS = new Set(["CHARACTER", "MOUNT"]);
-export function trackTokens(OBR, view) {
+// opts.maxCells = ไม่เจาะรูให้รูปที่ใหญ่เกินกี่ช่อง (เช่น ภาพแผนที่ในบ้านที่วางไว้ชั้น Character)
+export function trackTokens(OBR, view, opts = {}) {
   let dpi = 150;
   let toks = [];
   const imgs = new Map();   // url → Image
@@ -11,7 +12,8 @@ export function trackTokens(OBR, view) {
     return im;
   };
   const sync = (items) => {
-    toks = (items || []).filter((it) => it.type === "IMAGE" && LAYERS.has(it.layer) && it.visible !== false && it.image && it.image.url && it.grid);
+    const cells = (it) => (Math.max(it.image.width || 0, it.image.height || 0) / (it.grid.dpi || 1)) * Math.max(Math.abs(it.scale?.x ?? 1), Math.abs(it.scale?.y ?? 1));
+    toks = (items || []).filter((it) => it.type === "IMAGE" && LAYERS.has(it.layer) && it.visible !== false && it.image && it.image.url && it.grid && (!opts.maxCells || cells(it) <= opts.maxCells));
     toks.sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
     for (const t of toks) imgFor(t.image.url);
   };

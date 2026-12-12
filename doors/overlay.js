@@ -11,7 +11,8 @@ const view = { x: 0, y: 0, s: 1, ok: false };
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
-  stage.setHoles(trackTokens(OBR, view));
+  // เจาะรูเฉพาะโทเคนขนาดไม่เกิน 4 ช่อง (ภาพแผนที่ในบ้านที่อยู่ชั้น Character จะไม่บังวงวาร์ป)
+  stage.setHoles(trackTokens(OBR, view, { maxCells: 4 }));
   let dpi = await OBR.scene.grid.getDpi().catch(() => 150);
   OBR.scene.grid.onChange((g) => { dpi = g.dpi || dpi; });
   const pos = new Map();   // doorId → {x,y}
