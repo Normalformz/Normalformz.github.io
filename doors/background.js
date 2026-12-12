@@ -107,7 +107,9 @@ async function onItems(items) {
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
     for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.from.position, name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 450));
-    await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { for (const it of list) { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; } });
+    // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
+    const top = Date.now();
+    await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
       OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
