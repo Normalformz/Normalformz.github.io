@@ -1,7 +1,6 @@
-// วงวาร์ปค้างที่ประตูทุกบาน (ทุกคนเห็น) · หน้าต่างโปร่งใสเต็มจอ ตามตำแหน่งแผนที่แม้เลื่อน/ซูม · อยู่หลังโทเคน
+// วงวาร์ปค้างที่ประตูทุกบาน (ทุกคนเห็น) · หน้าต่างโปร่งใสเต็มจอ ตามตำแหน่งแผนที่แม้เลื่อน/ซูม · วาดทับทุกอย่าง
 import OBR from "@owlbear-rodeo/sdk";
 import { createStage } from "../effects.js";
-import { trackTokens } from "../tokens.js";
 import { META, SHOW, isDoor } from "./shared.js";
 
 const view = { x: 0, y: 0, s: 1, ok: false };
@@ -11,8 +10,7 @@ const view = { x: 0, y: 0, s: 1, ok: false };
 
 OBR.onReady(async () => {
   const stage = createStage(document.body);
-  // เจาะรูเฉพาะโทเคนขนาดไม่เกิน 4 ช่อง (ภาพแผนที่ในบ้านที่อยู่ชั้น Character จะไม่บังวงวาร์ป)
-  stage.setHoles(trackTokens(OBR, view, { maxCells: 4 }));
+  // วงวาร์ปวาดทับทุกอย่าง (ไม่เจาะรูหลังโทเคน) เพื่อให้เห็นแน่นอนทุกฝั่ง ไม่ว่าภาพแผนที่จะอยู่ชั้นไหน
   let dpi = await OBR.scene.grid.getDpi().catch(() => 150);
   OBR.scene.grid.onChange((g) => { dpi = g.dpi || dpi; });
   const pos = new Map();   // doorId → {x,y}
@@ -23,7 +21,9 @@ OBR.onReady(async () => {
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
     const want = new Set();
-    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length === 2) { want.add(d.id); pos.set(d.id, { x: d.position.x, y: d.position.y }); }
+    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length >= 2) { want.add(d.id); if (!pos.has(d.id)) pos.set(d.id, { x: d.position.x, y: d.position.y }); }
+    // ใช้จุดกลางของกรอบจริงบนแผนที่ (แม่นแม้จุดประตูถูกผูกกับภาพ)
+    if (want.size) OBR.scene.items.getItems([...want]).then(async (list) => { for (const d of list) { try { const b = await OBR.scene.items.getItemBounds([d.id]); pos.set(d.id, { x: b.center.x, y: b.center.y }); } catch { pos.set(d.id, { x: d.position.x, y: d.position.y }); } } }).catch(() => {});
     for (const id of want) if (!live.has(id)) {
       live.set(id, stage.cast({ spell: "warp_idle", sx: 0, sy: 0, rpx: 1, persist: true, follow: () => { const p = pos.get(id); return view.ok && p ? { sx: p.x * view.s + view.x, sy: p.y * view.s + view.y, rpx: dpi * view.s } : null; } }));
     }
