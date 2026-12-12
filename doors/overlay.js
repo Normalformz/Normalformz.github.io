@@ -1,0 +1,36 @@
+// วงวาร์ปค้างที่ประตูทุกบาน (ทุกคนเห็น) · หน้าต่างโปร่งใสเต็มจอ ตามตำแหน่งแผนที่แม้เลื่อน/ซูม · อยู่หลังโทเคน
+import OBR from "@owlbear-rodeo/sdk";
+import { createStage } from "../effects.js";
+import { trackTokens } from "../tokens.js";
+import { META, SHOW, isDoor } from "./shared.js";
+
+const view = { x: 0, y: 0, s: 1, ok: false };
+(function tick() {
+  Promise.all([OBR.viewport.getPosition(), OBR.viewport.getScale()]).then(([p, s]) => { view.x = p.x; view.y = p.y; view.s = s; view.ok = true; }).catch(() => {}).finally(() => requestAnimationFrame(tick));
+})();
+
+OBR.onReady(async () => {
+  const stage = createStage(document.body);
+  stage.setHoles(trackTokens(OBR, view));
+  let dpi = await OBR.scene.grid.getDpi().catch(() => 150);
+  OBR.scene.grid.onChange((g) => { dpi = g.dpi || dpi; });
+  const pos = new Map();   // doorId → {x,y}
+  const live = new Map();  // doorId → handle
+  let show = true;
+  const sync = (items) => {
+    const doors = (items || []).filter(isDoor);
+    const pairs = {};
+    for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
+    const want = new Set();
+    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length === 2) { want.add(d.id); pos.set(d.id, { x: d.position.x, y: d.position.y }); }
+    for (const id of want) if (!live.has(id)) {
+      live.set(id, stage.cast({ spell: "warp_idle", sx: 0, sy: 0, rpx: 1, persist: true, follow: () => { const p = pos.get(id); return view.ok && p ? { sx: p.x * view.s + view.x, sy: p.y * view.s + view.y, rpx: dpi * view.s } : null; } }));
+    }
+    for (const [id, h] of live) if (!want.has(id)) { h && h.release(); live.delete(id); }
+  };
+  const meta = async () => { try { const m = await OBR.scene.getMetadata(); show = m[SHOW] !== false; } catch { /* ignore */ } };
+  await meta();
+  sync(await OBR.scene.items.getItems().catch(() => []));
+  OBR.scene.items.onChange(sync);
+  OBR.scene.onMetadataChange(async (m) => { const s = m[SHOW] !== false; if (s !== show) { show = s; sync(await OBR.scene.items.getItems()); } });
+});

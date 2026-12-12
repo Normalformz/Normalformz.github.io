@@ -79,8 +79,18 @@ async function freeSpot(target, tokenId, chars) {
 const doorR = (d) => Math.max(dpi * 0.55, ((d.width || dpi) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
 let doorsNow = [];
 let busy = false;
+// หน้าต่างวงวาร์ปค้างที่ประตู: เปิดเมื่อมีประตูในซีน ปิดเมื่อไม่มี
+const IDLE = "th.town-doors/idle";
+let idleOpen = false;
+function syncIdle(doors) {
+  const want = doors.length > 0;
+  if (want === idleOpen) return;
+  idleOpen = want;
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  else OBR.modal.close(IDLE).catch(() => {});
+}
 async function onItems(items) {
-  const doors = items.filter(isDoor); doorsNow = doors;
+  const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors);
   const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
@@ -202,11 +212,11 @@ OBR.onReady(async () => {
   OBR.player.onChange(onPlayer);
   // ฟังการเปลี่ยนแปลงของซีนก่อน เผื่อการสร้างเครื่องมือ/เมนูล้มเหลว
   const start = async (ready) => {
-    if (!ready) { prev.clear(); return; }
+    if (!ready) { prev.clear(); syncIdle([]); return; }
     dpi = await OBR.scene.grid.getDpi();
     const items = await OBR.scene.items.getItems();
     prev.clear(); for (const i of items) prev.set(i.id, { x: i.position.x, y: i.position.y });
-    doorsNow = items.filter(isDoor);
+    doorsNow = items.filter(isDoor); syncIdle(doorsNow);
   };
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));

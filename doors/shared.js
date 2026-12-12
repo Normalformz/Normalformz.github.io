@@ -6,3 +6,4 @@ export const FX_CH = `${ID}/fx`;           // broadcast: เอฟเฟกต�
 export const TOOL = `${ID}/tool`, MODE = `${ID}/place`, NAV = `${ID}/nav`;
 export const isDoor = (it) => !!(it.metadata && it.metadata[META]);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const SHOW = `${ID}/idle`;              // scene metadata: false = ซ่อนวงวาร์ปที่ประตู

@@ -5645,14 +5645,14 @@ function warpDoor(fx, mode) {
   const T = textures(), D = doorTextures();
   const cs = [C("#fff4cf"), C("#ffcf6a"), C("#c06bff")];
   const OUT = mode === "out";
-  const Wd = 0.85, Hd = 1.28, Y0 = 0.35;          // ครึ่งกว้าง/ครึ่งสูงของประตู (หน่วยช่อง) และยกขึ้นจากจุดกลาง
+  const Wd = 0.5, Hd = 0.75, Y0 = 0.2;          // ครึ่งกว้าง/ครึ่งสูงของประตู (หน่วยช่อง) และยกขึ้นจากจุดกลาง
   const g = new THREE.Group(); fx.root.add(g);
   const mk = (tex, color, w, h, z, blend) => { const m = plane(tex, color, 1, 0, blend); m.scale.set(w, h, 1); m.position.set(0, Y0, z); g.add(m); return m; };
   const floorRing = fx.add(plane(T.sigil, cs[2], 0.01, 0)); floorRing.position.z = 0.012;
   const floorGlow = fx.add(plane(T.glow, cs[1], 0.01, 0)); floorGlow.position.z = 0.01;
-  const halo = mk(T.glow, cs[2], 2.1, 2.5, 0.02);
+  const halo = mk(T.glow, cs[2], 1.2, 1.45, 0.02);
   const hole = mk(D.hole, C("#ffffff"), Wd, Hd, 0.03, THREE.NormalBlending);
-  const vortex = mk(T.sigil, cs[0], 0.5, 0.5, 0.035); vortex.position.y = Y0 + 0.08;
+  const vortex = mk(T.sigil, cs[0], 0.3, 0.3, 0.035); vortex.position.y = Y0 + 0.05;
   const leafL = mk(D.leaf[0], C("#ffffff"), Wd * 0.34, Hd, 0.04, THREE.NormalBlending);
   const leafR = mk(D.leaf[1], C("#ffffff"), Wd * 0.34, Hd, 0.04, THREE.NormalBlending);
   const frame = mk(D.frame, C("#ffffff"), Wd, Hd, 0.05, THREE.NormalBlending);
@@ -5678,23 +5678,54 @@ function warpDoor(fx, mode) {
       leafL.position.y = leafR.position.y = Y0;
       const light = open * vis;
       hole.material.opacity = Math.min(1, light * 1.2);
-      vortex.material.opacity = light * 0.9; vortex.rotation.z = (OUT ? -1 : 1) * t * 6; vortex.scale.setScalar(0.45 + 0.08 * Math.sin(t * 9));
+      vortex.material.opacity = light * 0.9; vortex.rotation.z = (OUT ? -1 : 1) * t * 6; vortex.scale.setScalar(0.27 + 0.05 * Math.sin(t * 9));
       halo.material.opacity = 0.65 * light * (0.85 + 0.15 * Math.sin(t * 13));
-      floorRing.scale.setScalar(1.6 * rise); floorRing.rotation.z = t * 1.8; floorRing.material.opacity = 0.8 * vis;
-      floorGlow.scale.setScalar(2.1 * rise); floorGlow.material.opacity = 0.45 * vis;
+      floorRing.scale.setScalar(0.95 * rise); floorRing.rotation.z = t * 1.8; floorRing.material.opacity = 0.8 * vis;
+      floorGlow.scale.setScalar(1.25 * rise); floorGlow.material.opacity = 0.45 * vis;
       // ประกาย: in = ถูกดูดเข้าช่องประตู · out = พุ่งออกมา
       if (light > 0.2 && t < DUR - 0.4) for (let i = 0; i < 10; i++) {
-        const a = rand(0, TAU), r = rand(0.9, 1.6);
-        if (OUT) sparks.emit({ x: rand(-0.2, 0.2), y: Y0 + rand(-0.3, 0.4), z: 0.06, vx: Math.cos(a) * rand(1, 3), vy: Math.sin(a) * rand(1, 3), drag: 2, ttl: rand(0.4, 0.8), size: rand(0.04, 0.09), size1: 0, color: Math.random() < 0.5 ? cs[1] : cs[2] });
-        else sparks.emit({ x: Math.cos(a) * r, y: Y0 + Math.sin(a) * r, z: 0.06, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, ttl: 0.4, size: rand(0.04, 0.08), size1: 0.01, color: Math.random() < 0.5 ? cs[0] : cs[2] });
+        const a = rand(0, TAU), r = rand(0.55, 0.95);
+        if (OUT) sparks.emit({ x: rand(-0.12, 0.12), y: Y0 + rand(-0.2, 0.25), z: 0.06, vx: Math.cos(a) * rand(0.6, 1.8), vy: Math.sin(a) * rand(0.6, 1.8), drag: 2, ttl: rand(0.4, 0.8), size: rand(0.03, 0.06), size1: 0, color: Math.random() < 0.5 ? cs[1] : cs[2] });
+        else sparks.emit({ x: Math.cos(a) * r, y: Y0 + Math.sin(a) * r, z: 0.06, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, ttl: 0.4, size: rand(0.03, 0.055), size1: 0.01, color: Math.random() < 0.5 ? cs[0] : cs[2] });
       }
-      if (light > 0.5 && Math.random() < 0.5) { const a = rand(-0.7, 0.7) - Math.PI / 2; rays.emit({ x: 0, y: Y0 - 0.2, z: 0.02, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, ttl: 0.35, size: 0.22, size1: 0.05, color: cs[1], alpha: 0.6 }); }
-      if (t < 0.4 && Math.random() < 0.6) dust.emit({ x: rand(-0.6, 0.6), y: rand(-0.1, 0.1), z: 0.02, vy: rand(-0.4, 0.1), ttl: 0.9, size: 0.2, size1: 0.5, color: C("#d8c8f0"), alpha: 0.35 });
+      if (light > 0.5 && Math.random() < 0.5) { const a = rand(-0.7, 0.7) - Math.PI / 2; rays.emit({ x: 0, y: Y0 - 0.12, z: 0.02, vx: Math.cos(a) * 1.3, vy: Math.sin(a) * 1.3, ttl: 0.35, size: 0.14, size1: 0.03, color: cs[1], alpha: 0.6 }); }
+      if (t < 0.4 && Math.random() < 0.6) dust.emit({ x: rand(-0.4, 0.4), y: rand(-0.06, 0.06), z: 0.02, vy: rand(-0.25, 0.06), ttl: 0.9, size: 0.12, size1: 0.3, color: C("#d8c8f0"), alpha: 0.35 });
       if (Math.abs(t - (OUT ? 0.15 : 0.6)) < 0.017) fx.flash(0.25, 0.25);
     },
   };
 }
-Object.assign(SPELL_FX, { warpdoor_in: (fx) => warpDoor(fx, "in"), warpdoor_out: (fx) => warpDoor(fx, "out") });
+// วงวาร์ปค้างที่ประตู (บอกผู้เล่นว่าตรงนี้เข้าวาร์ปได้): วงเวทหมุน แสงวังวนเต้นช้าๆ ประกายลอยขึ้น ค้างจนกว่าจะ release
+function warpIdle(fx) {
+  const T = textures(), cs = [C("#fff4cf"), C("#ffcf6a"), C("#c06bff")];
+  const ring = fx.add(plane(T.ring, cs[2], 0.01, 0)); ring.position.z = 0.012;
+  const sig = fx.add(plane(T.sigil, cs[2], 0.01, 0)); sig.position.z = 0.014;
+  const sig2 = fx.add(plane(T.sigil, cs[1], 0.01, 0)); sig2.position.z = 0.016;
+  const core = fx.add(plane(T.glow, cs[1], 0.01, 0)); core.position.z = 0.018;
+  const halo = fx.add(plane(T.glow, cs[2], 0.01, 0)); halo.position.z = 0.01;
+  const motes = fx.particles(260), swirl = fx.particles(200);
+  const E = () => (fx.endAt != null ? fx.endAt : Infinity);
+  let acc = 0, last = 0;
+  return {
+    get duration() { return E() + 0.6; },
+    update(t) {
+      const k = easeOut(seg(t, 0, 0.6)) * (1 - seg(t, E(), E() + 0.5));
+      const p = 0.5 + 0.5 * Math.sin(t * 2.2);
+      ring.scale.setScalar(0.5 * k); ring.material.opacity = (0.55 + 0.25 * p) * k;
+      sig.scale.setScalar(0.46 * k); sig.rotation.z = t * 0.8; sig.material.opacity = 0.6 * k;
+      sig2.scale.setScalar(0.3 * k); sig2.rotation.z = -t * 1.4; sig2.material.opacity = 0.5 * k;
+      core.scale.setScalar((0.22 + 0.05 * p) * k); core.material.opacity = (0.45 + 0.3 * p) * k;
+      halo.scale.setScalar(0.75 * k); halo.material.opacity = 0.22 * k;
+      const dt = Math.min(0.1, t - last); last = t; acc += dt;
+      if (k > 0.3 && E() === Infinity) while (acc > 0.06) {
+        acc -= 0.06;
+        const a = rand(0, TAU), r = rand(0.15, 0.42);
+        motes.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.03, vz: rand(0.2, 0.5), vy: rand(0.05, 0.2), ttl: rand(0.8, 1.4), size: rand(0.025, 0.05), size1: 0, color: Math.random() < 0.5 ? cs[1] : cs[2] });
+        const b = rand(0, TAU); swirl.emit({ x: Math.cos(b) * 0.45, y: Math.sin(b) * 0.45, z: 0.02, vx: -Math.cos(b) * 0.7 - Math.sin(b) * 0.5, vy: -Math.sin(b) * 0.7 + Math.cos(b) * 0.5, ttl: 0.55, size: 0.035, size1: 0.01, color: cs[0], alpha: 0.8 });
+      }
+    },
+  };
+}
+Object.assign(SPELL_FX, { warpdoor_in: (fx) => warpDoor(fx, "in"), warpdoor_out: (fx) => warpDoor(fx, "out"), warp_idle: (fx) => warpIdle(fx) });
 
 // ===================== Spell FX · สัญลักษณ์ลายเส้นนีออนตามบริบทเวท =====================
 // สัญลักษณ์ทุกตัววาดเองในกล่อง 100×100 (คำสั่งแบบ SVG ย่อ: M L Q C Z และ O = วงกลม cx cy r)
