@@ -1,4 +1,4 @@
-import OBR from "@owlbear-rodeo/sdk";
+import OBR, { buildShape } from "@owlbear-rodeo/sdk";
 import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, isDoor } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
@@ -9,10 +9,13 @@ async function jump(p) {
   const [w, h, s] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.viewport.getScale()]);
   OBR.viewport.animateTo({ position: { x: -p.x * s + w / 2, y: -p.y * s + h / 2 }, scale: s });
 }
-function render() {
+let lastSig = "";
+function render(force) {
+  const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible]).sort());
+  if (!force && sig === lastSig) return;
   const ae = document.activeElement;
   if (dragging || (ae && ae.classList && ae.classList.contains("name"))) { pending = true; return; }
-  pending = false;
+  pending = false; lastSig = sig;
   const pairs = {};
   for (const d of doors) (pairs[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
   const keys = Object.keys(pairs).sort((a, b) => (pairs[a].A || pairs[a].B).metadata[META].name.localeCompare((pairs[b].A || pairs[b].B).metadata[META].name, "th", { numeric: true }));
@@ -25,15 +28,22 @@ function render() {
       <div class="row2"><button class="btn" data-both="-1" type="button">－ ทั้งคู่</button><button class="btn" data-both="1" type="button">＋ ทั้งคู่</button><button class="btn warn" data-del type="button">ลบ</button></div>
       ${ok ? "" : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางประตูคู่ใหม่" แล้วคลิกต่ออีกจุด หรือกดลบ</span>`}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางประตูคู่ใหม่"</div>`;
-  const setScale = (ids, fn) => OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = Math.max(0.25, Math.min(4, fn(Math.abs(it.scale.x)))); it.scale = { x: v, y: v }; it.locked = false; } }).then(() => OBR.notification.show("ปรับขนาดประตูแล้ว", "SUCCESS")).catch((e) => OBR.notification.show("ปรับขนาดไม่ได้: " + (e && e.message || e), "ERROR"));
+  const setScale = (ids, fn) => {
+    let done = false;
+    setTimeout(() => { if (!done) OBR.notification.show("Owlbear ไม่ตอบสนองการปรับขนาด · ลองกด 🔧 สร้างจุดประตูใหม่", "WARNING"); }, 4000);
+    return OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = Math.max(0.25, Math.min(4, fn(Math.abs(it.scale.x)))); it.scale = { x: v, y: v }; it.locked = false; } })
+      .then(() => { done = true; OBR.notification.show("ปรับขนาดประตูแล้ว", "SUCCESS"); })
+      .catch((e) => { done = true; OBR.notification.show("ปรับขนาดไม่ได้: " + (e && e.message || e), "ERROR"); });
+  };
   $("list").querySelectorAll(".pair").forEach((el) => {
     const p = pairs[el.dataset.pair];
     el.querySelectorAll(".side").forEach((row) => {
       const d = p[row.dataset.side], range = row.querySelector("input"), pct = row.querySelector(".pct");
       row.querySelector("[data-pick]").addEventListener("click", async () => {
-        await jump(d.position);
-        try { await OBR.tool.activateTool("rodeo.owlbear.tool/move"); } catch { /* ignore */ }
-        try { await OBR.player.select([d.id]); } catch { /* ignore */ }
+        jump(d.position).catch(() => {});
+        OBR.tool.activateTool("rodeo.owlbear.tool/move").catch(() => {});
+        try { await OBR.player.select([d.id], true); OBR.notification.show(`เลือกประตูฝั่ง ${row.dataset.side === "A" ? 1 : 2} แล้ว · ลากมุมกรอบเพื่อย่อ/ขยาย`, "INFO"); }
+        catch (e) { OBR.notification.show("เลือกประตูไม่ได้: " + (e && e.message || e) + " · ลองกด 🔧 สร้างจุดประตูใหม่", "ERROR"); }
       });
       row.querySelectorAll("[data-sz]").forEach((b) => b.addEventListener("click", () => setScale([d.id], (v) => v * (b.dataset.sz === "1" ? 1.2 : 1 / 1.2))));
       range.addEventListener("pointerdown", () => (dragging = true));
@@ -49,8 +59,28 @@ function render() {
   });
   $("show").checked = doors.length > 0 && doors.every((d) => d.visible);
 }
-document.addEventListener("pointerup", () => { if (dragging) { dragging = false; } if (pending) setTimeout(render, 50); });
-document.addEventListener("focusout", () => { if (pending) setTimeout(render, 50); });
+document.addEventListener("pointerup", () => { if (dragging) { dragging = false; } if (pending) setTimeout(() => render(true), 50); });
+document.addEventListener("focusout", () => { if (pending) setTimeout(() => render(true), 50); });
+$("rebuild").addEventListener("click", async () => {
+  if (!doors.length) return;
+  OBR.notification.show("กำลังสร้างจุดประตูใหม่…", "INFO");
+  try {
+    const all = await OBR.scene.items.getItems();
+    const dpi = await OBR.scene.grid.getDpi();
+    const fresh = doors.map((d) => {
+      const m = d.metadata[META], s = Math.abs((d.scale && d.scale.x) || 1), w = (d.width || dpi * 0.9) * s;
+      const parent = d.attachedTo && all.find((i) => i.id === d.attachedTo);
+      return buildShape().shapeType("CIRCLE").width(w).height(w).position(d.position)
+        .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
+        .layer("PROP").locked(false).visible(d.visible).name(d.name || `🚪 ${m.name}`)
+        .attachedTo(parent ? parent.id : undefined).disableAttachmentBehavior(["LOCKED"])
+        .metadata({ [META]: { ...m } }).build();
+    });
+    await OBR.scene.items.deleteItems(doors.map((d) => d.id));
+    await OBR.scene.items.addItems(fresh);
+    OBR.notification.show(`สร้างจุดประตูใหม่ ${fresh.length} จุดแล้ว`, "SUCCESS");
+  } catch (e) { OBR.notification.show("สร้างใหม่ไม่ได้: " + (e && e.message || e), "ERROR"); }
+});
 $("place").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, MODE); });
 $("move").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, MOVE); });
 $("nav").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, NAV); });
