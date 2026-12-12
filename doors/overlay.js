@@ -14,6 +14,7 @@ OBR.onReady(async () => {
   let dpi = await OBR.scene.grid.getDpi().catch(() => 150);
   OBR.scene.grid.onChange((g) => { dpi = g.dpi || dpi; });
   const pos = new Map();   // doorId → {x,y}
+  const size = new Map();  // doorId → อัตราส่วนขนาด (1 = 0.9 ช่อง)
   const live = new Map();  // doorId → handle
   let show = true;
   const sync = (items) => {
@@ -21,11 +22,11 @@ OBR.onReady(async () => {
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
     const want = new Set();
-    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length >= 2) { want.add(d.id); if (!pos.has(d.id)) pos.set(d.id, { x: d.position.x, y: d.position.y }); }
+    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length >= 2) { want.add(d.id); if (!pos.has(d.id)) pos.set(d.id, { x: d.position.x, y: d.position.y }); size.set(d.id, Math.max(0.25, Math.min(4, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / (dpi * 0.9)))); }
     // ใช้จุดกลางของกรอบจริงบนแผนที่ (แม่นแม้จุดประตูถูกผูกกับภาพ)
     if (want.size) OBR.scene.items.getItems([...want]).then(async (list) => { for (const d of list) { try { const b = await OBR.scene.items.getItemBounds([d.id]); pos.set(d.id, { x: b.center.x, y: b.center.y }); } catch { pos.set(d.id, { x: d.position.x, y: d.position.y }); } } }).catch(() => {});
     for (const id of want) if (!live.has(id)) {
-      live.set(id, stage.cast({ spell: "warp_idle", sx: 0, sy: 0, rpx: 1, persist: true, follow: () => { const p = pos.get(id); return view.ok && p ? { sx: p.x * view.s + view.x, sy: p.y * view.s + view.y, rpx: dpi * view.s } : null; } }));
+      live.set(id, stage.cast({ spell: "warp_idle", sx: 0, sy: 0, rpx: 1, persist: true, follow: () => { const p = pos.get(id); return view.ok && p ? { sx: p.x * view.s + view.x, sy: p.y * view.s + view.y, rpx: dpi * view.s * (size.get(id) || 1) } : null; } }));
     }
     for (const [id, h] of live) if (!want.has(id)) { h && h.release(); live.delete(id); }
   };

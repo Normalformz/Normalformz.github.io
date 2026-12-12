@@ -16,12 +16,16 @@ function render() {
   $("list").innerHTML = keys.length ? keys.map((k) => {
     const p = pairs[k], any = p.A || p.B, ok = p.A && p.B;
     return `<div class="pair" data-pair="${k}"><input value="${esc(any.metadata[META].name)}" maxlength="40" />
-      <div class="row2">${p.A ? `<button class="btn" data-go="A" type="button">👁 ฝั่ง 1</button>` : ""}${p.B ? `<button class="btn" data-go="B" type="button">👁 ฝั่ง 2</button>` : ""}<button class="btn warn" data-del type="button">ลบ</button></div>
+      <div class="row2">${p.A ? `<button class="btn" data-go="A" type="button">👁 ฝั่ง 1</button>` : ""}${p.B ? `<button class="btn" data-go="B" type="button">👁 ฝั่ง 2</button>` : ""}<button class="btn" data-size="-1" title="เล็กลง" type="button">－</button><button class="btn" data-size="1" title="ใหญ่ขึ้น" type="button">＋</button><button class="btn warn" data-del type="button">ลบ</button></div>
       ${ok ? "" : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางประตูคู่ใหม่" แล้วคลิกต่ออีกจุด หรือกดลบ</span>`}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางประตูคู่ใหม่"</div>`;
   $("list").querySelectorAll(".pair").forEach((el) => {
     const p = pairs[el.dataset.pair];
     el.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => jump(p[b.dataset.go].position)));
+    el.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => {
+      const f = b.dataset.size === "1" ? 1.2 : 1 / 1.2;
+      OBR.scene.items.updateItems([p.A, p.B].filter(Boolean).map((d) => d.id), (list) => { for (const it of list) { const s = Math.max(0.25, Math.min(4, Math.abs(it.scale.x) * f)); it.scale = { x: s, y: s }; } });
+    }));
     el.querySelector("[data-del]").addEventListener("click", () => OBR.scene.items.deleteItems([...[p.A, p.B].filter(Boolean).map((d) => d.id), ...labels.filter((l) => l.metadata[LABEL].pair === el.dataset.pair).map((l) => l.id)]));
     el.querySelector("input").addEventListener("change", (e) => {
       const name = e.target.value.trim() || "ประตู";

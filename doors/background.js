@@ -37,7 +37,7 @@ function doorShape(p, pair, side, name, mapId) {
   const d = dpi * 0.9;
   return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
     .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
-    .layer("PROP").locked(true).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
+    .layer("PROP").locked(false).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
     .attachedTo(mapId || undefined)
     .metadata({ [META]: { pair, side, name } }).build();
 }
@@ -76,7 +76,9 @@ async function freeSpot(target, tokenId, chars) {
   return target;
 }
 // รัศมีจุดประตู (GM ขยายจุดให้คลุมทั้งบ้านได้)
-const doorR = (d) => Math.max(dpi * 0.55, ((d.width || dpi) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
+// ขนาดจุดประตู (GM ลากย่อ/ขยายได้): รัศมีจริง และอัตราส่วนเทียบขนาดตั้งต้น 0.9 ช่อง (ใช้ย่อขยายเอฟเฟกต์)
+const doorR = (d) => Math.max(dpi * 0.15, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
+const doorK = (d) => Math.max(0.25, Math.min(4, (2 * doorR(d)) / (dpi * 0.9)));
 let doorsNow = [];
 let busy = false;
 // หน้าต่างวงวาร์ปค้างที่ประตู: เปิดเมื่อมีประตูในซีน ปิดเมื่อไม่มี
@@ -115,14 +117,14 @@ async function onItems(items) {
     const plan = [];
     for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
-    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: m.from.position, name: m.from.metadata[META].name }, { destination: "ALL" });
+    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: m.from.position, k: doorK(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
     // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
     await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
-      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, k: doorK(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
   } finally { busy = false; }
   function other(m) { return m.to.position; }
@@ -162,17 +164,17 @@ async function attachAll() {
   OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
 }
 // ประตูวาร์ปเคลื่อนไหว: ใช้หน้าต่างเอฟเฟกต์โปร่งใสเต็มจอ (/fx.html เดียวกับ Attack FX) ตามตำแหน่งบนแผนที่แม้เลื่อน/ซูมจอ
-function doorFx(at, mode) {
-  const cast = { id: uid(), spell: mode === "out" ? "warpdoor_out" : "warpdoor_in", x: at.x, y: at.y, r: dpi, top: true };
+function doorFx(at, mode, k = 1) {
+  const cast = { id: uid(), spell: mode === "out" ? "warpdoor_out" : "warpdoor_in", x: at.x, y: at.y, r: dpi * (k || 1), top: true };
   OBR.modal.open({ id: `th.invoker-fx/fx-${cast.id}`, url: "/fx.html?c=" + encodeURIComponent(JSON.stringify(cast)), fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true })
     .catch(() => portalFx(at, mode === "out"));
 }
 function onFx(msg) {
   const d = msg.data || {};
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
-  if (d.kind === "open") doorFx(d.door || d.at, "in");
+  if (d.kind === "open") doorFx(d.door || d.at, "in", d.k);
   if (d.kind === "arrive") {
-    doorFx(d.door, "out");
+    doorFx(d.door, "out", d.k);
     const mine = role !== "GM" ? d.owner === me || d.mover === me : d.owner === me && d.mover === me;
     if (mine) follow(d.at);
   }
@@ -183,13 +185,13 @@ const otherSide = (d) => doorsNow.find((x) => x.id !== d.id && x.metadata[META].
 async function goTo(door) {
   const to = otherSide(door);
   if (!to) { OBR.notification.show("ประตูนี้ยังไม่ได้เชื่อมอีกฝั่ง", "WARNING"); return; }
-  doorFx(door.position, "in");
+  doorFx(door.position, "in", doorK(door));
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
   try {
     const best = await mapAt(to.position);
     if (best) await OBR.viewport.animateToBounds(best.b); else await follow(to.position);
   } catch { follow(to.position); }
-  setTimeout(() => doorFx(to.position, "out"), 350);
+  setTimeout(() => doorFx(to.position, "out", doorK(to)), 350);
 }
 let lastSel = "";
 async function onPlayer(p) {
@@ -197,11 +199,7 @@ async function onPlayer(p) {
   const sel = p.selection || [];
   const key = sel.join(",");
   if (key === lastSel) return; lastSel = key;
-  if (sel.length !== 1) return;
-  const d = doorsNow.find((x) => x.id === sel[0]);
-  if (!d) return;
-  OBR.player.deselect([d.id]).catch(() => {});
-  goTo(d);
+  // เลือกจุดประตูได้ตามปกติ (ลากย้าย/ย่อขยายด้วยเครื่องมือปกติของ Owlbear) · ไปอีกฝั่งใช้โหมดเดินทางหรือคลิกขวา
 }
 
 // ---------- เริ่ม ----------
@@ -220,6 +218,9 @@ OBR.onReady(async () => {
     // เอาป้ายชื่อเหนือประตูที่เคยสร้างไว้ออก (ผู้ใช้ไม่อยากให้มีป้าย)
     const oldLabels = items.filter((i) => i.metadata && i.metadata[LABEL]);
     if (oldLabels.length && role === "GM" && amHandler()) OBR.scene.items.deleteItems(oldLabels.map((i) => i.id)).catch(() => {});
+    // ปลดล็อกจุดประตูเก่า ให้ GM ลากย้าย/ย่อขยายได้อิสระ
+    const lockedDoors = doorsNow.filter((d) => d.locked);
+    if (lockedDoors.length && role === "GM" && amHandler()) OBR.scene.items.updateItems(lockedDoors.map((d) => d.id), (l) => { for (const it of l) it.locked = false; }).catch(() => {});
   };
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));
