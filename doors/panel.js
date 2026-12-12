@@ -9,6 +9,16 @@ async function jump(p) {
   const [w, h, s] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.viewport.getScale()]);
   OBR.viewport.animateTo({ position: { x: -p.x * s + w / 2, y: -p.y * s + h / 2 }, scale: s });
 }
+// จุดประตูใหม่ที่เหมือนตัวเดิม (ขนาด ตำแหน่ง ชื่อ คู่ การผูก) แต่ไม่ติดล็อก
+function shapeLike(d, all) {
+  const m = d.metadata[META], s = Math.abs((d.scale && d.scale.x) || 1), w = d.width || 135;
+  const parent = d.attachedTo && (!all || all.some((i) => i.id === d.attachedTo)) ? d.attachedTo : undefined;
+  return buildShape().shapeType("CIRCLE").width(w).height(w).position(d.position).scale({ x: s, y: s })
+    .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
+    .layer("PROP").locked(false).visible(d.visible).name(d.name || `🚪 ${m.name}`)
+    .attachedTo(parent).disableAttachmentBehavior(["LOCKED"])
+    .metadata({ [META]: { ...m } }).build();
+}
 let lastSig = "";
 function render(force) {
   const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible]).sort());
@@ -22,18 +32,27 @@ function render(force) {
   $("list").innerHTML = keys.length ? keys.map((k) => {
     const p = pairs[k], any = p.A || p.B, ok = p.A && p.B;
     const side = (sd) => { const d = p[sd]; if (!d) return ""; const pct = Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100);
-      return `<div class="side" data-side="${sd}"><b>ฝั่ง ${sd === "A" ? 1 : 2}</b><button class="btn sm" data-pick type="button" title="ไปที่ประตูและเลือกไว้ ลากมุมย่อ/ขยายหรือลากย้ายได้ทันที">🎯 เลือก</button><button class="btn sm" data-sz="-1" type="button">－</button><input type="range" min="25" max="400" step="5" value="${pct}" /><span class="pct">${pct}%</span><button class="btn sm" data-sz="1" type="button">＋</button></div>`; };
+      return `<div class="side" data-side="${sd}"><b>ฝั่ง ${sd === "A" ? 1 : 2}</b><button class="btn sm" data-pick type="button" title="ไปที่ประตูและเลือกไว้ ลากมุมย่อ/ขยายหรือลากย้ายได้ทันที">🎯 เลือก</button><button class="btn sm" data-mv type="button" title="ย้ายประตูฝั่งนี้: กดแล้วคลิกจุดใหม่บนแผนที่">↔️</button><button class="btn sm" data-sz="-1" type="button">－</button><input type="range" min="25" max="400" step="5" value="${pct}" /><span class="pct">${pct}%</span><button class="btn sm" data-sz="1" type="button">＋</button></div>`; };
     return `<div class="pair" data-pair="${k}"><input class="name" value="${esc(any.metadata[META].name)}" maxlength="40" />
       ${side("A")}${side("B")}
       <div class="row2"><button class="btn" data-both="-1" type="button">－ ทั้งคู่</button><button class="btn" data-both="1" type="button">＋ ทั้งคู่</button><button class="btn warn" data-del type="button">ลบ</button></div>
       ${ok ? "" : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางประตูคู่ใหม่" แล้วคลิกต่ออีกจุด หรือกดลบ</span>`}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางประตูคู่ใหม่"</div>`;
-  const setScale = (ids, fn) => {
-    let done = false;
-    setTimeout(() => { if (!done) OBR.notification.show("Owlbear ไม่ตอบสนองการปรับขนาด · ลองกด 🔧 สร้างจุดประตูใหม่", "WARNING"); }, 4000);
-    return OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = Math.max(0.25, Math.min(4, fn(Math.abs(it.scale.x)))); it.scale = { x: v, y: v }; it.locked = false; } })
-      .then(() => { done = true; OBR.notification.show("ปรับขนาดประตูแล้ว", "SUCCESS"); })
-      .catch((e) => { done = true; OBR.notification.show("ปรับขนาดไม่ได้: " + (e && e.message || e), "ERROR"); });
+  const setScale = async (ids, fn) => {
+    const before = new Map(doors.filter((d) => ids.includes(d.id)).map((d) => [d.id, d]));
+    const want = new Map([...before].map(([id, d]) => [id, Math.max(0.25, Math.min(4, fn(Math.abs((d.scale && d.scale.x) || 1))))]));
+    try {
+      await Promise.race([OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = want.get(it.id); it.scale = { x: v, y: v }; it.locked = false; } }), new Promise((r) => setTimeout(r, 2500))]);
+      await new Promise((r) => setTimeout(r, 300));
+      const now = await OBR.scene.items.getItems(ids);
+      const bad = [...before.values()].filter((d) => { const n = now.find((x) => x.id === d.id); return !n || Math.abs(Math.abs(n.scale.x) - want.get(d.id)) > 0.01; });
+      if (bad.length) { // Owlbear ไม่ยอมแก้ไอเท็มเดิม → สร้างจุดประตูใหม่ด้วยขนาดใหม่
+        const fresh = bad.map((d) => { const it = shapeLike(d); it.scale = { x: want.get(d.id), y: want.get(d.id) }; return it; });
+        await OBR.scene.items.deleteItems(bad.map((d) => d.id));
+        await OBR.scene.items.addItems(fresh);
+      }
+      OBR.notification.show("ปรับขนาดประตูแล้ว", "SUCCESS");
+    } catch (e) { OBR.notification.show("ปรับขนาดไม่ได้: " + (e && e.message || e), "ERROR"); }
   };
   $("list").querySelectorAll(".pair").forEach((el) => {
     const p = pairs[el.dataset.pair];
@@ -45,6 +64,7 @@ function render(force) {
         try { await OBR.player.select([d.id], true); OBR.notification.show(`เลือกประตูฝั่ง ${row.dataset.side === "A" ? 1 : 2} แล้ว · ลากมุมกรอบเพื่อย่อ/ขยาย`, "INFO"); }
         catch (e) { OBR.notification.show("เลือกประตูไม่ได้: " + (e && e.message || e) + " · ลองกด 🔧 สร้างจุดประตูใหม่", "ERROR"); }
       });
+      row.querySelector("[data-mv]").addEventListener("click", () => { jump(d.position).catch(() => {}); OBR.broadcast.sendMessage(FX_CH, { kind: "pick", id: d.id }, { destination: "LOCAL" }); });
       row.querySelectorAll("[data-sz]").forEach((b) => b.addEventListener("click", () => setScale([d.id], (v) => v * (b.dataset.sz === "1" ? 1.2 : 1 / 1.2))));
       range.addEventListener("pointerdown", () => (dragging = true));
       range.addEventListener("input", () => { pct.textContent = range.value + "%"; });
@@ -67,15 +87,7 @@ $("rebuild").addEventListener("click", async () => {
   try {
     const all = await OBR.scene.items.getItems();
     const dpi = await OBR.scene.grid.getDpi();
-    const fresh = doors.map((d) => {
-      const m = d.metadata[META], s = Math.abs((d.scale && d.scale.x) || 1), w = (d.width || dpi * 0.9) * s;
-      const parent = d.attachedTo && all.find((i) => i.id === d.attachedTo);
-      return buildShape().shapeType("CIRCLE").width(w).height(w).position(d.position)
-        .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
-        .layer("PROP").locked(false).visible(d.visible).name(d.name || `🚪 ${m.name}`)
-        .attachedTo(parent ? parent.id : undefined).disableAttachmentBehavior(["LOCKED"])
-        .metadata({ [META]: { ...m } }).build();
-    });
+    const fresh = doors.map((d) => shapeLike(d, all));
     await OBR.scene.items.deleteItems(doors.map((d) => d.id));
     await OBR.scene.items.addItems(fresh);
     OBR.notification.show(`สร้างจุดประตูใหม่ ${fresh.length} จุดแล้ว`, "SUCCESS");

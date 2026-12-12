@@ -177,6 +177,12 @@ function doorFx(at, mode, k = 1) {
 }
 function onFx(msg) {
   const d = msg.data || {};
+  if (d.kind === "pick" && role === "GM") {
+    picked = d.id; pickKeep = true;
+    OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MOVE)).then(() => { picked = d.id; }).catch(() => {});
+    OBR.notification.show("คลิกจุดใหม่บนแผนที่ที่จะย้ายประตูไป", "INFO");
+    return;
+  }
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
   if (d.kind === "open") doorFx(d.door || d.at, "in", d.k);
   if (d.kind === "arrive") {
@@ -260,11 +266,20 @@ async function setupTools() {
   await OBR.tool.createMode({
     id: MOVE, icons: [{ icon: "/doors/move.svg", label: "ย้ายประตู: คลิกประตู แล้วคลิกจุดใหม่", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "move" }],
     onToolClick(_ctx, ev) { moveClick(ev.pointerPosition).catch((e) => OBR.notification.show("ย้ายประตูไม่ได้: " + (e && e.message || e), "ERROR")); return false; },
-    onDeactivate() { picked = null; },
+    onDeactivate() { setTimeout(() => { if (!pickKeep) picked = null; pickKeep = false; }, 0); },
   });
 }
+// สร้างจุดประตูใหม่แทนตัวเดิม (ใช้เมื่อแก้ไอเท็มเดิมไม่ได้) · คงขนาด ชื่อ คู่ การแสดง
+async function recreateDoor(d, o = {}) {
+  const m = d.metadata[META], s = Math.abs((d.scale && d.scale.x) || 1);
+  const it = doorShape(o.position || d.position, m.pair, m.side, m.name, o.mapId !== undefined ? o.mapId : d.attachedTo);
+  it.scale = { x: o.scale || s, y: o.scale || s }; it.visible = d.visible;
+  await OBR.scene.items.deleteItems([d.id]);
+  await OBR.scene.items.addItems([it]);
+  return it;
+}
 // ---------- ย้ายประตู (GM): คลิกประตูเพื่อเลือก แล้วคลิกจุดใหม่ ----------
-let picked = null;
+let picked = null, pickKeep = false;
 const doorAt = (p) => doorsNow.filter((x) => dist(x.position, p) < doorR(x)).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
 const sideTxt = (d) => (d.metadata[META].side === "A" ? "ฝั่ง 1" : "ฝั่ง 2");
 async function moveClick(pos) {
@@ -280,7 +295,15 @@ async function moveClick(pos) {
   if (hit && hit.id === picked) { OBR.notification.show("คลิกจุดใหม่ที่ว่างอยู่ (คลิกประตูเดิมซ้ำ = ยังไม่ย้าย)", "INFO"); return; }
   const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
   const mp = await mapAt(p);
-  await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mp ? mp.m.id : undefined; it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
+  const mid = mp ? mp.m.id : undefined;
+  let ok = false;
+  try {
+    await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mid; it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
+    await new Promise((r) => setTimeout(r, 300));
+    const [now] = await OBR.scene.items.getItems([d.id]);
+    ok = !!now && dist(now.position, p) < 1;
+  } catch { ok = false; }
+  if (!ok) await recreateDoor(d, { position: p, mapId: mid }); // Owlbear ไม่ยอมแก้ไอเท็มเดิม → สร้างจุดประตูใหม่แทน
   // ป้ายชื่อ (แนบกับประตู) ย้ายตามไปด้วย
   const labels = await OBR.scene.items.getItems((i) => i.metadata && i.metadata[LABEL] && i.attachedTo === d.id);
   if (labels.length) await OBR.scene.items.updateItems(labels.map((l) => l.id), (l) => { for (const it of l) it.position = { x: p.x, y: p.y - dpi * 0.6 }; });
