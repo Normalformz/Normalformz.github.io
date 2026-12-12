@@ -2,8 +2,8 @@
 // · GM: เครื่องมือ "วางประตู" คลิก 2 จุด = ประตู 1 คู่ (เชื่อมไปกลับ)
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
-import OBR, { buildShape, buildImage } from "@owlbear-rodeo/sdk";
-import { META, FX_CH, TOOL, MODE, isDoor, dist } from "./shared.js";
+import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
+import { META, LABEL, FX_CH, TOOL, MODE, isDoor, dist } from "./shared.js";
 
 let me = "", role = "PLAYER", dpi = 150;
 const prev = new Map();          // tokenId -> {x,y} ตำแหน่งล่าสุดที่เห็น
@@ -21,19 +21,24 @@ function doorShape(p, pair, side, name) {
   return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
     .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(true).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
-    .plainText(`${name} · ${side === "A" ? "1" : "2"}`)
     .metadata({ [META]: { pair, side, name } }).build();
+}
+// ป้ายชื่อเหนือจุดประตู (GM เห็นเท่านั้น) ติดไปกับจุดประตู
+function doorLabel(door, name, side) {
+  return buildLabel().plainText(`🚪 ${name} · ${side === "A" ? "1" : "2"}`).position({ x: door.position.x, y: door.position.y - dpi * 0.6 })
+    .attachedTo(door.id).layer("TEXT").locked(true).visible(false).disableHit(true).pointerHeight(0)
+    .metadata({ [LABEL]: { pair: door.metadata[META].pair, side } }).build();
 }
 async function placeDoor(pos) {
   const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
   if (!pending) {
     const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name);
-    await OBR.scene.items.addItems([it]);
+    await OBR.scene.items.addItems([it, doorLabel(it, name, "A")]);
     pending = { pair, name, id: it.id };
     OBR.notification.show(`วาง "${name}" ฝั่งแรกแล้ว · คลิกอีกจุดเพื่อวางฝั่งที่สอง (เช่น ประตูในบ้าน)`, "INFO");
   } else {
     const it = doorShape(p, pending.pair, "B", pending.name);
-    await OBR.scene.items.addItems([it]);
+    await OBR.scene.items.addItems([it, doorLabel(it, pending.name, "B")]);
     OBR.notification.show(`เชื่อม "${pending.name}" เรียบร้อย · ลากตัวละครทับจุดประตูเพื่อวาร์ป`, "SUCCESS");
     pending = null;
   }
@@ -131,7 +136,7 @@ OBR.onReady(async () => {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/doors/icon.svg", label: "วางประตูเชื่อมบ้าน", filter: { roles: ["GM"] } }], defaultMode: MODE });
   await OBR.tool.createMode({
     id: MODE, icons: [{ icon: "/doors/icon.svg", label: "คลิก 2 จุด = ประตู 1 คู่", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "crosshair" }],
-    onToolClick(_ctx, ev) { placeDoor(ev.pointerPosition); return false; },
+    onToolClick(_ctx, ev) { placeDoor(ev.pointerPosition).catch((e) => { console.error(e); OBR.notification.show("วางประตูไม่ได้: " + (e && e.message || e), "ERROR"); }); return false; },
     onDeactivate() { if (pending) OBR.notification.show("ยังวางประตูฝั่งที่สองไม่เสร็จ · กลับมาคลิกต่อได้", "WARNING"); },
   });
   const start = async (ready) => {

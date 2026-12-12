@@ -1,9 +1,9 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, isDoor } from "./shared.js";
+import { META, LABEL, TOOL, isDoor } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let doors = [];
+let doors = [], labels = [];
 
 async function jump(p) {
   const [w, h, s] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.viewport.getScale()]);
@@ -22,23 +22,26 @@ function render() {
   $("list").querySelectorAll(".pair").forEach((el) => {
     const p = pairs[el.dataset.pair];
     el.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => jump(p[b.dataset.go].position)));
-    el.querySelector("[data-del]").addEventListener("click", () => OBR.scene.items.deleteItems([p.A, p.B].filter(Boolean).map((d) => d.id)));
+    el.querySelector("[data-del]").addEventListener("click", () => OBR.scene.items.deleteItems([...[p.A, p.B].filter(Boolean).map((d) => d.id), ...labels.filter((l) => l.metadata[LABEL].pair === el.dataset.pair).map((l) => l.id)]));
     el.querySelector("input").addEventListener("change", (e) => {
       const name = e.target.value.trim() || "ประตู";
-      OBR.scene.items.updateItems([p.A, p.B].filter(Boolean).map((d) => d.id), (list) => { for (const it of list) { const m = it.metadata[META]; m.name = name; it.name = `🚪 ${name} (${m.side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`; if (it.text) it.text.plainText = `${name} · ${m.side === "A" ? "1" : "2"}`; } });
+      OBR.scene.items.updateItems([p.A, p.B].filter(Boolean).map((d) => d.id), (list) => { for (const it of list) { const m = it.metadata[META]; m.name = name; it.name = `🚪 ${name} (${m.side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`; } });
+      const ls = labels.filter((l) => l.metadata[LABEL].pair === el.dataset.pair);
+      if (ls.length) OBR.scene.items.updateItems(ls.map((l) => l.id), (list) => { for (const it of list) it.text.plainText = `🚪 ${name} · ${it.metadata[LABEL].side === "A" ? "1" : "2"}`; });
     });
   });
   $("show").checked = doors.length > 0 && doors.every((d) => d.visible);
 }
 $("place").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); });
-$("show").addEventListener("change", (e) => OBR.scene.items.updateItems(doors.map((d) => d.id), (l) => { for (const it of l) it.visible = e.target.checked; }));
+$("show").addEventListener("change", (e) => OBR.scene.items.updateItems([...doors, ...labels].map((d) => d.id), (l) => { for (const it of l) it.visible = e.target.checked; }));
 
 OBR.onReady(async () => {
   const gm = (await OBR.player.getRole()) === "GM";
   $(gm ? "gm" : "player").classList.remove("hide");
   if (!gm) return;
-  const load = async (ready) => { doors = ready ? await OBR.scene.items.getItems(isDoor) : []; render(); };
+  const isLabel = (i) => !!(i.metadata && i.metadata[LABEL]);
+  const load = async (ready) => { const all = ready ? await OBR.scene.items.getItems() : []; doors = all.filter(isDoor); labels = all.filter(isLabel); render(); };
   OBR.scene.onReadyChange(load);
-  OBR.scene.items.onChange((items) => { doors = items.filter(isDoor); render(); });
+  OBR.scene.items.onChange((items) => { doors = items.filter(isDoor); labels = items.filter(isLabel); render(); });
   load(await OBR.scene.isReady().catch(() => false));
 });
