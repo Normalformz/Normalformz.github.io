@@ -32,12 +32,11 @@ function render(force) {
   $("list").innerHTML = keys.length ? keys.map((k) => {
     const p = pairs[k], any = p.A || p.B, ok = p.A && p.B;
     const side = (sd) => { const d = p[sd]; if (!d) return ""; const pct = Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100);
-      return `<div class="side" data-side="${sd}"><b>ฝั่ง ${sd === "A" ? 1 : 2}</b><button class="btn sm" data-pick type="button" title="ไปที่ประตูและเลือกไว้ ลากมุมย่อ/ขยายหรือลากย้ายได้ทันที">🎯 เลือก</button><button class="btn sm" data-mv type="button" title="ย้ายประตูฝั่งนี้: กดแล้วคลิกจุดใหม่บนแผนที่">↔️</button><button class="btn sm" data-sz="-1" type="button">－</button><input type="range" min="25" max="400" step="5" value="${pct}" /><span class="pct">${pct}%</span><button class="btn sm" data-sz="1" type="button">＋</button></div>`; };
-    return `<div class="pair" data-pair="${k}"><input class="name" value="${esc(any.metadata[META].name)}" maxlength="40" />
+      return `<div class="side" data-side="${sd}"><span class="lbl"><i class="dot ${sd}"></i>ฝั่ง ${sd === "A" ? 1 : 2}</span><button class="ico" data-pick type="button" title="ไปที่ประตูและเลือกไว้">🎯</button><button class="ico" data-mv type="button" title="ย้าย: ลากหรือคลิกจุดใหม่บนแผนที่">✥</button><input type="range" min="25" max="400" step="5" value="${pct}" title="ขนาด" /><span class="pct">${pct}%</span></div>`; };
+    return `<div class="pair" data-pair="${k}"><div class="head"><input class="name" value="${esc(any.metadata[META].name)}" maxlength="40" /><button class="ico warn" data-del type="button" title="ลบประตูคู่นี้">🗑</button></div>
       ${side("A")}${side("B")}
-      <div class="row2"><button class="btn" data-both="-1" type="button">－ ทั้งคู่</button><button class="btn" data-both="1" type="button">＋ ทั้งคู่</button><button class="btn warn" data-del type="button">ลบ</button></div>
-      ${ok ? "" : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางประตูคู่ใหม่" แล้วคลิกต่ออีกจุด หรือกดลบ</span>`}</div>`;
-  }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางประตูคู่ใหม่"</div>`;
+      ${ok ? `<div class="foot"><span class="tag">ขนาดทั้งคู่</span><button class="ico" data-both="-1" type="button" title="เล็กลงทั้ง 2 ฝั่ง">－</button><button class="ico" data-both="1" type="button" title="ใหญ่ขึ้นทั้ง 2 ฝั่ง">＋</button></div>` : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางคู่ใหม่" แล้วคลิกอีกจุด หรือกด 🗑</span>`}</div>`;
+  }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางคู่ใหม่"</div>`;
   const setScale = async (ids, fn) => {
     const before = new Map(doors.filter((d) => ids.includes(d.id)).map((d) => [d.id, d]));
     const want = new Map([...before].map(([id, d]) => [id, Math.max(0.25, Math.min(4, fn(Math.abs((d.scale && d.scale.x) || 1))))]));

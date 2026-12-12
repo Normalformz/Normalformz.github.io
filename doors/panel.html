@@ -8,22 +8,40 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="../ui.css" />
   <style>
-    .list { display: grid; gap: 8px; }
-    .pair { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #15131c; display: grid; gap: 8px; }
-    .pair input { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: #0f0e14; color: var(--text); font: inherit; font-weight: 600; }
-    .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+    html, body { overflow-x: hidden; }
+    body { padding: 12px 12px 16px; }
+    header h1 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; }
+    header h1 small { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .btn { min-height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn:hover, .ico:hover { border-color: var(--accent); }
     .btn.pri { background: #3a2a5a; border-color: var(--accent); }
-    .btn.warn { border-color: #ff6b6b88; color: #ffb4b4; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .modes .btn { padding: 0 4px; }
+    .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    details { font-size: 12px; color: var(--muted); }
+    details summary { cursor: pointer; font-weight: 600; }
+    details ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
+    .sec { margin: 14px 0 6px; font-weight: 600; font-size: 13px; color: var(--muted); }
+    .list { display: grid; gap: 8px; }
+    .pair { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #15131c; display: grid; gap: 6px; min-width: 0; }
+    .head { display: flex; gap: 6px; }
+    .head input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: #0f0e14; color: var(--text); font: inherit; font-weight: 600; }
+    .ico { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+    .ico.warn { border-color: #ff6b6b66; }
+    .side { display: grid; grid-template-columns: 52px 32px 32px 1fr 40px; align-items: center; gap: 6px; }
+    .lbl { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.A { background: #c06bff; } .dot.B { background: #ffb03a; }
+    .side input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+    .pct { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .foot .ico { width: 28px; height: 28px; }
     .tag { font-size: 11.5px; color: var(--muted); }
     .bad { color: #ffb4b4; }
     .empty { color: var(--muted); font-size: 12.5px; padding: 12px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
-    .note { color: var(--muted); font-size: 12px; line-height: 1.55; }
-    .side { display: flex; align-items: center; gap: 6px; }
-    .side b { font-size: 12.5px; min-width: 42px; }
-    .side input[type=range] { flex: 1; min-width: 60px; accent-color: var(--accent); }
-    .pct { font-size: 12px; color: var(--muted); min-width: 38px; text-align: right; }
-    .btn.sm { min-height: 30px; padding: 0 8px; }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 0; }
     .hide { display: none !important; }
   </style>
   <script type="importmap">
@@ -32,19 +50,23 @@
   <script type="module" src="./panel.js"></script>
 </head>
 <body>
-  <header><h1>🚪 Town Doors <span style="font-size:12px;color:var(--muted)">v1.10.1</span></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านที่วางไว้ในซีนเดียวกัน</p></header>
+  <header><h1>🚪 Town Doors <small>v1.11.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
   <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
   <div id="gm" class="hide">
     <div class="panel">
-      <div class="row2"><button class="btn pri" id="nav" type="button">🧭 โหมดเดินทาง</button><button class="btn" id="place" type="button">🚪 วางประตูคู่ใหม่</button><button class="btn" id="move" type="button">↔️ ย้ายประตู</button></div>
-      <p class="note">กดปุ่มนี้ แล้วคลิกบนแผนที่ 2 ครั้ง: ครั้งแรกที่บ้านในแผนที่เมือง ครั้งที่สองที่ประตูในแผนที่ภายในบ้าน<br>• <b>โหมดเดินทาง</b>: คลิกที่บ้าน/จุดประตู จอจะไปโผล่ที่ภาพอีกฝั่งทันที (หรือคลิกขวาที่จุดประตู → ไปยังอีกฝั่ง)<br>• ลากตัวละครทับจุดประตู ตัวละครวาร์ปไปด้วย<br>• <b>ย้ายอิสระ</b>: กด ↔️ ในรายการ (หรือปุ่ม ↔️ ย้ายประตู) แล้ว<b>ลากจุดประตู</b>ไปวางตรงไหนก็ได้ หรือคลิกจุดใหม่ · ไม่ติดช่องตาราง ไม่ติดกำแพงหมอก<br>• <b>ปรับขนาดทีละฝั่ง</b> ด้วยแถบเลื่อนในรายการด้านล่าง · กด <b>🎯 เลือก</b> เพื่อไปที่ประตูและเลือกไว้ให้ทันที แล้วลากย้ายหรือลากมุมย่อ/ขยายได้ (ไม่ต้องคลิกหาจุดประตูเอง) · วงวาร์ปย่อขยายตาม<br>• หรือใช้ปุ่มย้ายประตู: คลิกที่จุดประตู ตามด้วยคลิกจุดใหม่<br>• อยากให้กดตรงไหนของบ้านก็ได้: ปลดล็อกจุดประตูแล้วขยายให้คลุมทั้งบ้าน</p>
-      <label><input type="checkbox" id="idle" checked /> แสดงวงวาร์ปเคลื่อนไหวที่ประตู (ทุกคนเห็น)</label>
-      <label><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
-      <button class="btn" id="attach" type="button">📌 ผูกประตูเดิมเข้ากับภาพแผนที่</button>
-      <button class="btn" id="rebuild" type="button">🔧 สร้างจุดประตูใหม่ (แก้ประตูที่เลือก/ปรับไม่ได้)</button>
-      <p class="note">ประตูที่วางใหม่จะติดไปกับภาพแผนที่ที่อยู่ข้างใต้อัตโนมัติ (ย้ายภาพ ประตูไปด้วย) · ประตูที่วางก่อนหน้านี้ ให้กดปุ่มด้านบน 1 ครั้ง</p>
+      <div class="modes"><button class="btn pri" id="nav" type="button" title="คลิกประตู → จอไปภาพอีกฝั่ง">🧭 เดินทาง</button><button class="btn" id="place" type="button" title="คลิก 2 จุด = ประตู 1 คู่">🚪 วางคู่ใหม่</button><button class="btn" id="move" type="button" title="ลากจุดประตูไปวางได้อิสระ">✥ ย้าย</button></div>
+      <label class="chk"><input type="checkbox" id="idle" checked /> แสดงวงวาร์ปที่ประตู (ทุกคนเห็น)</label>
+      <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
+      <div class="tools"><button class="btn" id="attach" type="button" title="ผูกประตูที่วางไว้ก่อนหน้าเข้ากับภาพแผนที่ข้างใต้">📌 ผูกกับภาพ</button><button class="btn" id="rebuild" type="button" title="ลบแล้วสร้างจุดประตูใหม่ทั้งหมด (แก้ประตูที่เลือก/ปรับไม่ได้)">🔧 สร้างจุดใหม่</button></div>
+      <details><summary>วิธีใช้</summary><ul>
+        <li><b>วางคู่ใหม่</b>: คลิกที่บ้านในแผนที่เมือง แล้วคลิกที่ประตูในภาพภายในบ้าน</li>
+        <li>ลากตัวละครทับวงวาร์ป ตัวละครจะวาร์ปไปอีกฝั่ง</li>
+        <li><b>เดินทาง</b>: คลิกที่ประตู จอไปภาพอีกฝั่ง (หรือคลิกขวาที่จุดประตู)</li>
+        <li><b>ย้าย</b>: ลากจุดประตูไปวางตรงไหนก็ได้ หรือกด ✥ ในรายการแล้วคลิกจุดใหม่</li>
+        <li>🎯 ไปที่ประตูและเลือกไว้ · แถบเลื่อน = ขนาดประตูฝั่งนั้น</li>
+      </ul></details>
     </div>
-    <div class="sec" style="margin:14px 0 6px;font-weight:600;color:var(--muted)">ประตูในซีนนี้</div>
+    <div class="sec">ประตูในซีนนี้</div>
     <div class="list" id="list"></div>
   </div>
 </body>
