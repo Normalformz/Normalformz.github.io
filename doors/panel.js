@@ -25,7 +25,7 @@ function render() {
       <div class="row2"><button class="btn" data-both="-1" type="button">－ ทั้งคู่</button><button class="btn" data-both="1" type="button">＋ ทั้งคู่</button><button class="btn warn" data-del type="button">ลบ</button></div>
       ${ok ? "" : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางประตูคู่ใหม่" แล้วคลิกต่ออีกจุด หรือกดลบ</span>`}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางประตูคู่ใหม่"</div>`;
-  const setScale = (ids, fn) => OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = Math.max(0.25, Math.min(4, fn(Math.abs(it.scale.x)))); it.scale = { x: v, y: v }; } });
+  const setScale = (ids, fn) => OBR.scene.items.updateItems(ids, (list) => { for (const it of list) { const v = Math.max(0.25, Math.min(4, fn(Math.abs(it.scale.x)))); it.scale = { x: v, y: v }; it.locked = false; } }).then(() => OBR.notification.show("ปรับขนาดประตูแล้ว", "SUCCESS")).catch((e) => OBR.notification.show("ปรับขนาดไม่ได้: " + (e && e.message || e), "ERROR"));
   $("list").querySelectorAll(".pair").forEach((el) => {
     const p = pairs[el.dataset.pair];
     el.querySelectorAll(".side").forEach((row) => {
