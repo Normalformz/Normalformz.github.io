@@ -180,7 +180,7 @@ function onFx(msg) {
   if (d.kind === "pick" && role === "GM") {
     picked = d.id; pickKeep = true;
     OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MOVE)).then(() => { picked = d.id; }).catch(() => {});
-    OBR.notification.show("คลิกจุดใหม่บนแผนที่ที่จะย้ายประตูไป", "INFO");
+    OBR.notification.show("คลิกหรือลากไปวางที่จุดใหม่บนแผนที่ได้อิสระ", "INFO");
     return;
   }
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
@@ -269,8 +269,12 @@ async function setupTools() {
     onDeactivate() { if (pending) OBR.notification.show("ยังวางประตูฝั่งที่สองไม่เสร็จ · กลับมาคลิกต่อได้", "WARNING"); },
   });
   await OBR.tool.createMode({
-    id: MOVE, icons: [{ icon: "/doors/move.svg", label: "ย้ายประตู: คลิกประตู แล้วคลิกจุดใหม่", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "move" }],
+    id: MOVE, icons: [{ icon: "/doors/move.svg", label: "ย้ายประตู: ลากจุดประตูไปวางได้อิสระ (หรือคลิกประตู แล้วคลิกจุดใหม่)", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "move" }],
     onToolClick(_ctx, ev) { moveClick(ev.pointerPosition).catch((e) => OBR.notification.show("ย้ายประตูไม่ได้: " + (e && e.message || e), "ERROR")); return false; },
+    onToolDragStart(_ctx, ev) { dragStart(ev.pointerPosition); },
+    onToolDragMove(_ctx, ev) { dragMove(ev.pointerPosition); },
+    onToolDragEnd(_ctx, ev) { dragEnd(ev.pointerPosition).catch((e) => OBR.notification.show("ย้ายประตูไม่ได้: " + (e && e.message || e), "ERROR")); },
+    onToolDragCancel() { if (drag) { const { d } = drag; drag = null; OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) it.position = d.position; }).catch(() => {}); } },
     onDeactivate() { setTimeout(() => { if (!pickKeep) picked = null; pickKeep = false; }, 0); },
   });
 }
@@ -298,20 +302,41 @@ async function moveClick(pos) {
   const d = doorsNow.find((x) => x.id === picked);
   if (!d) { picked = null; return; }
   if (hit && hit.id === picked) { OBR.notification.show("คลิกจุดใหม่ที่ว่างอยู่ (คลิกประตูเดิมซ้ำ = ยังไม่ย้าย)", "INFO"); return; }
-  const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
+  await commitMove(d, pos);
+  picked = null;
+}
+// วางประตูที่จุดใหม่แบบอิสระ (ไม่ snap ช่อง) · ผูกกับภาพ MAP ที่อยู่ใต้จุดใหม่ · ถ้า Owlbear ไม่ยอมแก้ไอเท็มเดิม → สร้างใหม่
+async function commitMove(d, p) {
   const mp = await mapAt(p);
   const mid = mp ? mp.m.id : undefined;
   let ok = false;
   try {
-    await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mid; it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
+    await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mid; it.locked = false; it.zIndex = Date.now(); it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
     await new Promise((r) => setTimeout(r, 300));
     const [now] = await OBR.scene.items.getItems([d.id]);
     ok = !!now && dist(now.position, p) < 1;
   } catch { ok = false; }
-  if (!ok) await recreateDoor(d, { position: p, mapId: mid }); // Owlbear ไม่ยอมแก้ไอเท็มเดิม → สร้างจุดประตูใหม่แทน
-  // ป้ายชื่อ (แนบกับประตู) ย้ายตามไปด้วย
-  const labels = await OBR.scene.items.getItems((i) => i.metadata && i.metadata[LABEL] && i.attachedTo === d.id);
-  if (labels.length) await OBR.scene.items.updateItems(labels.map((l) => l.id), (l) => { for (const it of l) it.position = { x: p.x, y: p.y - dpi * 0.6 }; });
+  if (!ok) await recreateDoor(d, { position: p, mapId: mid });
   OBR.notification.show(`ย้าย "${d.metadata[META].name}" ${sideTxt(d)} แล้ว`, "SUCCESS");
-  picked = null;
+}
+// ลากประตูอิสระด้วยเครื่องมือย้ายประตู (ไม่ติดกำแพงหมอก/ภาพบ้านที่บัง เพราะย้ายผ่าน API)
+let drag = null, lastPush = 0;
+function dragStart(p) {
+  const wide = doorsNow.filter((x) => dist(x.position, p) < doorR(x) + dpi * 0.35).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
+  const d = wide || (picked && doorsNow.find((x) => x.id === picked));
+  if (!d) { drag = null; return; }
+  drag = { d, off: wide ? { x: d.position.x - p.x, y: d.position.y - p.y } : { x: 0, y: 0 }, q: null };
+}
+function dragMove(p) {
+  if (!drag) return;
+  drag.q = { x: p.x + drag.off.x, y: p.y + drag.off.y };
+  const t = Date.now();
+  if (t - lastPush < 60) return;
+  lastPush = t;
+  OBR.scene.items.updateItems([drag.d.id], (l) => { for (const it of l) it.position = drag.q; }).catch(() => {});
+}
+async function dragEnd(p) {
+  if (!drag) return;
+  const { d } = drag; dragMove(p); const q = drag.q || d.position; drag = null; picked = null;
+  await commitMove(d, q);
 }
