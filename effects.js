@@ -5592,6 +5592,110 @@ const L8_FX = {
 };
 Object.assign(SPELL_FX, L8_FX);
 
+// ===================== Town Doors · ประตูวาร์ปเคลื่อนไหว =====================
+// in  = ประตูเวทผุดขึ้น บานประตูเปิดออก แสงพุ่ง วังวนดูดประกายเข้าไป แล้วปิดหาย
+// out = ประตูปรากฏพร้อมเปิดอยู่ แสงระเบิดออก ประกายพุ่งออกมา บานประตูปิดลง แล้วสลาย
+let DOOR_TEX = null;
+function doorTextures() {
+  if (DOOR_TEX) return DOOR_TEX;
+  const arch = (g, x0, y0, w, h) => { g.beginPath(); g.moveTo(x0, y0 + h); g.lineTo(x0, y0 + w / 2); g.arc(x0 + w / 2, y0 + w / 2, w / 2, Math.PI, 0); g.lineTo(x0 + w, y0 + h); g.closePath(); };
+  DOOR_TEX = {
+    // กรอบซุ้มประตูหินแกะสลักเรืองแสงทอง
+    frame: canvasTex(256, 384, (g, W, H) => {
+      g.lineJoin = "round";
+      arch(g, 18, 14, W - 36, H - 26); g.fillStyle = "#3a2c4a"; g.fill();
+      g.globalCompositeOperation = "destination-out"; arch(g, 40, 36, W - 80, H - 50); g.fill(); g.globalCompositeOperation = "source-over";
+      g.shadowColor = "#ffcf6a"; g.shadowBlur = 22; g.lineWidth = 16; g.strokeStyle = "#ffd88a"; arch(g, 18, 14, W - 36, H - 26); g.stroke();
+      g.shadowBlur = 0; g.lineWidth = 5; g.strokeStyle = "#fff4cf"; arch(g, 18, 14, W - 36, H - 26); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = "#c06bff"; arch(g, 40, 36, W - 80, H - 50); g.stroke();
+      g.fillStyle = "#ffe6a8"; g.font = "bold 20px serif"; g.textAlign = "center";
+      const runes = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ";
+      for (let i = 0; i < 12; i++) { const a = Math.PI + (i / 11) * Math.PI, r = (W - 60) / 2; g.fillText(runes[i], W / 2 + Math.cos(a) * r, 14 + (W - 36) / 2 + Math.sin(a) * r + 8); }
+      g.fillStyle = "#ffd88a"; g.beginPath(); g.moveTo(W / 2, 4); g.lineTo(W / 2 + 14, 22); g.lineTo(W / 2, 40); g.lineTo(W / 2 - 14, 22); g.closePath(); g.fill();
+    }),
+    // ช่องประตู: แสงวังวนข้างใน
+    hole: canvasTex(256, 384, (g, W, H) => {
+      arch(g, 40, 36, W - 80, H - 50); g.save(); g.clip();
+      const gr = g.createRadialGradient(W / 2, H * 0.58, 4, W / 2, H * 0.58, H * 0.55);
+      gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.18, "#fff0b8"); gr.addColorStop(0.45, "#c06bff"); gr.addColorStop(1, "#2a0a4a");
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 4;
+      for (let i = 0; i < 5; i++) { g.beginPath(); for (let k = 0; k <= 80; k++) { const t = k / 80, a = i * 1.26 + t * 9, r = t * H * 0.42; const x = W / 2 + Math.cos(a) * r * 0.7, y = H * 0.58 + Math.sin(a) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+      g.restore();
+    }),
+    // บานประตูไม้ (ครึ่งซ้าย/ขวา) มีอักขระเรืองแสง
+    leaf: [0, 1].map((side) => canvasTex(88, 384, (g, W, H) => {
+      const full = 176, x0 = side ? -88 : 0;
+      g.save(); g.translate(x0, 0); arch(g, 0, 36, full, H - 50); g.restore();
+      g.save(); g.clip();
+      const wood = g.createLinearGradient(0, 0, W, 0); wood.addColorStop(0, side ? "#5a3418" : "#7a4a22"); wood.addColorStop(1, side ? "#7a4a22" : "#5a3418");
+      g.fillStyle = wood; g.fillRect(0, 0, W, H);
+      g.strokeStyle = "rgba(30,15,5,0.6)"; g.lineWidth = 3; for (let x = 14; x < W; x += 22) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x, H); g.stroke(); }
+      g.fillStyle = "#2a1a0e"; for (const y of [H * 0.32, H * 0.72]) g.fillRect(0, y, W, 12);
+      g.fillStyle = "#d8a84a"; for (const y of [H * 0.32, H * 0.72]) for (let x = 8; x < W; x += 30) { g.beginPath(); g.arc(x, y + 6, 4, 0, Math.PI * 2); g.fill(); }
+      g.shadowColor = "#c06bff"; g.shadowBlur = 14; g.fillStyle = "#e7c4ff"; g.font = "bold 34px serif"; g.textAlign = "center";
+      g.fillText(side ? "ᛟ" : "ᛞ", W / 2, H * 0.55);
+      g.shadowBlur = 0; g.fillStyle = "#ffd88a"; g.beginPath(); g.arc(side ? 16 : W - 16, H * 0.6, 7, 0, Math.PI * 2); g.fill();
+      g.restore();
+    })),
+  };
+  return DOOR_TEX;
+}
+function warpDoor(fx, mode) {
+  const T = textures(), D = doorTextures();
+  const cs = [C("#fff4cf"), C("#ffcf6a"), C("#c06bff")];
+  const OUT = mode === "out";
+  const Wd = 0.85, Hd = 1.28, Y0 = 0.35;          // ครึ่งกว้าง/ครึ่งสูงของประตู (หน่วยช่อง) และยกขึ้นจากจุดกลาง
+  const g = new THREE.Group(); fx.root.add(g);
+  const mk = (tex, color, w, h, z, blend) => { const m = plane(tex, color, 1, 0, blend); m.scale.set(w, h, 1); m.position.set(0, Y0, z); g.add(m); return m; };
+  const floorRing = fx.add(plane(T.sigil, cs[2], 0.01, 0)); floorRing.position.z = 0.012;
+  const floorGlow = fx.add(plane(T.glow, cs[1], 0.01, 0)); floorGlow.position.z = 0.01;
+  const halo = mk(T.glow, cs[2], 2.1, 2.5, 0.02);
+  const hole = mk(D.hole, C("#ffffff"), Wd, Hd, 0.03, THREE.NormalBlending);
+  const vortex = mk(T.sigil, cs[0], 0.5, 0.5, 0.035); vortex.position.y = Y0 + 0.08;
+  const leafL = mk(D.leaf[0], C("#ffffff"), Wd * 0.34, Hd, 0.04, THREE.NormalBlending);
+  const leafR = mk(D.leaf[1], C("#ffffff"), Wd * 0.34, Hd, 0.04, THREE.NormalBlending);
+  const frame = mk(D.frame, C("#ffffff"), Wd, Hd, 0.05, THREE.NormalBlending);
+  const OHW = Wd * 176 / 256;                      // ครึ่งกว้างของช่องประตู
+  const rays = fx.particles(300), sparks = fx.particles(900), dust = fx.particles(200, { tex: T.smoke });
+  const DUR = 2.1;
+  return {
+    duration: DUR,
+    update(t) {
+      g.rotation.z = -fx.root.rotation.z;
+      // ผุดขึ้น / สลาย
+      const rise = OUT ? easeOut(seg(t, 0, 0.25)) : easeOut(seg(t, 0, 0.35));
+      const vanish = 1 - seg(t, DUR - 0.45, DUR);
+      const vis = rise * vanish;
+      g.scale.set(0.6 + 0.4 * rise, (0.2 + 0.8 * rise) * (0.85 + 0.15 * vanish), 1);
+      g.position.y = -0.15 * (1 - rise);
+      for (const m of [frame, leafL, leafR]) m.material.opacity = vis;
+      // เปิด/ปิดบานประตู (0 = ปิด, 1 = เปิดสุด): in เปิดช่วง 0.35–0.8 แล้วค้าง · out เปิดอยู่แล้วปิดช่วง 1.1–1.5
+      const open = OUT ? 1 - easeOut(seg(t, 1.1, 1.5)) : easeOut(seg(t, 0.35, 0.8)) * (1 - easeOut(seg(t, 1.45, 1.8)));
+      const lw = (OHW / 2) * Math.max(0.05, 1 - open * 0.9);   // บานแคบลงเข้าหาบานพับ = หมุนเปิดเข้าข้างใน
+      leafL.scale.x = lw; leafL.position.x = -OHW + lw;
+      leafR.scale.x = lw; leafR.position.x = OHW - lw;
+      leafL.position.y = leafR.position.y = Y0;
+      const light = open * vis;
+      hole.material.opacity = Math.min(1, light * 1.2);
+      vortex.material.opacity = light * 0.9; vortex.rotation.z = (OUT ? -1 : 1) * t * 6; vortex.scale.setScalar(0.45 + 0.08 * Math.sin(t * 9));
+      halo.material.opacity = 0.65 * light * (0.85 + 0.15 * Math.sin(t * 13));
+      floorRing.scale.setScalar(1.6 * rise); floorRing.rotation.z = t * 1.8; floorRing.material.opacity = 0.8 * vis;
+      floorGlow.scale.setScalar(2.1 * rise); floorGlow.material.opacity = 0.45 * vis;
+      // ประกาย: in = ถูกดูดเข้าช่องประตู · out = พุ่งออกมา
+      if (light > 0.2 && t < DUR - 0.4) for (let i = 0; i < 10; i++) {
+        const a = rand(0, TAU), r = rand(0.9, 1.6);
+        if (OUT) sparks.emit({ x: rand(-0.2, 0.2), y: Y0 + rand(-0.3, 0.4), z: 0.06, vx: Math.cos(a) * rand(1, 3), vy: Math.sin(a) * rand(1, 3), drag: 2, ttl: rand(0.4, 0.8), size: rand(0.04, 0.09), size1: 0, color: Math.random() < 0.5 ? cs[1] : cs[2] });
+        else sparks.emit({ x: Math.cos(a) * r, y: Y0 + Math.sin(a) * r, z: 0.06, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, ttl: 0.4, size: rand(0.04, 0.08), size1: 0.01, color: Math.random() < 0.5 ? cs[0] : cs[2] });
+      }
+      if (light > 0.5 && Math.random() < 0.5) { const a = rand(-0.7, 0.7) - Math.PI / 2; rays.emit({ x: 0, y: Y0 - 0.2, z: 0.02, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, ttl: 0.35, size: 0.22, size1: 0.05, color: cs[1], alpha: 0.6 }); }
+      if (t < 0.4 && Math.random() < 0.6) dust.emit({ x: rand(-0.6, 0.6), y: rand(-0.1, 0.1), z: 0.02, vy: rand(-0.4, 0.1), ttl: 0.9, size: 0.2, size1: 0.5, color: C("#d8c8f0"), alpha: 0.35 });
+      if (Math.abs(t - (OUT ? 0.15 : 0.6)) < 0.017) fx.flash(0.25, 0.25);
+    },
+  };
+}
+Object.assign(SPELL_FX, { warpdoor_in: (fx) => warpDoor(fx, "in"), warpdoor_out: (fx) => warpDoor(fx, "out") });
+
 // ===================== Spell FX · สัญลักษณ์ลายเส้นนีออนตามบริบทเวท =====================
 // สัญลักษณ์ทุกตัววาดเองในกล่อง 100×100 (คำสั่งแบบ SVG ย่อ: M L Q C Z และ O = วงกลม cx cy r)
 const GLYPHS = {

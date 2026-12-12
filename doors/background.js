@@ -105,8 +105,8 @@ async function onItems(items) {
     const plan = [];
     for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
-    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.from.position, name: m.from.metadata[META].name }, { destination: "ALL" });
-    await new Promise((r) => setTimeout(r, 450));
+    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: m.from.position, name: m.from.metadata[META].name }, { destination: "ALL" });
+    await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
     // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
     await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
@@ -151,12 +151,18 @@ async function attachAll() {
   if (plan.length) await OBR.scene.items.updateItems(plan.map((x) => x[0]), (l) => { for (const it of l) it.attachedTo = plan.find((x) => x[0] === it.id)[1]; });
   OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
 }
+// ประตูวาร์ปเคลื่อนไหว: ใช้หน้าต่างเอฟเฟกต์โปร่งใสเต็มจอ (/fx.html เดียวกับ Attack FX) ตามตำแหน่งบนแผนที่แม้เลื่อน/ซูมจอ
+function doorFx(at, mode) {
+  const cast = { id: uid(), spell: mode === "out" ? "warpdoor_out" : "warpdoor_in", x: at.x, y: at.y, r: dpi, top: true };
+  OBR.modal.open({ id: `th.invoker-fx/fx-${cast.id}`, url: "/fx.html?c=" + encodeURIComponent(JSON.stringify(cast)), fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true })
+    .catch(() => portalFx(at, mode === "out"));
+}
 function onFx(msg) {
   const d = msg.data || {};
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
-  if (d.kind === "open") portalFx(d.at, false);
+  if (d.kind === "open") doorFx(d.door || d.at, "in");
   if (d.kind === "arrive") {
-    portalFx(d.door, true);
+    doorFx(d.door, "out");
     const mine = role !== "GM" ? d.owner === me || d.mover === me : d.owner === me && d.mover === me;
     if (mine) follow(d.at);
   }
@@ -167,13 +173,13 @@ const otherSide = (d) => doorsNow.find((x) => x.id !== d.id && x.metadata[META].
 async function goTo(door) {
   const to = otherSide(door);
   if (!to) { OBR.notification.show("ประตูนี้ยังไม่ได้เชื่อมอีกฝั่ง", "WARNING"); return; }
-  portalFx(door.position, false);
+  doorFx(door.position, "in");
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
   try {
     const best = await mapAt(to.position);
     if (best) await OBR.viewport.animateToBounds(best.b); else await follow(to.position);
   } catch { follow(to.position); }
-  portalFx(to.position, true);
+  setTimeout(() => doorFx(to.position, "out"), 350);
 }
 let lastSel = "";
 async function onPlayer(p) {
