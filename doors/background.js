@@ -1,0 +1,147 @@
+// Town Doors (ทำงานในเครื่องทุกคน):
+// · GM: เครื่องมือ "วางประตู" คลิก 2 จุด = ประตู 1 คู่ (เชื่อมไปกลับ)
+// · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
+// · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
+import OBR, { buildShape, buildImage } from "@owlbear-rodeo/sdk";
+import { META, FX_CH, TOOL, MODE, isDoor, dist } from "./shared.js";
+
+let me = "", role = "PLAYER", dpi = 150;
+const prev = new Map();          // tokenId -> {x,y} ตำแหน่งล่าสุดที่เห็น
+const arrived = new Map();       // tokenId -> doorId ที่เพิ่งวาร์ปมาถึง (กันวาร์ปวน)
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+// ---------- วางประตู (GM) ----------
+let pending = null; // { pair, id, n }
+async function nextName() {
+  const doors = (await OBR.scene.items.getItems(isDoor)).filter((d) => d.metadata[META].side === "A");
+  return `ประตู ${doors.length + 1}`;
+}
+function doorShape(p, pair, side, name) {
+  const d = dpi * 0.9;
+  return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
+    .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
+    .layer("PROP").locked(true).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
+    .plainText(`${name} · ${side === "A" ? "1" : "2"}`)
+    .metadata({ [META]: { pair, side, name } }).build();
+}
+async function placeDoor(pos) {
+  const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
+  if (!pending) {
+    const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name);
+    await OBR.scene.items.addItems([it]);
+    pending = { pair, name, id: it.id };
+    OBR.notification.show(`วาง "${name}" ฝั่งแรกแล้ว · คลิกอีกจุดเพื่อวางฝั่งที่สอง (เช่น ประตูในบ้าน)`, "INFO");
+  } else {
+    const it = doorShape(p, pending.pair, "B", pending.name);
+    await OBR.scene.items.addItems([it]);
+    OBR.notification.show(`เชื่อม "${pending.name}" เรียบร้อย · ลากตัวละครทับจุดประตูเพื่อวาร์ป`, "SUCCESS");
+    pending = null;
+  }
+}
+
+// ---------- ตรวจการลากทับประตู ----------
+async function freeSpot(target, tokenId, chars) {
+  const occupied = (q) => chars.some((c) => c.id !== tokenId && dist(c.position, q) < dpi * 0.5);
+  if (!occupied(target)) return target;
+  for (let r = 1; r <= 3; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const q = { x: target.x + dx * dpi, y: target.y + dy * dpi };
+    if (!occupied(q)) return q;
+  }
+  return target;
+}
+let busy = false;
+async function onItems(items) {
+  const doors = items.filter(isDoor);
+  const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
+  const byPair = {};
+  for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
+  const moves = [];
+  for (const c of chars) {
+    const old = prev.get(c.id); prev.set(c.id, { x: c.position.x, y: c.position.y });
+    // ออกจากประตูที่เพิ่งมาถึงแล้ว → ปลดล็อกให้วาร์ปได้อีก
+    const arr = arrived.get(c.id);
+    if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(d.position, c.position) > dpi * 0.7) arrived.delete(c.id); }
+    if (!old || (old.x === c.position.x && old.y === c.position.y)) continue;
+    if (c.lastModifiedUserId !== me) continue; // ให้เครื่องของคนที่ลากเป็นคนจัดการ
+    const hit = doors.find((d) => dist(d.position, c.position) < dpi * 0.55);
+    if (!hit || arrived.get(c.id) === hit.id) continue;
+    const pr = byPair[hit.metadata[META].pair] || {};
+    const other = hit.metadata[META].side === "A" ? pr.B : pr.A;
+    if (!other) continue;
+    moves.push({ c, from: hit, to: other });
+  }
+  if (!moves.length || busy) return;
+  busy = true;
+  try {
+    const plan = [];
+    for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
+    // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
+    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.from.position, name: m.from.metadata[META].name }, { destination: "ALL" });
+    await new Promise((r) => setTimeout(r, 450));
+    await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { for (const it of list) { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; } });
+    for (const m of plan) {
+      arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, token: m.c.id, owner: m.c.createdUserId, mover: me, name: m.to.metadata[META].name }, { destination: "ALL" });
+    }
+  } finally { busy = false; }
+  function other(m) { return m.to.position; }
+}
+
+// ---------- เอฟเฟกต์ (local items เห็นเฉพาะเครื่องตัวเอง แต่ทุกเครื่องเล่นพร้อมกัน) ----------
+async function portalFx(at, big) {
+  const size = dpi * (big ? 2.2 : 1.8);
+  const img = buildImage({ width: 200, height: 200, url: new URL("./portal.svg", location.href).href, mime: "image/svg+xml" }, { dpi: 200 * dpi / size, offset: { x: 100, y: 100 } })
+    .position(at).layer("POPOVER").disableHit(true).locked(true).scale({ x: 0.01, y: 0.01 }).build();
+  try { await OBR.scene.local.addItems([img]); } catch { return; }
+  const T = 1100, t0 = performance.now();
+  await new Promise((done) => {
+    const step = async () => {
+      const k = Math.min(1, (performance.now() - t0) / T);
+      const grow = k < 0.3 ? k / 0.3 : 1, fade = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
+      const s = Math.max(0.01, (0.4 + 0.6 * (1 - Math.pow(1 - grow, 3))) * (0.6 + 0.4 * fade));
+      try { await OBR.scene.local.updateItems([img.id], (l) => { for (const it of l) { it.scale = { x: s, y: s }; it.rotation = k * 90; it.style && (it.style.opacity = fade); } }); } catch { /* ignore */ }
+      if (k < 1) setTimeout(step, 40); else done();
+    };
+    step();
+  });
+  OBR.scene.local.deleteItems([img.id]).catch(() => {});
+}
+async function follow(at) {
+  try {
+    const [w, h, s] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.viewport.getScale()]);
+    await OBR.viewport.animateTo({ position: { x: -at.x * s + w / 2, y: -at.y * s + h / 2 }, scale: s });
+  } catch { /* ignore */ }
+}
+function onFx(msg) {
+  const d = msg.data || {};
+  if (d.kind === "open") portalFx(d.at, false);
+  if (d.kind === "arrive") {
+    portalFx(d.door, true);
+    const mine = d.mover === me ? role !== "GM" || d.owner === me : d.owner === me && role !== "GM";
+    if (mine) follow(d.at);
+  }
+}
+
+// ---------- เริ่ม ----------
+OBR.onReady(async () => {
+  [me, role] = await Promise.all([OBR.player.getId(), OBR.player.getRole()]);
+  OBR.player.onChange((p) => { role = p.role; });
+  OBR.broadcast.onMessage(FX_CH, onFx);
+  await OBR.tool.create({ id: TOOL, icons: [{ icon: "/doors/icon.svg", label: "วางประตูเชื่อมบ้าน", filter: { roles: ["GM"] } }], defaultMode: MODE });
+  await OBR.tool.createMode({
+    id: MODE, icons: [{ icon: "/doors/icon.svg", label: "คลิก 2 จุด = ประตู 1 คู่", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "crosshair" }],
+    onToolClick(_ctx, ev) { placeDoor(ev.pointerPosition); return false; },
+    onDeactivate() { if (pending) OBR.notification.show("ยังวางประตูฝั่งที่สองไม่เสร็จ · กลับมาคลิกต่อได้", "WARNING"); },
+  });
+  const start = async (ready) => {
+    if (!ready) { prev.clear(); return; }
+    dpi = await OBR.scene.grid.getDpi();
+    const items = await OBR.scene.items.getItems();
+    prev.clear(); for (const i of items) prev.set(i.id, { x: i.position.x, y: i.position.y });
+  };
+  OBR.scene.onReadyChange(start);
+  OBR.scene.items.onChange(onItems);
+  OBR.scene.grid.onChange((g) => { dpi = g.dpi; });
+  start(await OBR.scene.isReady().catch(() => false));
+});

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Town Doors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    .list { display: grid; gap: 8px; }
+    .pair { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #15131c; display: grid; gap: 8px; }
+    .pair input { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: #0f0e14; color: var(--text); font: inherit; font-weight: 600; }
+    .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+    .btn.pri { background: #3a2a5a; border-color: var(--accent); }
+    .btn.warn { border-color: #ff6b6b88; color: #ffb4b4; }
+    .tag { font-size: 11.5px; color: var(--muted); }
+    .bad { color: #ffb4b4; }
+    .empty { color: var(--muted); font-size: 12.5px; padding: 12px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .hide { display: none !important; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
+  </script>
+  <script type="module" src="./panel.js"></script>
+</head>
+<body>
+  <header><h1>🚪 Town Doors</h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านที่วางไว้ในซีนเดียวกัน</p></header>
+  <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
+  <div id="gm" class="hide">
+    <div class="panel">
+      <button class="btn pri" id="place" type="button">🚪 วางประตูคู่ใหม่</button>
+      <p class="note">กดปุ่มนี้ แล้วคลิกบนแผนที่ 2 ครั้ง: ครั้งแรกที่ประตูบ้านในแผนที่เมือง ครั้งที่สองที่ประตูในแผนที่ภายในบ้าน จุดประตูมองเห็นเฉพาะ GM</p>
+      <label><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
+    </div>
+    <div class="sec" style="margin:14px 0 6px;font-weight:600;color:var(--muted)">ประตูในซีนนี้</div>
+    <div class="list" id="list"></div>
+  </div>
+</body>
+</html>

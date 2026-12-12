@@ -1,0 +1,7 @@
+// Town Doors · ค่าที่ใช้ร่วมกัน
+export const ID = "th.town-doors";
+export const META = `${ID}/door`;          // item metadata ของจุดประตู: { pair, name, side: "A"|"B" }
+export const FX_CH = `${ID}/fx`;           // broadcast: เอฟเฟกต์ + จอเลื่อนตาม
+export const TOOL = `${ID}/tool`, MODE = `${ID}/place`;
+export const isDoor = (it) => !!(it.metadata && it.metadata[META]);
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
