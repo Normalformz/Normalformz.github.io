@@ -121,7 +121,13 @@ async function onItems(items) {
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
     // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
-    await OBR.scene.items.updateItems(plan.map((m) => m.c.id), (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
+    // กำแพงหมอก (Dynamic Fog / Smoke & Spectre) กันตัวละครที่มองเห็นได้ไม่ให้ทะลุ → ซ่อนตัวละครก่อน ย้าย แล้วค่อยแสดงกลับ
+    const ids = plan.map((m) => m.c.id), wasVisible = new Map(plan.map((m) => [m.c.id, m.c.visible !== false]));
+    await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = false; });
+    await new Promise((r) => setTimeout(r, 60));
+    await OBR.scene.items.updateItems(ids, (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
+    await new Promise((r) => setTimeout(r, 60));
+    await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); });
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
       OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, k: doorK(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
