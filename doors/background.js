@@ -23,11 +23,22 @@ async function nextName() {
   const doors = (await OBR.scene.items.getItems(isDoor)).filter((d) => d.metadata[META].side === "A");
   return `ประตู ${doors.length + 1}`;
 }
-function doorShape(p, pair, side, name) {
+// หาภาพแผนที่ (เลเยอร์ MAP) ที่ครอบจุดนี้ เลือกภาพเล็กสุด (ภาพภายในบ้านที่วางทับแผนที่เมือง)
+async function mapAt(p) {
+  const maps = await OBR.scene.items.getItems((i) => i.layer === "MAP" && i.type === "IMAGE");
+  let best = null;
+  for (const m of maps) {
+    const b = await OBR.scene.items.getItemBounds([m.id]);
+    if (p.x >= b.min.x && p.x <= b.max.x && p.y >= b.min.y && p.y <= b.max.y && (!best || b.width * b.height < best.b.width * best.b.height)) best = { m, b };
+  }
+  return best;
+}
+function doorShape(p, pair, side, name, mapId) {
   const d = dpi * 0.9;
   return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
     .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(true).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
+    .attachedTo(mapId || undefined)
     .metadata({ [META]: { pair, side, name } }).build();
 }
 // ป้ายชื่อเหนือจุดประตู (GM เห็นเท่านั้น) ติดไปกับจุดประตู
@@ -39,12 +50,14 @@ function doorLabel(door, name, side) {
 async function placeDoor(pos) {
   const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
   if (!pending) {
-    const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name);
+    const mp = await mapAt(p);
+    const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name, mp && mp.m.id);
     await OBR.scene.items.addItems([it, doorLabel(it, name, "A")]);
     pending = { pair, name, id: it.id };
     OBR.notification.show(`วาง "${name}" ฝั่งแรกแล้ว · คลิกอีกจุดเพื่อวางฝั่งที่สอง (เช่น ประตูในบ้าน)`, "INFO");
   } else {
-    const it = doorShape(p, pending.pair, "B", pending.name);
+    const mp = await mapAt(p);
+    const it = doorShape(p, pending.pair, "B", pending.name, mp && mp.m.id);
     await OBR.scene.items.addItems([it, doorLabel(it, pending.name, "B")]);
     OBR.notification.show(`เชื่อม "${pending.name}" เรียบร้อย · ลากตัวละครทับจุดประตูเพื่อวาร์ป`, "SUCCESS");
     pending = null;
@@ -128,8 +141,17 @@ async function follow(at) {
     await OBR.viewport.animateTo({ position: { x: -at.x * s + w / 2, y: -at.y * s + h / 2 }, scale: s });
   } catch { /* ignore */ }
 }
+// ผูกประตูเดิมทั้งหมดเข้ากับภาพแผนที่ที่อยู่ข้างใต้ (ขอจากแผง GM)
+async function attachAll() {
+  const doors = await OBR.scene.items.getItems(isDoor);
+  const plan = [];
+  for (const d of doors) { const mp = await mapAt(d.position); if (mp && d.attachedTo !== mp.m.id) plan.push([d.id, mp.m.id]); }
+  if (plan.length) await OBR.scene.items.updateItems(plan.map((x) => x[0]), (l) => { for (const it of l) it.attachedTo = plan.find((x) => x[0] === it.id)[1]; });
+  OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
+}
 function onFx(msg) {
   const d = msg.data || {};
+  if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
   if (d.kind === "open") portalFx(d.at, false);
   if (d.kind === "arrive") {
     portalFx(d.door, true);
@@ -146,13 +168,8 @@ async function goTo(door) {
   portalFx(door.position, false);
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
   try {
-    const maps = await OBR.scene.items.getItems((i) => i.layer === "MAP" && i.type === "IMAGE");
-    let best = null;
-    for (const m of maps) {
-      const b = await OBR.scene.items.getItemBounds([m.id]);
-      if (to.position.x >= b.min.x && to.position.x <= b.max.x && to.position.y >= b.min.y && to.position.y <= b.max.y && (!best || b.width * b.height < best.width * best.height)) best = b;
-    }
-    if (best) await OBR.viewport.animateToBounds(best); else await follow(to.position);
+    const best = await mapAt(to.position);
+    if (best) await OBR.viewport.animateToBounds(best.b); else await follow(to.position);
   } catch { follow(to.position); }
   portalFx(to.position, true);
 }
