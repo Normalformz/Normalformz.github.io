@@ -47,18 +47,29 @@ function doorLabel(door, name, side) {
     .attachedTo(door.id).layer("TEXT").locked(true).visible(false).disableHit(true).pointerHeight(0)
     .metadata({ [LABEL]: { pair: door.metadata[META].pair, side } }).build();
 }
+// ขยับจุดประตูให้จุดกลางที่เห็นตรงกับจุดที่คลิกพอดี
+async function fixCentre(id, p) {
+  try {
+    await new Promise((r) => setTimeout(r, 150));
+    const b = await OBR.scene.items.getItemBounds([id]);
+    const dx = p.x - b.center.x, dy = p.y - b.center.y;
+    if (Math.hypot(dx, dy) < 1) return;
+    await OBR.scene.items.updateItems([id], (l) => { for (const it of l) it.position = { x: it.position.x + dx, y: it.position.y + dy }; });
+    offsets.delete(id);
+  } catch { /* ignore */ }
+}
 async function placeDoor(pos) {
-  const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
+  const p = pos; // วางตรงจุดที่คลิก (ไม่ snap ช่อง)
   if (!pending) {
     const mp = await mapAt(p);
     const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name, mp && mp.m.id);
-    await OBR.scene.items.addItems([it]);
+    await OBR.scene.items.addItems([it]); fixCentre(it.id, p);
     pending = { pair, name, id: it.id };
     OBR.notification.show(`วาง "${name}" ฝั่งแรกแล้ว · คลิกอีกจุดเพื่อวางฝั่งที่สอง (เช่น ประตูในบ้าน)`, "INFO");
   } else {
     const mp = await mapAt(p);
     const it = doorShape(p, pending.pair, "B", pending.name, mp && mp.m.id);
-    await OBR.scene.items.addItems([it]);
+    await OBR.scene.items.addItems([it]); fixCentre(it.id, p);
     OBR.notification.show(`เชื่อม "${pending.name}" เรียบร้อย · ลากตัวละครทับจุดประตูเพื่อวาร์ป`, "SUCCESS");
     pending = null;
   }
@@ -80,6 +91,16 @@ async function freeSpot(target, tokenId, chars) {
 const doorR = (d) => Math.max(dpi * 0.15, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
 const doorK = (d) => Math.max(0.25, Math.min(4, (2 * doorR(d)) / (dpi * 0.9)));
 let doorsNow = [];
+// จุดกลางที่เห็นจริงของจุดประตู (วัดจากกรอบ getItemBounds) · ไม่ถือว่า position คือจุดกลาง
+const offsets = new Map(); // doorId → ระยะจาก position ถึงจุดกลาง ต่อ scale 1
+const sc = (d) => Math.abs((d.scale && d.scale.x) || 1);
+const cen = (d) => { const o = offsets.get(d.id); return o ? { x: d.position.x + o.x * sc(d), y: d.position.y + o.y * sc(d) } : d.position; };
+async function measure(d) {
+  try { const b = await OBR.scene.items.getItemBounds([d.id]); offsets.set(d.id, { x: (b.center.x - d.position.x) / sc(d), y: (b.center.y - d.position.y) / sc(d) }); } catch { /* ignore */ }
+}
+const measureAll = (doors) => { for (const d of doors) if (!offsets.has(d.id)) measure(d); };
+// position ที่ทำให้จุดกลางตรงกับจุดที่ต้องการ
+const posFor = (d, p) => { const o = offsets.get(d.id); return o ? { x: p.x - o.x * sc(d), y: p.y - o.y * sc(d) } : p; };
 let busy = false;
 // หน้าต่างวงวาร์ปค้างที่ประตู: เปิดเมื่อมีประตูในซีน ปิดเมื่อไม่มี
 const IDLE = "th.town-doors/idle";
@@ -92,7 +113,7 @@ function syncIdle(doors) {
   else OBR.modal.close(IDLE).catch(() => {});
 }
 async function onItems(items) {
-  const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors);
+  const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors); measureAll(doors);
   const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
@@ -101,10 +122,10 @@ async function onItems(items) {
     const old = prev.get(c.id); prev.set(c.id, { x: c.position.x, y: c.position.y });
     // ออกจากประตูที่เพิ่งมาถึงแล้ว → ปลดล็อกให้วาร์ปได้อีก
     const arr = arrived.get(c.id);
-    if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(d.position, c.position) > doorR(d) + dpi * 0.15) arrived.delete(c.id); }
+    if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(cen(d), c.position) > doorR(d) + dpi * 0.15) arrived.delete(c.id); }
     if (!old || (old.x === c.position.x && old.y === c.position.y)) continue;
     if (!amHandler()) continue;
-    const hit = doors.find((d) => dist(d.position, c.position) < doorR(d));
+    const hit = doors.find((d) => dist(cen(d), c.position) < doorR(d));
     if (!hit || arrived.get(c.id) === hit.id) continue;
     const pr = byPair[hit.metadata[META].pair] || {};
     const other = hit.metadata[META].side === "A" ? pr.B : pr.A;
@@ -117,7 +138,7 @@ async function onItems(items) {
     const plan = [];
     for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
-    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: m.from.position, k: doorK(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
+    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
     // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
@@ -130,10 +151,10 @@ async function onItems(items) {
     await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); });
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
-      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: m.to.position, k: doorK(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
   } finally { busy = false; }
-  function other(m) { return m.to.position; }
+  function other(m) { return cen(m.to); }
 }
 
 // ---------- เอฟเฟกต์ (local items เห็นเฉพาะเครื่องตัวเอง แต่ทุกเครื่องเล่นพร้อมกัน) ----------
@@ -165,7 +186,7 @@ async function follow(at) {
 async function attachAll() {
   const doors = await OBR.scene.items.getItems(isDoor);
   const plan = [];
-  for (const d of doors) { const mp = await mapAt(d.position); if (mp && d.attachedTo !== mp.m.id) plan.push([d.id, mp.m.id]); }
+  for (const d of doors) { const mp = await mapAt(cen(d)); if (mp && d.attachedTo !== mp.m.id) plan.push([d.id, mp.m.id]); }
   if (plan.length) await OBR.scene.items.updateItems(plan.map((x) => x[0]), (l) => { for (const it of l) { it.attachedTo = plan.find((x) => x[0] === it.id)[1]; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } });
   OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
 }
@@ -197,13 +218,13 @@ const otherSide = (d) => doorsNow.find((x) => x.id !== d.id && x.metadata[META].
 async function goTo(door) {
   const to = otherSide(door);
   if (!to) { OBR.notification.show("ประตูนี้ยังไม่ได้เชื่อมอีกฝั่ง", "WARNING"); return; }
-  doorFx(door.position, "in", doorK(door));
+  doorFx(cen(door), "in", doorK(door));
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
   try {
-    const best = await mapAt(to.position);
-    if (best) await OBR.viewport.animateToBounds(best.b); else await follow(to.position);
-  } catch { follow(to.position); }
-  setTimeout(() => doorFx(to.position, "out", doorK(to)), 350);
+    const best = await mapAt(cen(to));
+    if (best) await OBR.viewport.animateToBounds(best.b); else await follow(cen(to));
+  } catch { follow(cen(to)); }
+  setTimeout(() => doorFx(cen(to), "out", doorK(to)), 350);
 }
 let lastSel = "";
 async function onPlayer(p) {
@@ -258,7 +279,7 @@ async function setupTools() {
     id: NAV, icons: [{ icon: "/doors/nav.svg", label: "คลิกบ้าน/ประตู = ไปภาพอีกฝั่ง", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "pointer" }],
     onToolClick(_ctx, ev) {
       const p = ev.pointerPosition;
-      const d = doorsNow.filter((x) => dist(x.position, p) < doorR(x)).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
+      const d = doorsNow.filter((x) => dist(cen(x), p) < doorR(x)).sort((a, b) => dist(cen(a), p) - dist(cen(b), p))[0];
       if (d) goTo(d); else OBR.notification.show("ตรงนี้ไม่มีประตู · คลิกที่จุดประตู หรือสลับไปโหมด \"วางประตู\" เพื่อสร้าง", "INFO");
       return false;
     },
@@ -289,7 +310,7 @@ async function recreateDoor(d, o = {}) {
 }
 // ---------- ย้ายประตู (GM): คลิกประตูเพื่อเลือก แล้วคลิกจุดใหม่ ----------
 let picked = null, pickKeep = false;
-const doorAt = (p) => doorsNow.filter((x) => dist(x.position, p) < doorR(x)).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
+const doorAt = (p) => doorsNow.filter((x) => dist(cen(x), p) < doorR(x)).sort((a, b) => dist(cen(a), p) - dist(cen(b), p))[0];
 const sideTxt = (d) => (d.metadata[META].side === "A" ? "ฝั่ง 1" : "ฝั่ง 2");
 async function moveClick(pos) {
   const hit = doorAt(pos);
@@ -306,8 +327,9 @@ async function moveClick(pos) {
   picked = null;
 }
 // วางประตูที่จุดใหม่แบบอิสระ (ไม่ snap ช่อง) · ผูกกับภาพ MAP ที่อยู่ใต้จุดใหม่ · ถ้า Owlbear ไม่ยอมแก้ไอเท็มเดิม → สร้างใหม่
-async function commitMove(d, p) {
-  const mp = await mapAt(p);
+async function commitMove(d, target, raw) {
+  const p = raw ? target : posFor(d, target);
+  const mp = await mapAt(raw ? cen({ ...d, position: p }) : target);
   const mid = mp ? mp.m.id : undefined;
   let ok = false;
   try {
@@ -317,15 +339,16 @@ async function commitMove(d, p) {
     ok = !!now && dist(now.position, p) < 1;
   } catch { ok = false; }
   if (!ok) await recreateDoor(d, { position: p, mapId: mid });
+  else if (!raw) fixCentre(d.id, target);
   OBR.notification.show(`ย้าย "${d.metadata[META].name}" ${sideTxt(d)} แล้ว`, "SUCCESS");
 }
 // ลากประตูอิสระด้วยเครื่องมือย้ายประตู (ไม่ติดกำแพงหมอก/ภาพบ้านที่บัง เพราะย้ายผ่าน API)
 let drag = null, lastPush = 0;
 function dragStart(p) {
-  const wide = doorsNow.filter((x) => dist(x.position, p) < doorR(x) + dpi * 0.35).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
+  const wide = doorsNow.filter((x) => dist(cen(x), p) < doorR(x) + dpi * 0.35).sort((a, b) => dist(cen(a), p) - dist(cen(b), p))[0];
   const d = wide || (picked && doorsNow.find((x) => x.id === picked));
   if (!d) { drag = null; return; }
-  drag = { d, off: wide ? { x: d.position.x - p.x, y: d.position.y - p.y } : { x: 0, y: 0 }, q: null };
+  const pp = posFor(d, p); drag = { d, off: wide ? { x: d.position.x - p.x, y: d.position.y - p.y } : { x: pp.x - p.x, y: pp.y - p.y }, q: null };
 }
 function dragMove(p) {
   if (!drag) return;
@@ -338,5 +361,5 @@ function dragMove(p) {
 async function dragEnd(p) {
   if (!drag) return;
   const { d } = drag; dragMove(p); const q = drag.q || d.position; drag = null; picked = null;
-  await commitMove(d, q);
+  await commitMove(d, q, true);
 }
