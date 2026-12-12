@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELL_LIST, TOOL_ID, MODE_ID, CLASSES, DT_ICON, loadSel, saveSel, loadFav, saveFav, loadCls, saveCls, loadMult, saveMult } from "./shared.js";
+import { SPELL_LIST, BONUS, TOOL_ID, MODE_ID, CLASSES, DT_ICON, loadSel, saveSel, loadFav, saveFav, loadCls, saveCls, loadMult, saveMult } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +28,8 @@ function tags(s) {
   if (s.save) out.push(`🛡 เซฟ ${s.save}`);
   if (s.conc) out.push("🌀 สมาธิ");
   if (s.ritual) out.push("📿 พิธี");
-  return out.map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+  const ba = BONUS.has(s.id) ? `<span class="tag ba" title="ร่ายด้วย Bonus Action">▲ Bonus</span>` : "";
+  return ba + out.map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 }
 function renderRows() {
   const qq = q.trim().toLowerCase();

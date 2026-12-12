@@ -6,6 +6,14 @@ export const TOOL_ID = `${SX}/tool`;
 export const MODE_ID = `${SX}/cast`;
 export const CHANNEL = `${SX}/cast`;
 const SEL_KEY = `${SX}/sel-v1`, FAV_KEY = `${SX}/fav-v1`, CLS_KEY = `${SX}/cls-v1`;
+// เวทที่ร่ายด้วย Bonus Action (กฎ 2024)
+export const BONUS = new Set([
+  "sp_shillelagh", "sp_produce_flame",
+  "sp_divine_favor", "sp_divine_smite", "sp_ensnaring_strike", "sp_expeditious_retreat", "sp_healing_word", "sp_hex",
+  "sp_hunters_mark", "sp_jump", "sp_sanctuary", "sp_searing_smite", "sp_shield_of_faith",
+  "sp_barkskin", "sp_dragons_breath", "sp_flame_blade", "sp_magic_weapon", "sp_misty_step", "sp_shining_smite", "sp_spiritual_weapon",
+  "sp_mass_healing_word", "sp_divine_word",
+]);
 export const spellById = (id) => SPELL_LIST.find((s) => s.id === id) || null;
 export function loadSel() { try { const v = localStorage.getItem(SEL_KEY); return spellById(v) ? v : null; } catch { return null; } }
 export function saveSel(id) { try { localStorage.setItem(SEL_KEY, id); } catch { /* ignore */ } }
