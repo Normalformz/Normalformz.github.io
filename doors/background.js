@@ -39,7 +39,7 @@ function doorShape(p, pair, side, name, mapId) {
     .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(false).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
     .attachedTo(mapId || undefined).disableAttachmentBehavior(["LOCKED"]) // ติดตามภาพแต่ไม่ถูกล็อกตามภาพแผนที่ที่ล็อกไว้
-    .metadata({ [META]: { pair, side, name } }).build();
+    .zIndex(Date.now()).metadata({ [META]: { pair, side, name } }).build();
 }
 // ป้ายชื่อเหนือจุดประตู (GM เห็นเท่านั้น) ติดไปกับจุดประตู
 function doorLabel(door, name, side) {
@@ -234,6 +234,11 @@ OBR.onReady(async () => {
     // (ประตูที่ผูกกับภาพแผนที่ที่ล็อก จะถูกล็อกตามภาพ → ปิดพฤติกรรม LOCKED ของการผูก)
     const fix = doorsNow.filter((d) => d.locked || !(d.disableAttachmentBehavior || []).includes("LOCKED"));
     if (fix.length && role === "GM" && amHandler()) OBR.scene.items.updateItems(fix.map((d) => d.id), (l) => { for (const it of l) { it.locked = false; it.disableAttachmentBehavior = [...new Set([...(it.disableAttachmentBehavior || []), "LOCKED"])]; } }).catch(() => {});
+    if (role === "GM" && amHandler() && doorsNow.length) {
+      const topProp = Math.max(0, ...items.filter((i) => i.layer === "PROP" && !isDoor(i)).map((i) => i.zIndex || 0));
+      const low = doorsNow.filter((d) => (d.zIndex || 0) <= topProp);
+      if (low.length) OBR.scene.items.updateItems(low.map((d) => d.id), (l) => { l.forEach((it, i) => { it.zIndex = Date.now() + i; }); }).catch(() => {});
+    }
   };
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));

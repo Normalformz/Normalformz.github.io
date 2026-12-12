@@ -17,7 +17,7 @@ function shapeLike(d, all) {
     .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(false).visible(d.visible).name(d.name || `🚪 ${m.name}`)
     .attachedTo(parent).disableAttachmentBehavior(["LOCKED"])
-    .metadata({ [META]: { ...m } }).build();
+    .zIndex(Date.now()).metadata({ [META]: { ...m } }).build();
 }
 let lastSig = "";
 function render(force) {
@@ -61,6 +61,7 @@ function render(force) {
       row.querySelector("[data-pick]").addEventListener("click", async () => {
         jump(d.position).catch(() => {});
         OBR.tool.activateTool("rodeo.owlbear.tool/move").catch(() => {});
+        OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.zIndex = Date.now(); it.locked = false; } }).catch(() => {}); // ยกขึ้นบนสุด กันภาพบ้านบังตอนลาก
         try { await OBR.player.select([d.id], true); OBR.notification.show(`เลือกประตูฝั่ง ${row.dataset.side === "A" ? 1 : 2} แล้ว · ลากมุมกรอบเพื่อย่อ/ขยาย`, "INFO"); }
         catch (e) { OBR.notification.show("เลือกประตูไม่ได้: " + (e && e.message || e) + " · ลองกด 🔧 สร้างจุดประตูใหม่", "ERROR"); }
       });
