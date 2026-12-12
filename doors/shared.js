@@ -3,7 +3,7 @@ export const ID = "th.town-doors";
 export const META = `${ID}/door`;          // item metadata ของจุดประตู: { pair, name, side: "A"|"B" }
 export const LABEL = `${ID}/label`;          // item metadata ของป้ายชื่อประตู
 export const FX_CH = `${ID}/fx`;           // broadcast: เอฟเฟกต์ + จอเลื่อนตาม
-export const TOOL = `${ID}/tool`, MODE = `${ID}/place`, NAV = `${ID}/nav`;
+export const TOOL = `${ID}/tool`, MODE = `${ID}/place`, NAV = `${ID}/nav`, MOVE = `${ID}/move`;
 export const isDoor = (it) => !!(it.metadata && it.metadata[META]);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const SHOW = `${ID}/idle`;              // scene metadata: false = ซ่อนวงวาร์ปที่ประตู

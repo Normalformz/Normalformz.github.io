@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, isDoor, dist } from "./shared.js";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, isDoor, dist } from "./shared.js";
 
 let me = "", myConn = "", role = "PLAYER", dpi = 150, party = [];
 // เครื่องที่จัดการวาร์ป: GM ที่ connectionId น้อยสุด (ถ้าไม่มี GM ใช้ผู้เล่นที่ connectionId น้อยสุด) → ย้ายครั้งเดียว ไม่ซ้ำ
@@ -246,4 +246,33 @@ async function setupTools() {
     onToolClick(_ctx, ev) { placeDoor(ev.pointerPosition).catch((e) => { console.error(e); OBR.notification.show("วางประตูไม่ได้: " + (e && e.message || e), "ERROR"); }); return false; },
     onDeactivate() { if (pending) OBR.notification.show("ยังวางประตูฝั่งที่สองไม่เสร็จ · กลับมาคลิกต่อได้", "WARNING"); },
   });
+  await OBR.tool.createMode({
+    id: MOVE, icons: [{ icon: "/doors/move.svg", label: "ย้ายประตู: คลิกประตู แล้วคลิกจุดใหม่", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "move" }],
+    onToolClick(_ctx, ev) { moveClick(ev.pointerPosition).catch((e) => OBR.notification.show("ย้ายประตูไม่ได้: " + (e && e.message || e), "ERROR")); return false; },
+    onDeactivate() { picked = null; },
+  });
+}
+// ---------- ย้ายประตู (GM): คลิกประตูเพื่อเลือก แล้วคลิกจุดใหม่ ----------
+let picked = null;
+const doorAt = (p) => doorsNow.filter((x) => dist(x.position, p) < doorR(x)).sort((a, b) => dist(a.position, p) - dist(b.position, p))[0];
+const sideTxt = (d) => (d.metadata[META].side === "A" ? "ฝั่ง 1" : "ฝั่ง 2");
+async function moveClick(pos) {
+  const hit = doorAt(pos);
+  if (!picked || (hit && hit.id !== picked)) {
+    if (!hit) { OBR.notification.show("คลิกที่จุดประตูที่ต้องการย้ายก่อน", "INFO"); return; }
+    picked = hit.id;
+    OBR.notification.show(`เลือก "${hit.metadata[META].name}" ${sideTxt(hit)} แล้ว · คลิกจุดใหม่ที่จะย้ายไป`, "INFO");
+    return;
+  }
+  const d = doorsNow.find((x) => x.id === picked);
+  if (!d) { picked = null; return; }
+  if (hit && hit.id === picked) { OBR.notification.show("คลิกจุดใหม่ที่ว่างอยู่ (คลิกประตูเดิมซ้ำ = ยังไม่ย้าย)", "INFO"); return; }
+  const p = await OBR.scene.grid.snapPosition(pos, 1, false, true).catch(() => pos);
+  const mp = await mapAt(p);
+  await OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.position = p; it.attachedTo = mp ? mp.m.id : undefined; } });
+  // ป้ายชื่อ (แนบกับประตู) ย้ายตามไปด้วย
+  const labels = await OBR.scene.items.getItems((i) => i.metadata && i.metadata[LABEL] && i.attachedTo === d.id);
+  if (labels.length) await OBR.scene.items.updateItems(labels.map((l) => l.id), (l) => { for (const it of l) it.position = { x: p.x, y: p.y - dpi * 0.6 }; });
+  OBR.notification.show(`ย้าย "${d.metadata[META].name}" ${sideTxt(d)} แล้ว`, "SUCCESS");
+  picked = null;
 }
