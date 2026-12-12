@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { META, LABEL, TOOL, isDoor } from "./shared.js";
+import { META, LABEL, TOOL, MODE, NAV, isDoor } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -32,7 +32,8 @@ function render() {
   });
   $("show").checked = doors.length > 0 && doors.every((d) => d.visible);
 }
-$("place").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); });
+$("place").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, MODE); });
+$("nav").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, NAV); });
 $("show").addEventListener("change", (e) => OBR.scene.items.updateItems([...doors, ...labels].map((d) => d.id), (l) => { for (const it of l) it.visible = e.target.checked; }));
 
 OBR.onReady(async () => {
