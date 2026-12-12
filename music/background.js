@@ -1,14 +1,14 @@
-// เปิดหน้าต่างฟังเพลงเล็กๆ มุมซ้ายล่างให้ทุกคน และให้ GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้
+// เปิดแถบฟังเพลงเล็กๆ กลางขอบบนของจอให้ทุกคน และให้ GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้
 import OBR from "@owlbear-rodeo/sdk";
 import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js";
 
 async function openListener() {
   try {
-    const h = await OBR.viewport.getHeight();
+    const w = await OBR.viewport.getWidth();
     await OBR.popover.open({
-      id: LISTEN_POP, url: "/music/listen.html", width: 250, height: 58,
-      anchorReference: "POSITION", anchorPosition: { left: 12, top: h - 12 },
-      anchorOrigin: { horizontal: "LEFT", vertical: "BOTTOM" }, transformOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
+      id: LISTEN_POP, url: "/music/listen.html", width: 300, height: 46,
+      anchorReference: "POSITION", anchorPosition: { left: Math.round(w / 2), top: 10 },
+      anchorOrigin: { horizontal: "CENTER", vertical: "TOP" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" },
       disableClickAway: true,
     });
   } catch (e) { console.warn("เปิดหน้าต่างเพลงไม่ได้", e); }

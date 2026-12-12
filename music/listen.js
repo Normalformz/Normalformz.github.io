@@ -6,7 +6,7 @@ import { STATE, LISTEN_POP, emptyState } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const VOL_KEY = "th.scene-music/vol", MUTE_KEY = "th.scene-music/mute";
-const BAR_H = 58, TAP_H = 136;
+const BAR_H = 46, TAP_H = 136, BAR_W = 300;
 let unlocked = false, muted = false, master = 0.7, state = emptyState(), obrReady = false;
 try { master = +(localStorage.getItem(VOL_KEY) ?? 70) / 100; muted = localStorage.getItem(MUTE_KEY) === "1"; } catch { /* ignore */ }
 $("vol").value = Math.round(master * 100);
@@ -131,7 +131,7 @@ function layout() {
   if (on !== shownTap && obrReady) {
     shownTap = on;
     OBR.popover.setHeight(LISTEN_POP, on ? BAR_H + TAP_H : BAR_H).catch(() => {});
-    OBR.popover.setWidth(LISTEN_POP, on ? Math.max(250, need.length * 156 + 18) : 250).catch(() => {});
+    OBR.popover.setWidth(LISTEN_POP, on ? Math.max(BAR_W, need.length * 156 + 18) : BAR_W).catch(() => {});
   }
   render();
 }
@@ -142,7 +142,7 @@ function render() {
   const live = state.tracks;
   $("title").innerHTML = !unlocked ? "แตะเพื่อเปิดเพลงประกอบ"
     : err ? `⚠️ ${esc(err.t.title || "")} <small>${err.err}</small>`
-    : decks.some((d) => d.needTap && d.owner) ? "แตะที่คลิป YouTube ด้านบน"
+    : decks.some((d) => d.needTap && d.owner) ? "แตะที่คลิป YouTube ด้านล่าง"
     : live.length ? live.map((t) => esc(t.title || "เพลง")).join(" · ") + (muted ? " <small>(ปิดเสียง)</small>" : "")
     : "<small>ยังไม่มีเพลง</small>";
 }

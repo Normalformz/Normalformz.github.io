@@ -7,19 +7,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     html, body { margin: 0; height: 100%; background: transparent; font-family: "Noto Sans Thai", system-ui, sans-serif; color: #f2eefc; overflow: hidden; }
-    body { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-    .bar { box-sizing: border-box; height: 58px; flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 1px solid #5a5376; border-radius: 12px; background: #1b1826ee; }
+    body { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; }
+    .bar { box-sizing: border-box; height: 46px; flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border: 1px solid #5a5376; border-radius: 23px; background: #1b1826ee; }
     .bar.need { background: #3a2a10; border-color: #ffb84a; animation: pulse 1.6s infinite; cursor: pointer; }
     @keyframes pulse { 50% { box-shadow: 0 0 0 3px #ffb84a55; } }
-    button { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #5a5376; background: #2c2440; color: inherit; font-size: 18px; cursor: pointer; }
-    .mid { flex: 1; min-width: 0; display: grid; gap: 2px; }
-    .t { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #5a5376; background: #2c2440; color: inherit; font-size: 18px; cursor: pointer; }
+    .mid { flex: 1; min-width: 0; display: grid; gap: 0; }
+    .t { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .t small { color: #a49fb8; }
-    input[type=range] { width: 100%; margin: 0; accent-color: #c06bff; height: 16px; }
+    input[type=range] { width: 100%; margin: 0; accent-color: #c06bff; height: 14px; }
     /* ตัวเล่น YouTube: ปกติซ่อนไว้ด้านหลัง · ถ้าเบราว์เซอร์บล็อกเสียง จะโชว์ให้แตะที่คลิปโดยตรง */
     #tap { display: none; box-sizing: border-box; padding: 8px; border: 1px solid #ffb84a; border-radius: 12px; background: #1b1826f2; }
     #tap.on { display: block; }
-    #tap p { margin: 0 0 6px; font-size: 12.5px; color: #ffe2a8; }
+    #tap p { margin: 0 0 6px; font-size: 12.5px; color: #ffe2a8; text-align: center; }
+    #decks { justify-content: center; }
     #decks { display: flex; gap: 6px; }
     .deck { position: relative; width: 150px; height: 96px; border-radius: 8px; overflow: hidden; background: #000; flex: none; }
     .deck iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -31,7 +32,6 @@
   <script type="module" src="./listen.js"></script>
 </head>
 <body>
-  <div id="tap"><p>▶ แตะที่คลิปด้านล่าง 1 ครั้งเพื่อเปิดเสียง YouTube</p><div id="decks"></div></div>
   <div class="bar need" id="bar">
     <button id="btn" type="button" title="เปิด/ปิดเพลง">🎵</button>
     <div class="mid">
@@ -39,5 +39,6 @@
       <input id="vol" type="range" min="0" max="100" value="70" title="ระดับเสียงของฉัน" />
     </div>
   </div>
+  <div id="tap"><p>▶ แตะที่คลิปนี้ 1 ครั้งเพื่อเปิดเสียง YouTube</p><div id="decks"></div></div>
 </body>
 </html>
