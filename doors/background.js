@@ -52,13 +52,13 @@ async function placeDoor(pos) {
   if (!pending) {
     const mp = await mapAt(p);
     const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name, mp && mp.m.id);
-    await OBR.scene.items.addItems([it, doorLabel(it, name, "A")]);
+    await OBR.scene.items.addItems([it]);
     pending = { pair, name, id: it.id };
     OBR.notification.show(`วาง "${name}" ฝั่งแรกแล้ว · คลิกอีกจุดเพื่อวางฝั่งที่สอง (เช่น ประตูในบ้าน)`, "INFO");
   } else {
     const mp = await mapAt(p);
     const it = doorShape(p, pending.pair, "B", pending.name, mp && mp.m.id);
-    await OBR.scene.items.addItems([it, doorLabel(it, pending.name, "B")]);
+    await OBR.scene.items.addItems([it]);
     OBR.notification.show(`เชื่อม "${pending.name}" เรียบร้อย · ลากตัวละครทับจุดประตูเพื่อวาร์ป`, "SUCCESS");
     pending = null;
   }
@@ -217,6 +217,9 @@ OBR.onReady(async () => {
     const items = await OBR.scene.items.getItems();
     prev.clear(); for (const i of items) prev.set(i.id, { x: i.position.x, y: i.position.y });
     doorsNow = items.filter(isDoor); syncIdle(doorsNow);
+    // เอาป้ายชื่อเหนือประตูที่เคยสร้างไว้ออก (ผู้ใช้ไม่อยากให้มีป้าย)
+    const oldLabels = items.filter((i) => i.metadata && i.metadata[LABEL]);
+    if (oldLabels.length && role === "GM" && amHandler()) OBR.scene.items.deleteItems(oldLabels.map((i) => i.id)).catch(() => {});
   };
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));
