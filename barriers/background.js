@@ -16,8 +16,36 @@ async function bounce(t, back, tell) {
   await OBR.scene.items.updateItems([t.id], (l) => { for (const it of l) it.position = back; }).catch(() => {});
   if (tell) OBR.notification.show("ไปทางนั้นไม่ได้ มีสิ่งกีดขวาง", "WARNING");
 }
+// เส้นที่ GM เห็น: สำเนา local บนเลเยอร์สูง (อยู่เหนือภาพแผนที่ทุกเลเยอร์) · ผู้เล่นไม่เห็น
+const ghosts = new Map(); // barrierId → { id, sig }
+let ghostBusy = false, ghostAgain = null;
+async function syncGhosts(bars) {
+  if (role !== "GM") { if (ghosts.size) { const ids = [...ghosts.values()].map((g) => g.id); ghosts.clear(); OBR.scene.local.deleteItems(ids).catch(() => {}); } return; }
+  if (ghostBusy) { ghostAgain = bars; return; }
+  ghostBusy = true;
+  try {
+    const want = new Map(bars.map((b) => [b.id, b]));
+    const del = [...ghosts].filter(([id]) => !want.has(id));
+    const add = [];
+    for (const b of bars) {
+      const sig = JSON.stringify([b.points, b.position, b.rotation, b.scale, b.style && b.style.closed]);
+      const g = ghosts.get(b.id);
+      if (g && g.sig === sig) continue;
+      if (g) del.push([b.id, g]);
+      const closed = !!(b.style && b.style.closed);
+      const it = buildCurve().points(b.points).position(b.position).rotation(b.rotation || 0).scale(b.scale || { x: 1, y: 1 }).closed(closed).tension(0)
+        .strokeColor(STYLE.color).strokeOpacity(0.95).strokeWidth(Math.max(3, dpi * 0.05)).strokeDash([dpi * 0.15, dpi * 0.1])
+        .fillColor(STYLE.color).fillOpacity(closed ? 0.14 : 0).layer("RULER").disableHit(true).locked(true).name("Barrier ghost").build();
+      add.push([b.id, it, sig]);
+    }
+    if (del.length) { await OBR.scene.local.deleteItems(del.map(([, g]) => g.id)).catch(() => {}); for (const [id] of del) ghosts.delete(id); }
+    if (add.length) { await OBR.scene.local.addItems(add.map((a) => a[1])).catch(() => {}); for (const [id, it, sig] of add) ghosts.set(id, { id: it.id, sig }); }
+  } finally { ghostBusy = false; if (ghostAgain) { const n = ghostAgain; ghostAgain = null; syncGhosts(n); } }
+}
 async function onItems(items) {
-  walls = items.filter(isBarrier).flatMap(segs);
+  const bars = items.filter(isBarrier);
+  walls = bars.flatMap(segs);
+  syncGhosts(bars);
   const mySel = role === "PLAYER" ? (await OBR.player.getSelection().catch(() => [])) || [] : [];
   for (const t of items.filter(isToken)) {
     const p = prev.get(t.id), q = t.position;
@@ -54,7 +82,7 @@ function curve(pts, closed, local) {
   const b = buildCurve().points(pts.map((p) => ({ x: p.x - o.x, y: p.y - o.y }))).position(o).closed(closed).tension(0)
     .strokeColor(STYLE.color).strokeOpacity(local ? 0.9 : 1).strokeWidth(Math.max(3, dpi * 0.05)).strokeDash([dpi * 0.15, dpi * 0.1])
     .fillColor(STYLE.color).fillOpacity(closed ? 0.12 : 0).layer("DRAWING");
-  if (local) return b.disableHit(true).locked(true).name("Barrier preview").build();
+  if (local) return b.layer("RULER").disableHit(true).locked(true).name("Barrier preview").build();
   return b.visible(showToPlayers).locked(false).name(closed ? "🚧 สิ่งกีดขวาง (รูป)" : "🚧 สิ่งกีดขวาง (เส้น)").metadata({ [META]: { kind: draft.kind } }).build();
 }
 async function showPreview(pts, closed) {
@@ -137,7 +165,7 @@ async function setupTool() {
 
 OBR.onReady(async () => {
   [role, myId, myConn] = await Promise.all([OBR.player.getRole(), OBR.player.getId(), OBR.player.getConnectionId()]);
-  OBR.player.onChange((p) => { role = p.role; });
+  OBR.player.onChange((p) => { if (p.role !== role) { role = p.role; OBR.scene.items.getItems().then((it) => syncGhosts(it.filter(isBarrier))).catch(() => {}); } });
   party = await OBR.party.getPlayers().catch(() => []);
   OBR.party.onChange((p) => { party = p; });
   OBR.scene.items.onChange(onItems);
@@ -145,7 +173,9 @@ OBR.onReady(async () => {
   OBR.scene.onMetadataChange(readMeta);
   const start = async (ready) => {
     prev.clear(); walls = [];
-    if (!ready) return;
+    if (!ready) { ghosts.clear(); return; }
+    try { const old = await OBR.scene.local.getItems((i) => i.name === "Barrier ghost" || i.name === "Barrier preview"); if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)); } catch { /* ignore */ }
+    ghosts.clear();
     try { dpi = await OBR.scene.grid.getDpi(); readMeta(await OBR.scene.getMetadata()); onItems(await OBR.scene.items.getItems()); } catch { /* ignore */ }
   };
   OBR.scene.onReadyChange(start);

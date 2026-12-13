@@ -24,11 +24,17 @@
     details summary { cursor: pointer; font-weight: 600; }
     details ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
     .note { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 0; }
+    .blist { display: grid; gap: 4px; max-height: 150px; overflow-y: auto; }
+    .blist:empty { display: none; }
+    .brow { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 3px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; background: #15131c; }
+    .acts { display: flex; gap: 4px; }
+    .ico { width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; }
+    .ico.warn { border-color: #ff6b6b66; }
     .hide { display: none !important; }
   </style>
 </head>
 <body>
-  <header><h1>🚧 Barriers <small>v1.0.0</small></h1><p class="sub">สิ่งกีดขวางที่กันการเดิน แต่ไม่บังการมองเห็น ไม่มีเงา</p></header>
+  <header><h1>🚧 Barriers <small>v1.1.0</small></h1><p class="sub">สิ่งกีดขวางที่กันการเดิน แต่ไม่บังการมองเห็น ไม่มีเงา</p></header>
   <div id="player" class="hide"><div class="panel note">บางจุดบนแผนที่มีสิ่งกีดขวางที่มองไม่เห็น ถ้าลากตัวละครข้ามไป ตัวละครจะเด้งกลับที่เดิม</div></div>
   <div id="gm" class="hide">
     <div class="panel">
@@ -43,12 +49,13 @@
       <label class="chk"><input type="checkbox" id="on" checked /> เปิดการกันเดิน</label>
       <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นเส้นสิ่งกีดขวาง</label>
       <div class="row"><span id="count" class="muted">ยังไม่มีสิ่งกีดขวาง</span><button class="btn warn" id="clear" type="button">ลบทั้งหมด</button></div>
+      <div id="list" class="blist"></div>
       <details><summary>วิธีใช้</summary><ul>
         <li><b>เส้น / หลายเหลี่ยม</b>: คลิกต่อจุดไปเรื่อย ๆ ดับเบิลคลิกหรือกด Enter เพื่อจบ · Backspace = ลบจุดล่าสุด · Esc = ยกเลิก</li>
         <li><b>สี่เหลี่ยม</b>: ลากจากมุมถึงมุม · <b>วงกลม</b>: ลากจากจุดกลางออกไป</li>
         <li><b>วาดเอง</b>: ลากเส้นตามใจ ถ้าลากกลับมาใกล้จุดเริ่มจะปิดเป็นรูป</li>
         <li>มีผลเฉพาะตัวละครที่ผู้เล่นลาก ลากข้ามเส้นแล้วจะเด้งกลับที่เดิม · GM ลากผ่านได้</li>
-        <li>เส้นซ่อนจากผู้เล่น · ย้าย/ลบเส้นได้ด้วยเครื่องมือเลือกปกติ (กด ↖ เลือก/ลบ)</li>
+        <li>GM เห็นเส้นแดงอยู่เหนือภาพแผนที่เสมอ · ผู้เล่นไม่เห็น · ลบทีละชิ้นได้จากรายการ (🎯 = ไปดูชิ้นนั้น)</li>
       </ul></details>
     </div>
   </div>

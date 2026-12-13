@@ -1,10 +1,21 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { ON, SHOW, TOOL, MODES, isBarrier } from "./shared.js";
+import { META, ON, SHOW, TOOL, MODES, isBarrier } from "./shared.js";
 const $ = (id) => document.getElementById(id);
 let barriers = [];
+const KIND = { line: "เส้น", rect: "สี่เหลี่ยม", circle: "วงกลม", poly: "หลายเหลี่ยม", free: "วาดเอง" };
 function render() {
   $("count").textContent = barriers.length ? `สิ่งกีดขวางในซีน ${barriers.length} ชิ้น` : "ยังไม่มีสิ่งกีดขวาง";
   $("clear").disabled = !barriers.length;
+  const n = {};
+  $("list").innerHTML = barriers.map((b) => { const k = (b.metadata[META] || {}).kind || "line"; n[k] = (n[k] || 0) + 1; return `<div class="brow" data-id="${b.id}"><span>🚧 ${KIND[k] || k} ${n[k]}</span><span class="acts"><button class="ico" data-go type="button" title="ไปดู + เลือก">🎯</button><button class="ico warn" data-del type="button" title="ลบชิ้นนี้">🗑</button></span></div>`; }).join("");
+  $("list").querySelectorAll(".brow").forEach((row) => {
+    const b = barriers.find((x) => x.id === row.dataset.id);
+    row.querySelector("[data-go]").addEventListener("click", async () => {
+      try { const bb = await OBR.scene.items.getItemBounds([b.id]); await OBR.viewport.animateToBounds({ ...bb, min: { x: bb.min.x - 200, y: bb.min.y - 200 }, max: { x: bb.max.x + 200, y: bb.max.y + 200 }, width: bb.width + 400, height: bb.height + 400 }); } catch { /* ignore */ }
+      OBR.player.select([b.id]).catch(() => {});
+    });
+    row.querySelector("[data-del]").addEventListener("click", () => OBR.scene.items.deleteItems([b.id]));
+  });
 }
 OBR.onReady(async () => {
   const role = await OBR.player.getRole();
