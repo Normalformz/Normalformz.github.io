@@ -50,6 +50,26 @@
     .xrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #15131c; }
     .xrow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .btn.sm2 { min-height: 28px; padding: 0 8px; font-size: 12px; flex: none; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 10px 0 10px; border: 1px solid var(--line); border-radius: 11px; background: #100f15; position: sticky; top: 0; z-index: 2; }
+    .tabs button { height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .tabs button.on { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+    .tabs b { font-size: 11px; color: #c9b6ff; font-weight: 600; }
+    .tab { display: grid; gap: 8px; }
+    .find { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: #0f0e14; color: var(--text); font: inherit; }
+    .hint { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+    .grp { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .pair { padding: 0; gap: 0; }
+    .sum { display: grid; grid-template-columns: 12px 1fr auto 14px; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+    .sum:hover { background: #1c1a25; }
+    .sum .nm { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sum .st { font-size: 11.5px; color: var(--muted); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+    .sum .st.x { color: #9fd4ff; } .sum .st.bad { color: #ffb4b4; }
+    .chev { color: var(--muted); transition: transform .15s; font-size: 16px; line-height: 1; }
+    .pair.open .chev { transform: rotate(90deg); }
+    .pair .body { display: none; padding: 0 10px 10px; gap: 6px; }
+    .pair.open .body { display: grid; }
+    .pair.open { border-color: #6f58b8; }
+    .dot.bad { background: #ff6b6b; }
     .foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
     .foot .ico { width: 28px; height: 28px; }
     .tag { font-size: 11.5px; color: var(--muted); }
@@ -64,35 +84,48 @@
   <script type="module" src="./panel.js"></script>
 </head>
 <body>
-  <header><h1>🚪 Town Doors <small>v1.15.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
+  <header><h1>🚪 Town Doors <small>v1.16.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
   <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
   <div id="gm" class="hide">
-    <div class="panel">
-      <div class="modes"><button class="btn pri" id="nav" type="button" title="คลิกประตู → จอไปภาพอีกฝั่ง">🧭 เดินทาง</button><button class="btn" id="place" type="button" title="คลิก 2 จุด = ประตู 1 คู่">🚪 วางคู่ใหม่</button><button class="btn" id="move" type="button" title="ลากจุดประตูไปวางได้อิสระ">✥ ย้าย</button></div>
-      <label class="chk"><input type="checkbox" id="idle" checked /> แสดงวงวาร์ปที่ประตู (ทุกคนเห็น)</label>
-      <label class="chk" title="ปิด = วาดวงวาร์ปทับทุกอย่างแบบเดิม (เห็นแม้อยู่ในหมอก)"><input type="checkbox" id="fog" checked /> ให้หมอกบังวงวาร์ป (ผู้เล่นไม่เห็นในหมอก)</label>
-      <label class="chk" title="ปิด = แท่นแบบมองจากด้านบน ลำแสงเฉียง"><input type="checkbox" id="tilt" checked /> แท่นวาร์ปแบบมุมเฉียง (มุมสายตา)</label>
-      <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
-      <div class="tools"><button class="btn" id="attach" type="button" title="ผูกประตูที่วางไว้ก่อนหน้าเข้ากับภาพแผนที่ข้างใต้">📌 ผูกกับภาพ</button><button class="btn" id="rebuild" type="button" title="ลบแล้วสร้างจุดประตูใหม่ทั้งหมด (แก้ประตูที่เลือก/ปรับไม่ได้)">🔧 สร้างจุดใหม่</button></div>
-      <details><summary>วิธีใช้</summary><ul>
+    <nav class="tabs"><button data-tab="doors" type="button">🚪 ประตู <b id="cnt"></b></button><button data-tab="scene" type="button">🌀 ข้ามซีน <b id="xcnt"></b></button><button data-tab="set" type="button">⚙ ตั้งค่า</button></nav>
+
+    <section class="tab" id="tab-doors">
+      <div class="modes"><button class="btn pri" id="place" type="button" title="คลิก 2 จุด = ประตู 1 คู่">＋ วางคู่ใหม่</button><button class="btn" id="nav" type="button" title="คลิกประตู → จอไปภาพอีกฝั่ง">🧭 เดินทาง</button><button class="btn" id="move" type="button" title="ลากจุดประตูไปวางได้อิสระ">✥ ย้าย</button></div>
+      <input id="find" class="find hide" placeholder="🔍 ค้นหาประตู" />
+      <div class="list" id="list"></div>
+      <p class="hint">แตะชื่อประตูเพื่อปรับขนาด หมุน ย้าย หรือลบ</p>
+    </section>
+
+    <section class="tab hide" id="tab-scene">
+      <div class="panel xbox">
+        <label class="field"><span>ชื่อซีนนี้</span><input id="sname" maxlength="40" placeholder="เช่น เมืองฮอว์กเฮเวน" /></label>
+        <div class="xnewrow"><input id="xname" maxlength="40" placeholder="ชื่อประตู เช่น ทางไปป่า" /><button class="btn pri" id="xnew" type="button">＋ วาง</button></div>
+      </div>
+      <div id="xopen" class="xlist"></div>
+      <div id="xpend" class="xlist"></div>
+      <div class="list" id="xlist"></div>
+      <p class="hint">เข้าประตูแล้วตัวละครจะหายไปรอ · GM เปิดซีนปลายทาง ตัวละครจะโผล่ที่ประตูปลายทางเอง</p>
+    </section>
+
+    <section class="tab hide" id="tab-set">
+      <div class="panel">
+        <div class="grp">วงวาร์ป</div>
+        <label class="chk"><input type="checkbox" id="idle" checked /> แสดงวงวาร์ปที่ประตู</label>
+        <label class="chk" title="ปิด = วาดวงวาร์ปทับทุกอย่าง (เห็นแม้อยู่ในหมอก)"><input type="checkbox" id="fog" checked /> ให้หมอกบังวงวาร์ป (ผู้เล่น)</label>
+        <label class="chk" title="ปิด = แท่นแบบมองจากด้านบน ลำแสงเฉียง"><input type="checkbox" id="tilt" checked /> แท่นแบบมุมเฉียง (มุมสายตา)</label>
+        <div class="grp">จุดประตู</div>
+        <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
+        <div class="tools"><button class="btn" id="attach" type="button" title="ผูกประตูที่วางไว้ก่อนหน้าเข้ากับภาพแผนที่ข้างใต้">📌 ผูกกับภาพ</button><button class="btn" id="rebuild" type="button" title="ลบแล้วสร้างจุดประตูใหม่ทั้งหมด (แก้ประตูที่เลือก/ปรับไม่ได้)">🔧 สร้างจุดใหม่</button></div>
+      </div>
+      <details class="panel"><summary>วิธีใช้</summary><ul>
         <li><b>วางคู่ใหม่</b>: คลิกที่บ้านในแผนที่เมือง แล้วคลิกที่ประตูในภาพภายในบ้าน</li>
         <li>ลากตัวละครทับวงวาร์ป ตัวละครจะวาร์ปไปอีกฝั่ง</li>
         <li><b>เดินทาง</b>: คลิกที่ประตู จอไปภาพอีกฝั่ง (หรือคลิกขวาที่จุดประตู)</li>
         <li><b>ย้าย</b>: ลากจุดประตูไปวางตรงไหนก็ได้ หรือกด ✥ ในรายการแล้วคลิกจุดใหม่</li>
-        <li><b>ประตูข้ามซีน</b>: ตั้งชื่อซีน → พิมพ์ชื่อประตู กด ＋ วาง แล้วคลิกจุดบนแผนที่ → เปิดซีนปลายทาง ตั้งชื่อซีน แล้วกด "วางปลายทางที่นี่"</li>
-        <li>🎯 ไปที่ประตูและเลือกไว้ · แถบเลื่อน = ขนาดประตูฝั่งนั้น · ↻ หมุน = หันวงวาร์ปไปทางไหนก็ได้ 0–359°</li>
+        <li><b>ข้ามซีน</b>: ตั้งชื่อซีน → พิมพ์ชื่อประตู กด ＋ วาง แล้วคลิกจุด → เปิดซีนปลายทาง ตั้งชื่อซีน แล้วกด "วางปลายทางที่นี่"</li>
+        <li>🎯 ไปที่ประตูและเลือกไว้ · แถบม่วง = ขนาด · ↻ หมุน = หันวงวาร์ป 0–359°</li>
       </ul></details>
-    </div>
-    <div class="sec">🌀 ประตูข้ามซีน</div>
-    <div class="panel xbox">
-      <label class="field"><span>ชื่อซีนนี้</span><input id="sname" maxlength="40" placeholder="เช่น เมืองฮอว์กเฮเวน" /></label>
-      <div class="xnewrow"><input id="xname" maxlength="40" placeholder="ชื่อประตู เช่น ทางไปป่า" /><button class="btn" id="xnew" type="button">＋ วาง</button></div>
-      <div id="xopen" class="xlist"></div>
-      <div id="xpend" class="xlist"></div>
-      <p class="note">เข้าประตูแล้วตัวละครจะหายไปรอ · GM เปิดซีนปลายทางเมื่อพร้อม ตัวละครจะโผล่ที่ประตูปลายทางเอง ไม่ต้องลากโทเคนใหม่</p>
-    </div>
-    <div class="sec">ประตูในซีนนี้</div>
-    <div class="list" id="list"></div>
+    </section>
   </div>
 </body>
 </html>
