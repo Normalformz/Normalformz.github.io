@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, isDoor, dist } from "./shared.js";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, isDoor, dist } from "./shared.js";
 
 let me = "", myConn = "", role = "PLAYER", dpi = 150, party = [];
 // เครื่องที่จัดการวาร์ป: GM ที่ connectionId น้อยสุด (ถ้าไม่มี GM ใช้ผู้เล่นที่ connectionId น้อยสุด) → ย้ายครั้งเดียว ไม่ซ้ำ
@@ -108,11 +108,15 @@ let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
 const VID = (n) => new URL(`./${n}.webm`, location.href).href;
 let fogMode = true, showIdle = true;
-const portals = new Map(); // doorId → { id, x, y, k }
+const portals = new Map(); // doorId → { id, x, y, k, r, v }
 // วิดีโอ 512×640 · กลางแท่นอยู่ที่ (304, 480) · รัศมีแท่น 150px = ครึ่งช่อง → 300px ต่อช่อง
-function portalImg(name, at, k, layer) {
-  return buildImage({ width: 512, height: 640, url: VID(name), mime: "video/webm" }, { dpi: 300, offset: { x: 304, y: 480 } })
-    .position(at).scale({ x: k, y: k }).layer(layer).disableHit(true).locked(true).name("Town Doors FX").build();
+// view "tilt" = แท่นมุมเฉียง ลำแสงตั้งขึ้น (กลางแท่น 256,520) · "top" = มองจากบน ลำแสงเฉียง (กลางแท่น 304,480)
+let view = "tilt";
+const rotOf = (d) => (d && d.metadata && d.metadata[META] && +d.metadata[META].rot) || 0;
+function portalImg(name, at, k, layer, rot = 0) {
+  const tilt = view !== "top";
+  return buildImage({ width: 512, height: 640, url: VID(tilt ? name + "-tilt" : name), mime: "video/webm" }, { dpi: 300, offset: tilt ? { x: 256, y: 520 } : { x: 304, y: 480 } })
+    .position(at).scale({ x: k, y: k }).rotation(rot).layer(layer).disableHit(true).locked(true).name("Town Doors FX").build();
 }
 let portalBusy = false, portalAgain = false;
 async function syncPortals(doors) {
@@ -122,19 +126,21 @@ async function syncPortals(doors) {
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
     const want = fogMode && showIdle ? doors.filter((d) => pairs[d.metadata[META].pair].length >= 2) : [];
-    const add = [], upd = [];
+    const add = [], upd = [], del0 = [];
     for (const d of want) {
-      const c = cen(d), k = doorK(d), p = portals.get(d.id);
-      if (!p) { const it = portalImg("warp-idle", c, k, "MOUNT"); add.push([d.id, it, c, k]); }
-      else if (dist(p, c) > 0.5 || Math.abs(p.k - k) > 0.001) upd.push([p.id, c, k, d.id]);
+      const c = cen(d), k = doorK(d), r = rotOf(d), p = portals.get(d.id);
+      if (p && p.v !== view) { del0.push(p.id); portals.delete(d.id); }
+      if (!portals.get(d.id)) { const it = portalImg("warp-idle", c, k, "MOUNT", r); add.push([d.id, it, c, k, r]); }
+      else if (dist(p, c) > 0.5 || Math.abs(p.k - k) > 0.001 || p.r !== r) upd.push([p.id, c, k, d.id, r]);
     }
     const keep = new Set(want.map((d) => d.id));
     const del = [...portals].filter(([id]) => !keep.has(id));
+    if (del0.length) await OBR.scene.local.deleteItems(del0).catch(() => {});
     if (del.length) { await OBR.scene.local.deleteItems(del.map(([, p]) => p.id)).catch(() => {}); for (const [id] of del) portals.delete(id); }
-    if (add.length) { await OBR.scene.local.addItems(add.map((a) => a[1])); for (const [id, it, c, k] of add) portals.set(id, { id: it.id, x: c.x, y: c.y, k }); }
+    if (add.length) { await OBR.scene.local.addItems(add.map((a) => a[1])); for (const [id, it, c, k, r] of add) portals.set(id, { id: it.id, x: c.x, y: c.y, k, r, v: view }); }
     if (upd.length) {
-      await OBR.scene.local.updateItems(upd.map((u) => u[0]), (l) => { for (const it of l) { const u = upd.find((x) => x[0] === it.id); it.position = u[1]; it.scale = { x: u[2], y: u[2] }; } }).catch(() => {});
-      for (const [lid, c, k, did] of upd) portals.set(did, { id: lid, x: c.x, y: c.y, k });
+      await OBR.scene.local.updateItems(upd.map((u) => u[0]), (l) => { for (const it of l) { const u = upd.find((x) => x[0] === it.id); it.position = u[1]; it.scale = { x: u[2], y: u[2] }; it.rotation = u[4]; } }).catch(() => {});
+      for (const [lid, c, k, did, r] of upd) portals.set(did, { id: lid, x: c.x, y: c.y, k, r, v: view });
     }
   } catch (e) { console.error("Town Doors portals", e); }
   finally { portalBusy = false; if (portalAgain) { portalAgain = false; syncPortals(doorsNow); } }
@@ -175,7 +181,7 @@ async function onItems(items) {
     const plan = [];
     for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
-    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
+    for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), rot: rotOf(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
     // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
@@ -188,15 +194,15 @@ async function onItems(items) {
     await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); });
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
-      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), rot: rotOf(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
   } finally { busy = false; }
   function other(m) { return cen(m.to); }
 }
 
 // ประตูเปิดแบบวางในฉาก (หมอกบังได้) · วิดีโอยาว 2.2 วิ แล้วลบทิ้ง
-async function sceneFx(at, mode, k = 1) {
-  const it = portalImg(mode === "out" ? "warp-out" : "warp-in", at, k || 1, "ATTACHMENT");
+async function sceneFx(at, mode, k = 1, rot = 0) {
+  const it = portalImg(mode === "out" ? "warp-out" : "warp-in", at, k || 1, "ATTACHMENT", rot || 0);
   try { await OBR.scene.local.addItems([it]); } catch { return; }
   setTimeout(() => OBR.scene.local.deleteItems([it.id]).catch(() => {}), 2200);
 }
@@ -234,8 +240,8 @@ async function attachAll() {
   OBR.notification.show(plan.length ? `ผูกประตู ${plan.length} จุดเข้ากับภาพแผนที่แล้ว · ย้ายภาพแล้วประตูจะไปด้วย` : "ประตูทุกจุดผูกกับภาพแผนที่อยู่แล้ว", "SUCCESS");
 }
 // ประตูวาร์ปเคลื่อนไหว: ใช้หน้าต่างเอฟเฟกต์โปร่งใสเต็มจอ (/fx.html เดียวกับ Attack FX) ตามตำแหน่งบนแผนที่แม้เลื่อน/ซูมจอ
-function doorFx(at, mode, k = 1) {
-  if (fogMode) { sceneFx(at, mode, k); return; }
+function doorFx(at, mode, k = 1, rot = 0) {
+  if (fogMode) { sceneFx(at, mode, k, rot); return; }
   const cast = { id: uid(), spell: mode === "out" ? "warpdoor_out" : "warpdoor_in", x: at.x, y: at.y, r: dpi * (k || 1), top: true };
   OBR.modal.open({ id: `th.invoker-fx/fx-${cast.id}`, url: "/fx.html?c=" + encodeURIComponent(JSON.stringify(cast)), fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true })
     .catch(() => portalFx(at, mode === "out"));
@@ -249,9 +255,9 @@ function onFx(msg) {
     return;
   }
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
-  if (d.kind === "open") doorFx(d.door || d.at, "in", d.k);
+  if (d.kind === "open") doorFx(d.door || d.at, "in", d.k, d.rot);
   if (d.kind === "arrive") {
-    doorFx(d.door, "out", d.k);
+    doorFx(d.door, "out", d.k, d.rot);
     const mine = role !== "GM" ? d.owner === me || d.mover === me : d.owner === me && d.mover === me;
     if (mine) follow(d.at);
   }
@@ -262,13 +268,13 @@ const otherSide = (d) => doorsNow.find((x) => x.id !== d.id && x.metadata[META].
 async function goTo(door) {
   const to = otherSide(door);
   if (!to) { OBR.notification.show("ประตูนี้ยังไม่ได้เชื่อมอีกฝั่ง", "WARNING"); return; }
-  doorFx(cen(door), "in", doorK(door));
+  doorFx(cen(door), "in", doorK(door), rotOf(door));
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
   try {
     const best = await mapAt(cen(to));
     if (best) await OBR.viewport.animateToBounds(best.b); else await follow(cen(to));
   } catch { follow(cen(to)); }
-  setTimeout(() => doorFx(cen(to), "out", doorK(to)), 350);
+  setTimeout(() => doorFx(cen(to), "out", doorK(to), rotOf(to)), 350);
 }
 let lastSel = "";
 async function onPlayer(p) {
@@ -288,7 +294,7 @@ OBR.onReady(async () => {
   // ฟังการเปลี่ยนแปลงของซีนก่อน เผื่อการสร้างเครื่องมือ/เมนูล้มเหลว
   const start = async (ready) => {
     if (!ready) { prev.clear(); portals.clear(); syncIdle([]); return; }
-    try { const m = await OBR.scene.getMetadata(); fogMode = m[FOGM] !== false; showIdle = m[SHOW] !== false; } catch { /* ignore */ }
+    try { const m = await OBR.scene.getMetadata(); fogMode = m[FOGM] !== false; showIdle = m[SHOW] !== false; view = m[VIEW] === "top" ? "top" : "tilt"; } catch { /* ignore */ }
     try { const old = await OBR.scene.local.getItems((i) => i.name === "Town Doors FX"); if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)); } catch { /* ignore */ }
     dpi = await OBR.scene.grid.getDpi();
     const items = await OBR.scene.items.getItems();
@@ -308,9 +314,9 @@ OBR.onReady(async () => {
     }
   };
   const readMeta = (m) => {
-    const f = m[FOGM] !== false, sh = m[SHOW] !== false;
-    if (f === fogMode && sh === showIdle) return;
-    fogMode = f; showIdle = sh;
+    const f = m[FOGM] !== false, sh = m[SHOW] !== false, v = m[VIEW] === "top" ? "top" : "tilt";
+    if (f === fogMode && sh === showIdle && v === view) return;
+    fogMode = f; showIdle = sh; view = v;
     if (!fogMode) clearPortals();
     syncIdle(doorsNow);
   };

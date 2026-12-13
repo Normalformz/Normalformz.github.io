@@ -36,6 +36,9 @@
     .dot.A { background: #c06bff; } .dot.B { background: #ffb03a; }
     .side input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
     .pct { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .rot { display: grid; grid-template-columns: 52px 1fr 40px; align-items: center; gap: 6px; margin-top: -2px; }
+    .rot input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #59b8ff; }
+    .lbl.sm { font-size: 11.5px; color: var(--muted); font-weight: 500; }
     .foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
     .foot .ico { width: 28px; height: 28px; }
     .tag { font-size: 11.5px; color: var(--muted); }
@@ -50,13 +53,14 @@
   <script type="module" src="./panel.js"></script>
 </head>
 <body>
-  <header><h1>🚪 Town Doors <small>v1.13.1</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
+  <header><h1>🚪 Town Doors <small>v1.14.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
   <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
   <div id="gm" class="hide">
     <div class="panel">
       <div class="modes"><button class="btn pri" id="nav" type="button" title="คลิกประตู → จอไปภาพอีกฝั่ง">🧭 เดินทาง</button><button class="btn" id="place" type="button" title="คลิก 2 จุด = ประตู 1 คู่">🚪 วางคู่ใหม่</button><button class="btn" id="move" type="button" title="ลากจุดประตูไปวางได้อิสระ">✥ ย้าย</button></div>
       <label class="chk"><input type="checkbox" id="idle" checked /> แสดงวงวาร์ปที่ประตู (ทุกคนเห็น)</label>
       <label class="chk" title="ปิด = วาดวงวาร์ปทับทุกอย่างแบบเดิม (เห็นแม้อยู่ในหมอก)"><input type="checkbox" id="fog" checked /> ให้หมอกบังวงวาร์ป (ผู้เล่นไม่เห็นในหมอก)</label>
+      <label class="chk" title="ปิด = แท่นแบบมองจากด้านบน ลำแสงเฉียง"><input type="checkbox" id="tilt" checked /> แท่นวาร์ปแบบมุมเฉียง (มุมสายตา)</label>
       <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
       <div class="tools"><button class="btn" id="attach" type="button" title="ผูกประตูที่วางไว้ก่อนหน้าเข้ากับภาพแผนที่ข้างใต้">📌 ผูกกับภาพ</button><button class="btn" id="rebuild" type="button" title="ลบแล้วสร้างจุดประตูใหม่ทั้งหมด (แก้ประตูที่เลือก/ปรับไม่ได้)">🔧 สร้างจุดใหม่</button></div>
       <details><summary>วิธีใช้</summary><ul>
@@ -64,7 +68,7 @@
         <li>ลากตัวละครทับวงวาร์ป ตัวละครจะวาร์ปไปอีกฝั่ง</li>
         <li><b>เดินทาง</b>: คลิกที่ประตู จอไปภาพอีกฝั่ง (หรือคลิกขวาที่จุดประตู)</li>
         <li><b>ย้าย</b>: ลากจุดประตูไปวางตรงไหนก็ได้ หรือกด ✥ ในรายการแล้วคลิกจุดใหม่</li>
-        <li>🎯 ไปที่ประตูและเลือกไว้ · แถบเลื่อน = ขนาดประตูฝั่งนั้น</li>
+        <li>🎯 ไปที่ประตูและเลือกไว้ · แถบเลื่อน = ขนาดประตูฝั่งนั้น · ↻ หมุน = หันวงวาร์ปไปทางไหนก็ได้ 0–359°</li>
       </ul></details>
     </div>
     <div class="sec">ประตูในซีนนี้</div>
