@@ -17,12 +17,13 @@ OBR.onReady(async () => {
   const size = new Map();  // doorId → อัตราส่วนขนาด (1 = 0.9 ช่อง)
   const live = new Map();  // doorId → handle
   let show = true;
+  const gm = (await OBR.player.getRole().catch(() => "PLAYER")) === "GM";
   const sync = (items) => {
     const doors = (items || []).filter(isDoor);
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
     const want = new Set();
-    if (show) for (const d of doors) if (pairs[d.metadata[META].pair].length >= 2) { want.add(d.id); if (!pos.has(d.id)) pos.set(d.id, { x: d.position.x, y: d.position.y }); size.set(d.id, Math.max(0.25, Math.min(4, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / (dpi * 0.9)))); }
+    if (show) for (const d of doors) if ((pairs[d.metadata[META].pair].length >= 2 || d.metadata[META].x) && (gm || !d.metadata[META].hid)) { want.add(d.id); if (!pos.has(d.id)) pos.set(d.id, { x: d.position.x, y: d.position.y }); size.set(d.id, Math.max(0.25, Math.min(4, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / (dpi * 0.9)))); }
     // ใช้จุดกลางของกรอบจริงบนแผนที่ (แม่นแม้จุดประตูถูกผูกกับภาพ)
     if (want.size) OBR.scene.items.getItems([...want]).then(async (list) => { for (const d of list) { try { const b = await OBR.scene.items.getItemBounds([d.id]); pos.set(d.id, { x: b.center.x, y: b.center.y }); } catch { pos.set(d.id, { x: d.position.x, y: d.position.y }); } } }).catch(() => {});
     for (const id of want) if (!live.has(id)) {

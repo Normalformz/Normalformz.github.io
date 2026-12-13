@@ -126,7 +126,8 @@ async function syncPortals(doors) {
   try {
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
-    const want = fogMode && showIdle ? doors.filter((d) => isX(d) || pairs[d.metadata[META].pair].length >= 2) : [];
+    // วาร์ปที่ GM ซ่อนไว้ (hid) ผู้เล่นไม่เห็นวงวาร์ป แต่ยังวาร์ปได้ (ทางลับ)
+    const want = fogMode && showIdle ? doors.filter((d) => (isX(d) || pairs[d.metadata[META].pair].length >= 2) && (role === "GM" || !d.metadata[META].hid)) : [];
     const add = [], upd = [], del0 = [];
     for (const d of want) {
       const c = cen(d), k = doorK(d), r = rotOf(d), p = portals.get(d.id);

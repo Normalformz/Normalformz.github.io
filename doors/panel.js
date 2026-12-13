@@ -47,7 +47,7 @@ function renderX() {
 let lastSig = "", expanded = null;
 const xShort = (link, side) => { const o = (links[link] || {})[side === "A" ? "B" : "A"]; return o ? `→ ${o.sceneName}` : "ยังไม่มีปลายทาง"; };
 function render(force) {
-  const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible, d.metadata[META].rot || 0]).sort());
+  const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible, d.metadata[META].rot || 0, !!d.metadata[META].hid]).sort());
   if (!force && sig === lastSig) return;
   const ae = document.activeElement;
   if (dragging || (ae && ae.classList && ae.classList.contains("name"))) { pending = true; return; }
@@ -58,10 +58,11 @@ function render(force) {
   const card = (k) => {
     const p = pairs[k], any = p.A || p.B, xl = any.metadata[META].x, ok = (p.A && p.B) || xl;
     const side = (sd) => { const d = p[sd]; if (!d) return ""; const pct = Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), rot = Math.round(+d.metadata[META].rot || 0);
-      return `<div class="side" data-side="${sd}"><span class="lbl"><i class="dot ${xl ? "X" : sd}"></i>${xl ? "ประตู" : `ฝั่ง ${sd === "A" ? 1 : 2}`}</span><button class="ico" data-pick type="button" title="ไปที่ประตูและเลือกไว้">🎯</button><button class="ico" data-mv type="button" title="ย้าย: ลากหรือคลิกจุดใหม่บนแผนที่">✥</button><input type="range" min="25" max="400" step="5" value="${pct}" title="ขนาด" /><span class="pct">${pct}%</span></div><div class="rot" data-side="${sd}"><span class="lbl sm">↻ หมุน</span><input type="range" min="0" max="359" step="1" value="${rot}" title="หมุนวงวาร์ป" /><span class="pct">${rot}°</span></div>`; };
+      return `<div class="side" data-side="${sd}"><span class="lbl"><i class="dot ${xl ? "X" : sd}"></i>${xl ? "ประตู" : `ฝั่ง ${sd === "A" ? 1 : 2}`}</span><button class="ico" data-pick type="button" title="ไปที่ประตูและเลือกไว้">🎯</button><button class="ico" data-mv type="button" title="ย้าย: ลากหรือคลิกจุดใหม่บนแผนที่">✥</button><button class="ico eye${d.metadata[META].hid ? " off" : ""}" data-hid type="button" title="${d.metadata[META].hid ? "ซ่อนจากผู้เล่นอยู่ · กดเพื่อให้ผู้เล่นเห็น" : "ผู้เล่นเห็นวงวาร์ปนี้ · กดเพื่อซ่อน"}">${d.metadata[META].hid ? "🙈" : "👁"}</button><input type="range" min="25" max="400" step="5" value="${pct}" title="ขนาด" /><span class="pct">${pct}%</span></div><div class="rot" data-side="${sd}"><span class="lbl sm">↻ หมุน</span><input type="range" min="0" max="359" step="1" value="${rot}" title="หมุนวงวาร์ป" /><span class="pct">${rot}°</span></div>`; };
     const sizes = [p.A, p.B].filter(Boolean).map((d) => Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100) + "%").join(" · ");
     const st = xl ? `<span class="st x">${esc(xShort(xl, any.metadata[META].side))}</span>` : ok ? `<span class="st">${sizes}</span>` : `<span class="st bad">ขาดฝั่ง 2</span>`;
-    return `<div class="pair${expanded === k ? " open" : ""}" data-pair="${k}"><button class="sum" type="button"><i class="dot ${xl ? "X" : ok ? "A" : "bad"}"></i><span class="nm">${esc(any.metadata[META].name)}</span>${st}<span class="chev">›</span></button><div class="body">
+    const nh = [p.A, p.B].filter((d) => d && d.metadata[META].hid).length;
+    return `<div class="pair${expanded === k ? " open" : ""}" data-pair="${k}"><button class="sum" type="button"><i class="dot ${xl ? "X" : ok ? "A" : "bad"}"></i><span class="nm">${nh ? `<span class="hidtag" title="ซ่อนจากผู้เล่น">🙈${xl || nh === 2 ? "" : nh}</span> ` : ""}${esc(any.metadata[META].name)}</span>${st}<span class="chev">›</span></button><div class="body">
       <div class="head"><input class="name" value="${esc(any.metadata[META].name)}" maxlength="40" /><button class="ico warn" data-del type="button" title="ลบประตูนี้">🗑</button></div>
       ${side("A")}${side("B")}
       ${xl ? `<div class="xinfo">🌀 ${xDest(xl, any.metadata[META].side)}</div>` : ok ? `<div class="foot"><span class="tag">ขนาดทั้งคู่</span><button class="ico" data-both="-1" type="button" title="เล็กลงทั้ง 2 ฝั่ง">－</button><button class="ico" data-both="1" type="button" title="ใหญ่ขึ้นทั้ง 2 ฝั่ง">＋</button></div>` : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางคู่ใหม่" แล้วคลิกอีกจุด หรือกด 🗑</span>`}</div></div>`;
@@ -108,6 +109,12 @@ function render(force) {
         OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) { it.zIndex = Date.now(); it.locked = false; } }).catch(() => {}); // ยกขึ้นบนสุด กันภาพบ้านบังตอนลาก
         try { await OBR.player.select([d.id], true); OBR.notification.show(`เลือกประตูฝั่ง ${row.dataset.side === "A" ? 1 : 2} แล้ว · ลากมุมกรอบเพื่อย่อ/ขยาย`, "INFO"); }
         catch (e) { OBR.notification.show("เลือกประตูไม่ได้: " + (e && e.message || e) + " · ลองกด 🔧 สร้างจุดประตูใหม่", "ERROR"); }
+      });
+      row.querySelector("[data-hid]").addEventListener("click", () => {
+        const v = !d.metadata[META].hid;
+        OBR.scene.items.updateItems([d.id], (l) => { for (const it of l) it.metadata[META] = { ...it.metadata[META], hid: v }; })
+          .then(() => OBR.notification.show(v ? "ซ่อนวงวาร์ปนี้จากผู้เล่นแล้ว (ยังวาร์ปได้)" : "ผู้เล่นเห็นวงวาร์ปนี้แล้ว", "INFO"))
+          .catch((e) => OBR.notification.show("เปลี่ยนไม่ได้: " + (e && e.message || e), "ERROR"));
       });
       row.querySelector("[data-mv]").addEventListener("click", () => { jump(d.position).catch(() => {}); OBR.broadcast.sendMessage(FX_CH, { kind: "pick", id: d.id }, { destination: "LOCAL" }); });
       row.querySelectorAll("[data-sz]").forEach((b) => b.addEventListener("click", () => setScale([d.id], (v) => v * (b.dataset.sz === "1" ? 1.2 : 1 / 1.2))));
