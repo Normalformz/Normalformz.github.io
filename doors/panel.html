@@ -39,6 +39,17 @@
     .rot { display: grid; grid-template-columns: 52px 1fr 40px; align-items: center; gap: 6px; margin-top: -2px; }
     .rot input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #59b8ff; }
     .lbl.sm { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .dot.X { background: #59b8ff; }
+    .xinfo { font-size: 12px; color: #9fd4ff; }
+    .xbox { display: grid; gap: 8px; }
+    .field { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+    .field input, .xnewrow input { min-width: 0; height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: #0f0e14; color: var(--text); font: inherit; }
+    .xnewrow { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+    .xlist { display: grid; gap: 6px; }
+    .xlist:empty { display: none; }
+    .xrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #15131c; }
+    .xrow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .btn.sm2 { min-height: 28px; padding: 0 8px; font-size: 12px; flex: none; }
     .foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
     .foot .ico { width: 28px; height: 28px; }
     .tag { font-size: 11.5px; color: var(--muted); }
@@ -53,7 +64,7 @@
   <script type="module" src="./panel.js"></script>
 </head>
 <body>
-  <header><h1>🚪 Town Doors <small>v1.14.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
+  <header><h1>🚪 Town Doors <small>v1.15.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
   <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
   <div id="gm" class="hide">
     <div class="panel">
@@ -68,8 +79,17 @@
         <li>ลากตัวละครทับวงวาร์ป ตัวละครจะวาร์ปไปอีกฝั่ง</li>
         <li><b>เดินทาง</b>: คลิกที่ประตู จอไปภาพอีกฝั่ง (หรือคลิกขวาที่จุดประตู)</li>
         <li><b>ย้าย</b>: ลากจุดประตูไปวางตรงไหนก็ได้ หรือกด ✥ ในรายการแล้วคลิกจุดใหม่</li>
+        <li><b>ประตูข้ามซีน</b>: ตั้งชื่อซีน → พิมพ์ชื่อประตู กด ＋ วาง แล้วคลิกจุดบนแผนที่ → เปิดซีนปลายทาง ตั้งชื่อซีน แล้วกด "วางปลายทางที่นี่"</li>
         <li>🎯 ไปที่ประตูและเลือกไว้ · แถบเลื่อน = ขนาดประตูฝั่งนั้น · ↻ หมุน = หันวงวาร์ปไปทางไหนก็ได้ 0–359°</li>
       </ul></details>
+    </div>
+    <div class="sec">🌀 ประตูข้ามซีน</div>
+    <div class="panel xbox">
+      <label class="field"><span>ชื่อซีนนี้</span><input id="sname" maxlength="40" placeholder="เช่น เมืองฮอว์กเฮเวน" /></label>
+      <div class="xnewrow"><input id="xname" maxlength="40" placeholder="ชื่อประตู เช่น ทางไปป่า" /><button class="btn" id="xnew" type="button">＋ วาง</button></div>
+      <div id="xopen" class="xlist"></div>
+      <div id="xpend" class="xlist"></div>
+      <p class="note">เข้าประตูแล้วตัวละครจะหายไปรอ · GM เปิดซีนปลายทางเมื่อพร้อม ตัวละครจะโผล่ที่ประตูปลายทางเอง ไม่ต้องลากโทเคนใหม่</p>
     </div>
     <div class="sec">ประตูในซีนนี้</div>
     <div class="list" id="list"></div>

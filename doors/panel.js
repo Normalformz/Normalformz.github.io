@@ -1,5 +1,5 @@
 import OBR, { buildShape } from "@owlbear-rodeo/sdk";
-import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, isDoor } from "./shared.js";
+import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, isDoor, isX } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -19,6 +19,31 @@ function shapeLike(d, all) {
     .attachedTo(parent).disableAttachmentBehavior(["LOCKED"])
     .zIndex(Date.now()).metadata({ [META]: { ...m } }).build();
 }
+// ---------- ประตูข้ามซีน ----------
+let sceneInfo = null, links = {}, pend = [];
+const xDest = (link, side) => { const o = (links[link] || {})[side === "A" ? "B" : "A"]; return o ? `ไปซีน "${esc(o.sceneName)}"` : `ยังไม่ได้วางปลายทาง · เปิดซีนปลายทางแล้วกด "วางปลายทางที่นี่"`; };
+async function dropEnd(link, side) {
+  const rm = await OBR.room.getMetadata(); const nl = { ...(rm[LINKS] || {}) };
+  if (!nl[link]) return;
+  const l = { ...nl[link] }; delete l[side];
+  if (!l.A && !l.B) delete nl[link]; else nl[link] = l;
+  await OBR.room.setMetadata({ [LINKS]: nl });
+}
+function renderX() {
+  const ae = document.activeElement;
+  if (!(ae && ae.id === "sname")) $("sname").value = (sceneInfo && sceneInfo.name) || "";
+  const here = sceneInfo && sceneInfo.id;
+  const open = Object.entries(links).filter(([, l]) => (l.A ? 1 : 0) + (l.B ? 1 : 0) === 1 && (l.A || l.B).scene !== here);
+  $("xopen").innerHTML = open.length ? open.map(([k, l]) => `<div class="xrow"><span>↪ <b>${esc(l.name)}</b> <span class="tag">จากซีน "${esc((l.A || l.B).sceneName)}"</span></span><button class="btn sm2" data-end="${k}" type="button">วางปลายทางที่นี่</button></div>`).join("") : "";
+  $("xopen").querySelectorAll("[data-end]").forEach((b) => b.addEventListener("click", () => { const l = links[b.dataset.end]; OBR.broadcast.sendMessage(FX_CH, { kind: "splace", link: b.dataset.end, end: l.A ? "B" : "A", name: l.name }, { destination: "LOCAL" }); }));
+  $("xpend").innerHTML = pend.length ? `<div class="tag">ตัวละครที่รอข้ามซีน</div>` + pend.map((e) => { const d = (links[e.link] || {})[e.to]; return `<div class="xrow"><span>⏳ <b>${esc(e.name)}</b> <span class="tag">→ ${d ? `ซีน "${esc(d.sceneName)}"` : "ปลายทางถูกลบ"}</span></span><button class="btn sm2" data-back="${e.id}" type="button" title="ส่งกลับไปประตูต้นทาง">ส่งกลับ</button></div>`; }).join("") : "";
+  $("xpend").querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", async () => {
+    const rm = await OBR.room.getMetadata();
+    const list = (rm[PENDING] || []).map((e) => e.id === b.dataset.back ? { ...e, to: e.from, from: e.to } : e);
+    await OBR.room.setMetadata({ [PENDING]: list });
+    OBR.notification.show("ตัวละครจะกลับไปโผล่ที่ประตูต้นทาง เมื่อซีนนั้นเปิดอยู่", "INFO");
+  }));
+}
 let lastSig = "";
 function render(force) {
   const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible, d.metadata[META].rot || 0]).sort());
@@ -28,14 +53,14 @@ function render(force) {
   pending = false; lastSig = sig;
   const pairs = {};
   for (const d of doors) (pairs[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
-  const keys = Object.keys(pairs).sort((a, b) => (pairs[a].A || pairs[a].B).metadata[META].name.localeCompare((pairs[b].A || pairs[b].B).metadata[META].name, "th", { numeric: true }));
+  const keys = Object.keys(pairs).sort((a, b) => (+!!(pairs[a].A || pairs[a].B).metadata[META].x - +!!(pairs[b].A || pairs[b].B).metadata[META].x) || (pairs[a].A || pairs[a].B).metadata[META].name.localeCompare((pairs[b].A || pairs[b].B).metadata[META].name, "th", { numeric: true }));
   $("list").innerHTML = keys.length ? keys.map((k) => {
-    const p = pairs[k], any = p.A || p.B, ok = p.A && p.B;
+    const p = pairs[k], any = p.A || p.B, xl = any.metadata[META].x, ok = (p.A && p.B) || xl;
     const side = (sd) => { const d = p[sd]; if (!d) return ""; const pct = Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), rot = Math.round(+d.metadata[META].rot || 0);
-      return `<div class="side" data-side="${sd}"><span class="lbl"><i class="dot ${sd}"></i>ฝั่ง ${sd === "A" ? 1 : 2}</span><button class="ico" data-pick type="button" title="ไปที่ประตูและเลือกไว้">🎯</button><button class="ico" data-mv type="button" title="ย้าย: ลากหรือคลิกจุดใหม่บนแผนที่">✥</button><input type="range" min="25" max="400" step="5" value="${pct}" title="ขนาด" /><span class="pct">${pct}%</span></div><div class="rot" data-side="${sd}"><span class="lbl sm">↻ หมุน</span><input type="range" min="0" max="359" step="1" value="${rot}" title="หมุนวงวาร์ป" /><span class="pct">${rot}°</span></div>`; };
+      return `<div class="side" data-side="${sd}"><span class="lbl"><i class="dot ${xl ? "X" : sd}"></i>${xl ? "ประตู" : `ฝั่ง ${sd === "A" ? 1 : 2}`}</span><button class="ico" data-pick type="button" title="ไปที่ประตูและเลือกไว้">🎯</button><button class="ico" data-mv type="button" title="ย้าย: ลากหรือคลิกจุดใหม่บนแผนที่">✥</button><input type="range" min="25" max="400" step="5" value="${pct}" title="ขนาด" /><span class="pct">${pct}%</span></div><div class="rot" data-side="${sd}"><span class="lbl sm">↻ หมุน</span><input type="range" min="0" max="359" step="1" value="${rot}" title="หมุนวงวาร์ป" /><span class="pct">${rot}°</span></div>`; };
     return `<div class="pair" data-pair="${k}"><div class="head"><input class="name" value="${esc(any.metadata[META].name)}" maxlength="40" /><button class="ico warn" data-del type="button" title="ลบประตูคู่นี้">🗑</button></div>
       ${side("A")}${side("B")}
-      ${ok ? `<div class="foot"><span class="tag">ขนาดทั้งคู่</span><button class="ico" data-both="-1" type="button" title="เล็กลงทั้ง 2 ฝั่ง">－</button><button class="ico" data-both="1" type="button" title="ใหญ่ขึ้นทั้ง 2 ฝั่ง">＋</button></div>` : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางคู่ใหม่" แล้วคลิกอีกจุด หรือกด 🗑</span>`}</div>`;
+      ${xl ? `<div class="xinfo">🌀 ${xDest(xl, any.metadata[META].side)}</div>` : ok ? `<div class="foot"><span class="tag">ขนาดทั้งคู่</span><button class="ico" data-both="-1" type="button" title="เล็กลงทั้ง 2 ฝั่ง">－</button><button class="ico" data-both="1" type="button" title="ใหญ่ขึ้นทั้ง 2 ฝั่ง">＋</button></div>` : `<span class="tag bad">ยังวางไม่ครบ 2 ฝั่ง · กด "วางคู่ใหม่" แล้วคลิกอีกจุด หรือกด 🗑</span>`}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีประตู · กด "วางคู่ใหม่"</div>`;
   const setScale = async (ids, fn) => {
     const before = new Map(doors.filter((d) => ids.includes(d.id)).map((d) => [d.id, d]));
@@ -80,6 +105,7 @@ function render(force) {
       });
     });
     el.querySelectorAll("[data-both]").forEach((b) => b.addEventListener("click", () => setScale([p.A, p.B].filter(Boolean).map((d) => d.id), (v) => v * (b.dataset.both === "1" ? 1.2 : 1 / 1.2))));
+    el.querySelector("[data-del]").addEventListener("click", () => { const xd = [p.A, p.B].filter(Boolean).find(isX); if (xd) dropEnd(xd.metadata[META].x, xd.metadata[META].side); }, { capture: true });
     el.querySelector("[data-del]").addEventListener("click", () => OBR.scene.items.deleteItems([...[p.A, p.B].filter(Boolean).map((d) => d.id), ...labels.filter((l) => l.metadata[LABEL].pair === el.dataset.pair).map((l) => l.id)]));
     el.querySelector("input.name").addEventListener("change", (e) => {
       const name = e.target.value.trim() || "ประตู";
@@ -115,6 +141,26 @@ OBR.onReady(async () => {
   const gm = (await OBR.player.getRole()) === "GM";
   $(gm ? "gm" : "player").classList.remove("hide");
   if (!gm) return;
+  const roomUI = (m) => { links = m[LINKS] || {}; pend = m[PENDING] || []; renderX(); render(true); };
+  OBR.room.getMetadata().then(roomUI).catch(() => {});
+  OBR.room.onMetadataChange(roomUI);
+  const sceneUI = (m) => { sceneInfo = m[SCENE] || null; renderX(); };
+  OBR.scene.getMetadata().then(sceneUI).catch(() => {});
+  OBR.scene.onMetadataChange(sceneUI);
+  $("sname").addEventListener("change", async (e) => {
+    const name = e.target.value.trim() || "ซีนนี้";
+    const m = await OBR.scene.getMetadata(); const s = { ...(m[SCENE] || { id: Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) }), name };
+    await OBR.scene.setMetadata({ [SCENE]: s });
+    const rm = await OBR.room.getMetadata(); const nl = JSON.parse(JSON.stringify(rm[LINKS] || {}));
+    for (const l of Object.values(nl)) for (const k of ["A", "B"]) if (l[k] && l[k].scene === s.id) l[k].sceneName = name;
+    await OBR.room.setMetadata({ [LINKS]: nl });
+  });
+  $("xnew").addEventListener("click", () => {
+    const n = Object.keys(links).length + 1;
+    const name = ($("xname").value || "").trim() || `ทางข้ามซีน ${n}`;
+    $("xname").value = "";
+    OBR.broadcast.sendMessage(FX_CH, { kind: "splace", link: Math.random().toString(36).slice(2, 10), end: "A", name }, { destination: "LOCAL" });
+  });
   const isLabel = (i) => !!(i.metadata && i.metadata[LABEL]);
   const load = async (ready) => { const all = ready ? await OBR.scene.items.getItems() : []; doors = all.filter(isDoor); labels = all.filter(isLabel); render(); };
   OBR.scene.onReadyChange(load);

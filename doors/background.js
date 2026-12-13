@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, isDoor, dist } from "./shared.js";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, isDoor, isX, dist } from "./shared.js";
 
 let me = "", myConn = "", role = "PLAYER", dpi = 150, party = [];
 // เครื่องที่จัดการวาร์ป: GM ที่ connectionId น้อยสุด (ถ้าไม่มี GM ใช้ผู้เล่นที่ connectionId น้อยสุด) → ย้ายครั้งเดียว ไม่ซ้ำ
@@ -60,6 +60,7 @@ async function fixCentre(id, p) {
 }
 async function placeDoor(pos) {
   const p = pos; // วางตรงจุดที่คลิก (ไม่ snap ช่อง)
+  if (spending) return placeSceneDoor(p);
   if (!pending) {
     const mp = await mapAt(p);
     const pair = uid(), name = await nextName(), it = doorShape(p, pair, "A", name, mp && mp.m.id);
@@ -125,7 +126,7 @@ async function syncPortals(doors) {
   try {
     const pairs = {};
     for (const d of doors) (pairs[d.metadata[META].pair] ||= []).push(d);
-    const want = fogMode && showIdle ? doors.filter((d) => pairs[d.metadata[META].pair].length >= 2) : [];
+    const want = fogMode && showIdle ? doors.filter((d) => isX(d) || pairs[d.metadata[META].pair].length >= 2) : [];
     const add = [], upd = [], del0 = [];
     for (const d of want) {
       const c = cen(d), k = doorK(d), r = rotOf(d), p = portals.get(d.id);
@@ -160,7 +161,7 @@ async function onItems(items) {
   const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
-  const moves = [];
+  const moves = [], xmoves = [];
   for (const c of chars) {
     const old = prev.get(c.id); prev.set(c.id, { x: c.position.x, y: c.position.y });
     // ออกจากประตูที่เพิ่งมาถึงแล้ว → ปลดล็อกให้วาร์ปได้อีก
@@ -171,10 +172,12 @@ async function onItems(items) {
     const hit = doors.find((d) => dist(cen(d), c.position) < doorR(d));
     if (!hit || arrived.get(c.id) === hit.id) continue;
     const pr = byPair[hit.metadata[META].pair] || {};
+    if (isX(hit)) { xmoves.push({ c, from: hit }); continue; }
     const other = hit.metadata[META].side === "A" ? pr.B : pr.A;
     if (!other) continue;
     moves.push({ c, from: hit, to: other });
   }
+  if (xmoves.length && !busy) { sendAcross(xmoves, items).catch((e) => { console.error(e); OBR.notification.show("ส่งข้ามซีนไม่ได้: " + (e && e.message || e), "ERROR"); }); return; }
   if (!moves.length || busy) return;
   busy = true;
   try {
@@ -254,6 +257,13 @@ function onFx(msg) {
     OBR.notification.show("คลิกหรือลากไปวางที่จุดใหม่บนแผนที่ได้อิสระ", "INFO");
     return;
   }
+  if (d.kind === "splace" && role === "GM") {
+    spending = { link: d.link, end: d.end, name: d.name };
+    OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MODE)).catch(() => {});
+    OBR.notification.show(`คลิกจุดที่จะวางประตูข้ามซีน "${d.name}"`, "INFO");
+    return;
+  }
+  if (d.kind === "xgone") { OBR.notification.show(`${d.names} เข้าประตูไปซีน "${d.to}" แล้ว · รอ GM เปิดซีนนั้น`, "INFO"); return; }
   if (d.kind === "attach" && role === "GM" && amHandler()) { attachAll().catch((e) => OBR.notification.show("ผูกประตูไม่ได้: " + e.message, "ERROR")); return; }
   if (d.kind === "open") doorFx(d.door || d.at, "in", d.k, d.rot);
   if (d.kind === "arrive") {
@@ -267,6 +277,7 @@ function onFx(msg) {
 const otherSide = (d) => doorsNow.find((x) => x.id !== d.id && x.metadata[META].pair === d.metadata[META].pair);
 async function goTo(door) {
   const to = otherSide(door);
+  if (!to && isX(door)) { const l = links[door.metadata[META].x] || {}, o = l[door.metadata[META].side === "A" ? "B" : "A"]; OBR.notification.show(o ? `ประตูนี้ไปซีน "${o.sceneName}" · เปิดซีนนั้นจากรายการซีนของ Owlbear` : "ประตูข้ามซีนนี้ยังไม่ได้วางปลายทาง", "INFO"); return; }
   if (!to) { OBR.notification.show("ประตูนี้ยังไม่ได้เชื่อมอีกฝั่ง", "WARNING"); return; }
   doorFx(cen(door), "in", doorK(door), rotOf(door));
   // หาภาพแผนที่ (เลเยอร์ MAP) ที่มีจุดปลายทางอยู่ แล้วซูมให้เห็นทั้งภาพ
@@ -300,6 +311,7 @@ OBR.onReady(async () => {
     const items = await OBR.scene.items.getItems();
     prev.clear(); for (const i of items) prev.set(i.id, { x: i.position.x, y: i.position.y });
     doorsNow = items.filter(isDoor); syncIdle(doorsNow);
+    try { await ensureScene(); measureAll(doorsNow); setTimeout(arrivals, 600); } catch (e) { console.error("Town Doors scene", e); }
     // เอาป้ายชื่อเหนือประตูที่เคยสร้างไว้ออก (ผู้ใช้ไม่อยากให้มีป้าย)
     const oldLabels = items.filter((i) => i.metadata && i.metadata[LABEL]);
     if (oldLabels.length && role === "GM" && amHandler()) OBR.scene.items.deleteItems(oldLabels.map((i) => i.id)).catch(() => {});
@@ -320,7 +332,9 @@ OBR.onReady(async () => {
     if (!fogMode) clearPortals();
     syncIdle(doorsNow);
   };
-  OBR.scene.onMetadataChange(readMeta);
+  OBR.scene.onMetadataChange((m) => { readMeta(m); if (m[SCENE]) sceneInfo = m[SCENE]; });
+  OBR.room.onMetadataChange((m) => { links = m[LINKS] || {}; pendingList = m[PENDING] || []; arrivals(); });
+  try { const rm = await OBR.room.getMetadata(); links = rm[LINKS] || {}; pendingList = rm[PENDING] || []; } catch { /* ignore */ }
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));
   OBR.scene.grid.onChange((g) => { dpi = g.dpi; });
@@ -422,4 +436,120 @@ async function dragEnd(p) {
   if (!drag) return;
   const { d } = drag; dragMove(p); const q = drag.q || d.position; drag = null; picked = null;
   await commitMove(d, q, true);
+}
+
+// ---------- ประตูข้ามซีน ----------
+// Owlbear สลับซีนเองไม่ได้ และทั้งห้องอยู่ซีนเดียวกัน → ตัวละครที่เข้าประตูจะถูกเก็บไว้ (room metadata)
+// แล้วไปโผล่ที่ประตูปลายทางเองเมื่อ GM เปิดซีนนั้น
+let sceneInfo = null, spending = null, links = {}, pendingList = [], arriving = false;
+async function ensureScene() {
+  const m = await OBR.scene.getMetadata();
+  sceneInfo = m[SCENE] || null;
+  if ((!sceneInfo || !sceneInfo.id) && role === "GM" && amHandler()) {
+    sceneInfo = { id: uid() + uid(), name: "ซีนนี้" };
+    await OBR.scene.setMetadata({ [SCENE]: sceneInfo });
+  }
+  // ลบปลายประตูที่อ้างซีนนี้แต่ไม่มีประตูแล้ว
+  if (sceneInfo && role === "GM" && amHandler()) {
+    const here = new Set((await OBR.scene.items.getItems()).filter(isX).map((d) => d.metadata[META].x + ":" + d.metadata[META].side));
+    const rm = await OBR.room.getMetadata(); links = rm[LINKS] || {};
+    let changed = false; const nl = JSON.parse(JSON.stringify(links));
+    for (const [k, l] of Object.entries(nl)) for (const e of ["A", "B"]) if (l[e] && l[e].scene === sceneInfo.id && !here.has(k + ":" + e)) { delete l[e]; changed = true; }
+    for (const [k, l] of Object.entries(nl)) if (!l.A && !l.B) { delete nl[k]; changed = true; }
+    if (changed) { links = nl; await OBR.room.setMetadata({ [LINKS]: nl }); }
+  }
+}
+async function placeSceneDoor(p) {
+  const sp = spending; spending = null;
+  if (!sceneInfo) await ensureScene();
+  if (!sceneInfo) { OBR.notification.show("ซีนนี้ยังไม่พร้อม ลองใหม่อีกครั้ง", "WARNING"); return; }
+  const mp = await mapAt(p);
+  const it = doorShape(p, "x:" + sp.link, sp.end, sp.name, mp && mp.m.id);
+  it.metadata[META].x = sp.link;
+  it.name = `🌀 ${sp.name} (ข้ามซีน)`;
+  await OBR.scene.items.addItems([it]); fixCentre(it.id, p);
+  const rm = await OBR.room.getMetadata(); const nl = { ...(rm[LINKS] || {}) };
+  nl[sp.link] = { ...(nl[sp.link] || {}), name: sp.name, [sp.end]: { scene: sceneInfo.id, sceneName: sceneInfo.name } };
+  links = nl; await OBR.room.setMetadata({ [LINKS]: nl });
+  const other = nl[sp.link][sp.end === "A" ? "B" : "A"];
+  OBR.notification.show(other ? `เชื่อม "${sp.name}" กับซีน "${other.sceneName}" แล้ว` : `วาง "${sp.name}" แล้ว · ไปเปิดซีนปลายทาง แล้วกด "วางปลายทางที่นี่" ในแผง`, "SUCCESS");
+  setTimeout(arrivals, 400);
+}
+// ตัวละคร + ของที่ผูกติดตัว (ป้ายเลือด สถานะ ฯลฯ)
+function withChildren(root, items) {
+  const out = [root], seen = new Set([root.id]);
+  for (let i = 0; i < out.length; i++) for (const it of items) if (it.attachedTo === out[i].id && !seen.has(it.id)) { seen.add(it.id); out.push(it); }
+  return out;
+}
+const plain = (it) => { const o = JSON.parse(JSON.stringify(it)); delete o.lastModified; delete o.lastModifiedUserId; return o; };
+async function sendAcross(xmoves, items) {
+  busy = true;
+  try {
+    const rm = await OBR.room.getMetadata();
+    const L = rm[LINKS] || {}; let pend = [...(rm[PENDING] || [])];
+    const go = [];
+    for (const m of xmoves) {
+      const mm = m.from.metadata[META], to = mm.side === "A" ? "B" : "A", dest = (L[mm.x] || {})[to];
+      if (!dest) { OBR.notification.show(`ประตู "${mm.name}" ยังไม่ได้วางปลายทางในซีนอื่น`, "WARNING"); continue; }
+      go.push({ ...m, to, dest, list: withChildren(m.c, items).map(plain) });
+    }
+    if (!go.length) return;
+    for (const m of go) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), rot: rotOf(m.from) }, { destination: "ALL" });
+    await new Promise((r) => setTimeout(r, 900));
+    for (const m of go) pend.push({ id: uid(), link: m.from.metadata[META].x, to: m.to, from: m.from.metadata[META].side, name: m.c.name || "ตัวละคร", fromScene: sceneInfo && sceneInfo.name, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, items: m.list });
+    let size = JSON.stringify(pend).length;
+    if (size > 12000) { // room metadata จำกัด 16KB → ตัด metadata ของส่วนเสริมอื่นออก
+      pend = pend.map((e) => ({ ...e, items: e.items.map((it) => ({ ...it, metadata: Object.fromEntries(Object.entries(it.metadata || {}).filter(([k]) => k.startsWith("th.town-doors"))) })) }));
+      size = JSON.stringify(pend).length;
+      OBR.notification.show("ข้อมูลตัวละครใหญ่เกิน ตัดข้อมูลของส่วนเสริมอื่นบนโทเคนออกบางส่วน", "WARNING");
+    }
+    if (size > 15000) { OBR.notification.show("ส่งข้ามซีนไม่ได้: ตัวละครที่รออยู่มากเกินไป เปิดซีนปลายทางก่อน", "ERROR"); return; }
+    await OBR.room.setMetadata({ [PENDING]: pend });
+    pendingList = pend;
+    await OBR.scene.items.deleteItems(go.flatMap((m) => m.list.map((i) => i.id)));
+    for (const m of go) prev.delete(m.c.id);
+    const byScene = {};
+    for (const m of go) (byScene[m.dest.sceneName] ||= []).push(m.c.name || "ตัวละคร");
+    for (const [sn, names] of Object.entries(byScene)) {
+      OBR.notification.show(`${names.join(", ")} รอไปซีน "${sn}" · เปิดซีนนั้นจากรายการซีนได้เลย`, "SUCCESS");
+      OBR.broadcast.sendMessage(FX_CH, { kind: "xgone", names: names.join(", "), to: sn }, { destination: "REMOTE" });
+    }
+    if (go.some((m) => sceneInfo && m.dest.scene === sceneInfo.id)) setTimeout(arrivals, 300);
+  } finally { busy = false; }
+}
+// วางตัวละครที่รออยู่ ถ้าประตูปลายทางอยู่ในซีนที่เปิดอยู่
+async function arrivals() {
+  if (arriving || role !== "GM" || !amHandler() || !sceneInfo) return;
+  const mine = pendingList.filter((e) => ((links[e.link] || {})[e.to] || {}).scene === sceneInfo.id);
+  if (!mine.length) return;
+  arriving = true;
+  try {
+    const items = await OBR.scene.items.getItems();
+    const doors = items.filter(isX);
+    const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
+    const done = [];
+    for (const e of mine) {
+      const door = doors.find((d) => d.metadata[META].x === e.link && d.metadata[META].side === e.to);
+      if (!door) continue;
+      const main = e.items[0];
+      const q = await freeSpot(cen(door), main.id, chars);
+      const dx = q.x - main.position.x, dy = q.y - main.position.y, top = Date.now();
+      const add = e.items.map((it, i) => ({ ...it, position: { x: it.position.x + dx, y: it.position.y + dy }, zIndex: i === 0 ? top : it.zIndex }));
+      const exist = new Set(items.map((i) => i.id));
+      const clash = add.filter((i) => exist.has(i.id)).map((i) => i.id);
+      if (clash.length) await OBR.scene.items.deleteItems(clash);
+      await OBR.scene.items.addItems(add);
+      chars.push({ ...main, position: q });
+      arrived.set(main.id, door.id); prev.set(main.id, { ...q });
+      done.push(e.id);
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: q, door: cen(door), k: doorK(door), rot: rotOf(door), token: main.id, owner: e.owner, mover: e.mover }, { destination: "ALL" });
+    }
+    if (done.length) {
+      const rm = await OBR.room.getMetadata();
+      pendingList = (rm[PENDING] || []).filter((x) => !done.includes(x.id));
+      await OBR.room.setMetadata({ [PENDING]: pendingList });
+      OBR.notification.show(`ตัวละครข้ามซีนมาถึงแล้ว ${done.length} ตัว`, "SUCCESS");
+    }
+  } catch (e) { console.error("Town Doors arrivals", e); }
+  finally { arriving = false; }
 }

@@ -9,3 +9,8 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const SHOW = `${ID}/idle`;              // scene metadata: false = ซ่อนวงวาร์ปที่ประตู
 export const FOGM = `${ID}/fog`;              // scene metadata: false = วาดวงวาร์ปทับทุกอย่างแบบเดิม (หมอกไม่บัง)
 export const VIEW = `${ID}/view`;            // scene metadata: "tilt" (ค่าเริ่มต้น แท่นมุมเฉียง) | "top" (มองจากบน)
+// ประตูข้ามซีน
+export const SCENE = `${ID}/scene`;          // scene metadata: { id, name } ของซีนนี้
+export const LINKS = `${ID}/links`;          // room metadata: { [link]: { name, A?: { scene, sceneName }, B?: {...} } }
+export const PENDING = `${ID}/pending`;      // room metadata: [{ id, link, to, from, name, fromScene, items: [...] }]
+export const isX = (it) => !!(it.metadata && it.metadata[META] && it.metadata[META].x);
