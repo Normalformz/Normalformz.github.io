@@ -66,10 +66,10 @@ for f in range(frames):
     seg = (np.cos(6 * (th - rot_in)) > 0.35).astype(np.float32)
     light += (g(rr - 0.47 * R, 2.2) * seg * 0.8 * pulse * BASE)[..., None] * BLUE
     # อักขระ หมุน 1 ช่อง (15°) ต่อ 4 วิ
-    glyph_canvas[:] = 0
-    draw_glyphs(glyph_canvas, 2 * math.pi / 24 * T, 0.855 * R, 24, 7.5, 3)
-    gl = glyph_canvas.astype(np.float32) / 255 * (0.85 + 0.15 * math.sin(2 * math.pi * T * 4))
-    light += (gl * 1.1 * min(P, 1.5) * max(BASE, 0.8 * flash))[..., None] * CYAN
+    # ขอบแสงเรือง ๆ รอบวง (แทนอักขระ) · มีคลื่นสว่างวิ่งรอบวง 1 รอบต่อ 4 วิ
+    wave = 0.75 + 0.25 * np.cos(th - 2 * math.pi * T)
+    band = g(rr - 0.86 * R, 0.07 * R) * 0.75 + g(rr - 0.95 * R, 0.035 * R) * 0.6
+    light += (band * wave * pulse * min(P, 1.5) * max(BASE, 0.8 * flash))[..., None] * CYAN
     # แกนกลางสว่าง
     core = g(rr, R * 0.085 * pulse * (1 + 0.4 * (P - 1))) * 1.5 * P + g(rr, R * 0.22) * 0.35 * P
     light += core[..., None] * WHITE * 0.8 + (g(rr, R * 0.2) * 0.45 * P)[..., None] * BLUE
