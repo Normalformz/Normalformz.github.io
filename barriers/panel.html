@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Barriers</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    html, body { overflow-x: hidden; }
+    body { padding: 12px 12px 16px; }
+    header h1 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; }
+    header h1 small { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .btn { min-height: 34px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn img { width: 16px; height: 16px; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.warn { border-color: #ff6b6b66; }
+    .row .btn { flex: none; width: auto; padding: 0 12px; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    details { font-size: 12px; color: var(--muted); }
+    details summary { cursor: pointer; font-weight: 600; }
+    details ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
+    .note { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 0; }
+    .hide { display: none !important; }
+  </style>
+</head>
+<body>
+  <header><h1>🚧 Barriers <small>v1.0.0</small></h1><p class="sub">สิ่งกีดขวางที่กันการเดิน แต่ไม่บังการมองเห็น ไม่มีเงา</p></header>
+  <div id="player" class="hide"><div class="panel note">บางจุดบนแผนที่มีสิ่งกีดขวางที่มองไม่เห็น ถ้าลากตัวละครข้ามไป ตัวละครจะเด้งกลับที่เดิม</div></div>
+  <div id="gm" class="hide">
+    <div class="panel">
+      <div class="modes">
+        <button class="btn" data-mode="line" type="button"><img src="line.svg" alt="" />เส้น</button>
+        <button class="btn" data-mode="rect" type="button"><img src="rect.svg" alt="" />สี่เหลี่ยม</button>
+        <button class="btn" data-mode="circle" type="button"><img src="circle.svg" alt="" />วงกลม</button>
+        <button class="btn" data-mode="poly" type="button"><img src="poly.svg" alt="" />หลายเหลี่ยม</button>
+        <button class="btn" data-mode="free" type="button"><img src="free.svg" alt="" />วาดเอง</button>
+        <button class="btn" id="select" type="button">↖ เลือก/ลบ</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="on" checked /> เปิดการกันเดิน</label>
+      <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นเส้นสิ่งกีดขวาง</label>
+      <div class="row"><span id="count" class="muted">ยังไม่มีสิ่งกีดขวาง</span><button class="btn warn" id="clear" type="button">ลบทั้งหมด</button></div>
+      <details><summary>วิธีใช้</summary><ul>
+        <li><b>เส้น / หลายเหลี่ยม</b>: คลิกต่อจุดไปเรื่อย ๆ ดับเบิลคลิกหรือกด Enter เพื่อจบ · Backspace = ลบจุดล่าสุด · Esc = ยกเลิก</li>
+        <li><b>สี่เหลี่ยม</b>: ลากจากมุมถึงมุม · <b>วงกลม</b>: ลากจากจุดกลางออกไป</li>
+        <li><b>วาดเอง</b>: ลากเส้นตามใจ ถ้าลากกลับมาใกล้จุดเริ่มจะปิดเป็นรูป</li>
+        <li>มีผลเฉพาะตัวละครที่ผู้เล่นลาก ลากข้ามเส้นแล้วจะเด้งกลับที่เดิม · GM ลากผ่านได้</li>
+        <li>เส้นซ่อนจากผู้เล่น · ย้าย/ลบเส้นได้ด้วยเครื่องมือเลือกปกติ (กด ↖ เลือก/ลบ)</li>
+      </ul></details>
+    </div>
+  </div>
+  <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
+  <script type="module" src="./panel.js"></script>
+</body>
+</html>

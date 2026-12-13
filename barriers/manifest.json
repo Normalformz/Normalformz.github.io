@@ -1,0 +1,10 @@
+{
+  "name": "Barriers",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "One Shot DnD",
+  "description": "สิ่งกีดขวางที่กันตัวละครของผู้เล่นไม่ให้เดินผ่าน แต่ไม่บังการมองเห็นและไม่มีเงา (หน้าผา โต๊ะ ลูกกรง น้ำลึก)",
+  "icon": "/barriers/icon.svg",
+  "action": { "title": "Barriers", "icon": "/barriers/icon.svg", "popover": "/barriers/panel.html", "width": 340, "height": 460 },
+  "background_url": "/barriers/background.html"
+}
