@@ -1,5 +1,5 @@
 import OBR, { buildShape } from "@owlbear-rodeo/sdk";
-import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, isDoor, isX } from "./shared.js";
+import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -14,7 +14,7 @@ function shapeLike(d, all) {
   const m = d.metadata[META], s = Math.abs((d.scale && d.scale.x) || 1), w = d.width || 135;
   const parent = d.attachedTo && (!all || all.some((i) => i.id === d.attachedTo)) ? d.attachedTo : undefined;
   return buildShape().shapeType("CIRCLE").width(w).height(w).position(d.position).scale({ x: s, y: s })
-    .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
+    .fillColor(m.side === "A" ? "#c06bff" : "#ffb03a").fillOpacity($("outline").checked ? 0.35 : 0).strokeColor("#ffffff").strokeOpacity($("outline").checked ? 0.8 : 0).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(false).visible(d.visible).name(d.name || `🚪 ${m.name}`)
     .attachedTo(parent).disableAttachmentBehavior(["LOCKED"])
     .zIndex(Date.now()).metadata({ [META]: { ...m } }).build();
@@ -171,6 +171,7 @@ $("move").addEventListener("click", async () => { await OBR.tool.activateTool(TO
 $("nav").addEventListener("click", async () => { await OBR.tool.activateTool(TOOL); await OBR.tool.activateMode(TOOL, NAV); });
 $("idle").addEventListener("change", (e) => OBR.scene.setMetadata({ [SHOW]: e.target.checked }));
 $("fog").addEventListener("change", (e) => OBR.scene.setMetadata({ [FOGM]: e.target.checked }));
+$("outline").addEventListener("change", (e) => OBR.scene.setMetadata({ [OUTLINE]: e.target.checked }));
 $("tilt").addEventListener("change", (e) => OBR.scene.setMetadata({ [VIEW]: e.target.checked ? "tilt" : "top" }));
 $("attach").addEventListener("click", () => OBR.broadcast.sendMessage(FX_CH, { kind: "attach" }, { destination: "ALL" }));
 $("show").addEventListener("change", (e) => OBR.scene.items.updateItems([...doors, ...labels].map((d) => d.id), (l) => { for (const it of l) it.visible = e.target.checked; }));
@@ -204,7 +205,7 @@ OBR.onReady(async () => {
   OBR.scene.onReadyChange(load);
   OBR.scene.items.onChange((items) => { doors = items.filter(isDoor); labels = items.filter(isLabel); render(); });
   load(await OBR.scene.isReady().catch(() => false));
-  const idleUI = (m) => { $("idle").checked = m[SHOW] !== false; $("fog").checked = m[FOGM] !== false; $("tilt").checked = m[VIEW] !== "top"; };
+  const idleUI = (m) => { $("idle").checked = m[SHOW] !== false; $("fog").checked = m[FOGM] !== false; $("tilt").checked = m[VIEW] !== "top"; $("outline").checked = m[OUTLINE] === true; };
   OBR.scene.getMetadata().then(idleUI).catch(() => {});
   OBR.scene.onMetadataChange(idleUI);
 });

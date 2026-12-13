@@ -3,7 +3,15 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, isDoor, isX, dist } from "./shared.js";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js";
+let outline = false; // GM เห็นวงประของจุดประตูไหม
+// ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
+function syncOutline(doors) {
+  if (role !== "GM" || !amHandler()) return;
+  const fo = outline ? 0.35 : 0, so = outline ? 0.8 : 0;
+  const bad = doors.filter((d) => d.style && (d.style.fillOpacity !== fo || d.style.strokeOpacity !== so));
+  if (bad.length) OBR.scene.items.updateItems(bad.map((d) => d.id), (l) => { for (const it of l) { it.style.fillOpacity = fo; it.style.strokeOpacity = so; } }).catch(() => {});
+}
 
 let me = "", myConn = "", role = "PLAYER", dpi = 150, party = [];
 // เครื่องที่จัดการวาร์ป: GM ที่ connectionId น้อยสุด (ถ้าไม่มี GM ใช้ผู้เล่นที่ connectionId น้อยสุด) → ย้ายครั้งเดียว ไม่ซ้ำ
@@ -36,7 +44,7 @@ async function mapAt(p) {
 function doorShape(p, pair, side, name, mapId) {
   const d = dpi * 0.9;
   return buildShape().shapeType("CIRCLE").width(d).height(d).position(p)
-    .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(0.35).strokeColor("#ffffff").strokeOpacity(0.8).strokeWidth(4).strokeDash([12, 8])
+    .fillColor(side === "A" ? "#c06bff" : "#ffb03a").fillOpacity(outline ? 0.35 : 0).strokeColor("#ffffff").strokeOpacity(outline ? 0.8 : 0).strokeWidth(4).strokeDash([12, 8])
     .layer("PROP").locked(false).visible(false).name(`🚪 ${name} (${side === "A" ? "ฝั่ง 1" : "ฝั่ง 2"})`)
     .attachedTo(mapId || undefined).disableAttachmentBehavior(["LOCKED"]) // ติดตามภาพแต่ไม่ถูกล็อกตามภาพแผนที่ที่ล็อกไว้
     .zIndex(Date.now()).metadata({ [META]: { pair, side, name } }).build();
@@ -158,7 +166,7 @@ function syncIdle(doors) {
   else OBR.modal.close(IDLE).catch(() => {});
 }
 async function onItems(items) {
-  const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors); measureAll(doors);
+  const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors); measureAll(doors); syncOutline(doors);
   const chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
@@ -306,7 +314,7 @@ OBR.onReady(async () => {
   // ฟังการเปลี่ยนแปลงของซีนก่อน เผื่อการสร้างเครื่องมือ/เมนูล้มเหลว
   const start = async (ready) => {
     if (!ready) { prev.clear(); portals.clear(); syncIdle([]); return; }
-    try { const m = await OBR.scene.getMetadata(); fogMode = m[FOGM] !== false; showIdle = m[SHOW] !== false; view = m[VIEW] === "top" ? "top" : "tilt"; } catch { /* ignore */ }
+    try { const m = await OBR.scene.getMetadata(); fogMode = m[FOGM] !== false; showIdle = m[SHOW] !== false; view = m[VIEW] === "top" ? "top" : "tilt"; outline = m[OUTLINE] === true; } catch { /* ignore */ }
     try { const old = await OBR.scene.local.getItems((i) => i.name === "Town Doors FX"); if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)); } catch { /* ignore */ }
     dpi = await OBR.scene.grid.getDpi();
     const items = await OBR.scene.items.getItems();
@@ -327,6 +335,7 @@ OBR.onReady(async () => {
     }
   };
   const readMeta = (m) => {
+    const ol = m[OUTLINE] === true; if (ol !== outline) { outline = ol; syncOutline(doorsNow); }
     const f = m[FOGM] !== false, sh = m[SHOW] !== false, v = m[VIEW] === "top" ? "top" : "tilt";
     if (f === fogMode && sh === showIdle && v === view) return;
     fogMode = f; showIdle = sh; view = v;

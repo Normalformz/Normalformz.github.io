@@ -14,3 +14,4 @@ export const SCENE = `${ID}/scene`;          // scene metadata: { id, name } ข
 export const LINKS = `${ID}/links`;          // room metadata: { [link]: { name, A?: { scene, sceneName }, B?: {...} } }
 export const PENDING = `${ID}/pending`;      // room metadata: [{ id, link, to, from, name, fromScene, items: [...] }]
 export const isX = (it) => !!(it.metadata && it.metadata[META] && it.metadata[META].x);
+export const OUTLINE = `${ID}/outline`;      // scene metadata: true = GM เห็นวงประของจุดประตู (ค่าเริ่มต้น: ไม่เห็น)

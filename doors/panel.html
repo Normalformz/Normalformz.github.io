@@ -87,7 +87,7 @@
   <script type="module" src="./panel.js"></script>
 </head>
 <body>
-  <header><h1>🚪 Town Doors <small>v1.17.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
+  <header><h1>🚪 Town Doors <small>v1.18.0</small></h1><p class="sub">เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียวกัน</p></header>
   <div id="player" class="hide"><div class="panel note">ลากตัวละครไปทับประตูที่ GM ตั้งไว้ ตัวละครจะวาร์ปไปอีกฝั่ง และจอจะเลื่อนตามไปเอง</div></div>
   <div id="gm" class="hide">
     <nav class="tabs"><button data-tab="doors" type="button">🚪 ประตู <b id="cnt"></b></button><button data-tab="scene" type="button">🌀 ข้ามซีน <b id="xcnt"></b></button><button data-tab="set" type="button">⚙ ตั้งค่า</button></nav>
@@ -117,6 +117,7 @@
         <label class="chk" title="ปิด = วาดวงวาร์ปทับทุกอย่าง (เห็นแม้อยู่ในหมอก)"><input type="checkbox" id="fog" checked /> ให้หมอกบังวงวาร์ป (ผู้เล่น)</label>
         <label class="chk" title="ปิด = แท่นแบบมองจากด้านบน ลำแสงเฉียง"><input type="checkbox" id="tilt" checked /> แท่นแบบมุมเฉียง (มุมสายตา)</label>
         <div class="grp">จุดประตู</div>
+        <label class="chk" title="วงกลมเส้นประสีม่วง/ส้มที่บอกตำแหน่งจุดประตู"><input type="checkbox" id="outline" /> GM เห็นวงประของจุดประตู</label>
         <label class="chk"><input type="checkbox" id="show" /> ให้ผู้เล่นเห็นจุดประตูด้วย</label>
         <div class="tools"><button class="btn" id="attach" type="button" title="ผูกประตูที่วางไว้ก่อนหน้าเข้ากับภาพแผนที่ข้างใต้">📌 ผูกกับภาพ</button><button class="btn" id="rebuild" type="button" title="ลบแล้วสร้างจุดประตูใหม่ทั้งหมด (แก้ประตูที่เลือก/ปรับไม่ได้)">🔧 สร้างจุดใหม่</button></div>
       </div>
