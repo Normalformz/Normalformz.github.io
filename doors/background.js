@@ -109,8 +109,9 @@ let idleOpen = false;
 const VID = (n) => new URL(`./${n}.webm`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k }
-function portalImg(name, px, rdpi, at, k, layer) {
-  return buildImage({ width: px, height: px, url: VID(name), mime: "video/webm" }, { dpi: rdpi, offset: { x: px / 2, y: px / 2 } })
+// วิดีโอ 512×640 · กลางแท่นอยู่ที่ (304, 480) · รัศมีแท่น 150px = ครึ่งช่อง → 300px ต่อช่อง
+function portalImg(name, at, k, layer) {
+  return buildImage({ width: 512, height: 640, url: VID(name), mime: "video/webm" }, { dpi: 300, offset: { x: 304, y: 480 } })
     .position(at).scale({ x: k, y: k }).layer(layer).disableHit(true).locked(true).name("Town Doors FX").build();
 }
 let portalBusy = false, portalAgain = false;
@@ -124,7 +125,7 @@ async function syncPortals(doors) {
     const add = [], upd = [];
     for (const d of want) {
       const c = cen(d), k = doorK(d), p = portals.get(d.id);
-      if (!p) { const it = portalImg("warp-idle", 384, 320, c, k, "MOUNT"); add.push([d.id, it, c, k]); }
+      if (!p) { const it = portalImg("warp-idle", c, k, "MOUNT"); add.push([d.id, it, c, k]); }
       else if (dist(p, c) > 0.5 || Math.abs(p.k - k) > 0.001) upd.push([p.id, c, k, d.id]);
     }
     const keep = new Set(want.map((d) => d.id));
@@ -195,7 +196,7 @@ async function onItems(items) {
 
 // ประตูเปิดแบบวางในฉาก (หมอกบังได้) · วิดีโอยาว 2.2 วิ แล้วลบทิ้ง
 async function sceneFx(at, mode, k = 1) {
-  const it = portalImg(mode === "out" ? "warp-out" : "warp-in", 512, 176, at, k || 1, "ATTACHMENT");
+  const it = portalImg(mode === "out" ? "warp-out" : "warp-in", at, k || 1, "ATTACHMENT");
   try { await OBR.scene.local.addItems([it]); } catch { return; }
   setTimeout(() => OBR.scene.local.deleteItems([it.id]).catch(() => {}), 2200);
 }
