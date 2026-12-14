@@ -1,5 +1,5 @@
 import OBR, { buildShape } from "@owlbear-rodeo/sdk";
-import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX } from "./shared.js";
+import { META, LABEL, TOOL, MODE, NAV, MOVE, FX_CH, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX } from "./shared.js?v=1.18.2";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -45,6 +45,7 @@ function renderX() {
   }));
 }
 let lastSig = "", expanded = null;
+const VERSION = "1.18.2";
 const xShort = (link, side) => { const o = (links[link] || {})[side === "A" ? "B" : "A"]; return o ? `→ ${o.sceneName}` : "ยังไม่มีปลายทาง"; };
 function render(force) {
   const sig = JSON.stringify(doors.map((d) => [d.id, d.metadata[META].name, d.metadata[META].side, d.metadata[META].pair, Math.round(Math.abs((d.scale && d.scale.x) || 1) * 100), d.visible, d.metadata[META].rot || 0, !!d.metadata[META].hid]).sort());
@@ -180,6 +181,11 @@ OBR.onReady(async () => {
   const gm = (await OBR.player.getRole()) === "GM";
   $(gm ? "gm" : "player").classList.remove("hide");
   if (!gm) return;
+  // ตรวจว่าตัวทำงานเบื้องหลังเป็นเวอร์ชันเดียวกับแผง (กันไฟล์เก่าค้างในแคช)
+  let bgv = null;
+  OBR.broadcast.onMessage(FX_CH, (e) => { if (e.data && e.data.kind === "ver") { bgv = e.data.v; $("stale").classList.toggle("hide", bgv === VERSION); } });
+  OBR.broadcast.sendMessage(FX_CH, { kind: "ver?" }, { destination: "LOCAL" }).catch(() => {});
+  setTimeout(() => { if (bgv !== VERSION) { $("stale").textContent = `⚠️ ส่วนเสริมยังทำงานด้วยไฟล์เก่า (${bgv || "ไม่ตอบ"}) · ปิดแท็บ Owlbear แล้วเปิดห้องใหม่`; $("stale").classList.remove("hide"); } }, 1500);
   const roomUI = (m) => { links = m[LINKS] || {}; pend = m[PENDING] || []; renderX(); render(true); };
   OBR.room.getMetadata().then(roomUI).catch(() => {});
   OBR.room.onMetadataChange(roomUI);

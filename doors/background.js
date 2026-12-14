@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.2";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -115,7 +115,8 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VID = (n) => new URL(`./${n}.webm`, location.href).href;
+const VERSION = "1.18.2";
+const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
 // วิดีโอ 512×640 · กลางแท่นอยู่ที่ (304, 480) · รัศมีแท่น 150px = ครึ่งช่อง → 300px ต่อช่อง
@@ -165,7 +166,7 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.2", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
 }
 async function onItems(items) {
@@ -269,6 +270,7 @@ function onFx(msg) {
     OBR.notification.show("คลิกหรือลากไปวางที่จุดใหม่บนแผนที่ได้อิสระ", "INFO");
     return;
   }
+  if (d.kind === "ver?") { OBR.broadcast.sendMessage(FX_CH, { kind: "ver", v: VERSION }, { destination: "LOCAL" }); return; }
   if (d.kind === "splace" && role === "GM") {
     spending = { link: d.link, end: d.end, name: d.name };
     OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MODE)).catch(() => {});
