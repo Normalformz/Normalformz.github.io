@@ -1,7 +1,7 @@
 // วงวาร์ปค้างที่ประตูทุกบาน (ทุกคนเห็น) · หน้าต่างโปร่งใสเต็มจอ ตามตำแหน่งแผนที่แม้เลื่อน/ซูม · วาดทับทุกอย่าง
 import OBR from "@owlbear-rodeo/sdk";
-import { createStage } from "../effects.js?v=1.18.4";
-import { META, SHOW, FOGM, isDoor } from "./shared.js?v=1.18.4";
+import { createStage } from "../effects.js?v=1.18.5";
+import { META, SHOW, FOGM, isDoor } from "./shared.js?v=1.18.5";
 
 const view = { x: 0, y: 0, s: 1, ok: false };
 (function tick() {

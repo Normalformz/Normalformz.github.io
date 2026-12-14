@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.4";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.5";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -95,6 +95,21 @@ async function freeSpot(target, tokenId, chars) {
   }
   return target;
 }
+// จุดที่ตัวละครไปโผล่: ช่องว่างข้างวงวาร์ป (กลางช่องตาราง นอกรัศมีวาร์ป) → ไม่ยืนทับวาร์ปปลายทาง
+// เดิมโผล่ทับกลางวาร์ป ขยับนิดเดียวยังอยู่ในวง → ระบบถือว่า "เพิ่งมาถึง" ไม่ยอมวาร์ปกลับ (ฝั่ง 2 เจอบ่อย)
+async function arrivalSpot(door, tokenId, chars) {
+  const c = cen(door), R0 = hitR(door);
+  const occupied = (q) => chars.some((x) => x.id !== tokenId && dist(x.position, q) < dpi * 0.5);
+  const angles = [90, 45, 135, 0, 180, 270, 315, 225]; // ล่างก่อน แล้วรอบ ๆ
+  for (let ring = 0; ring < 4; ring++) for (const a of angles) {
+    const r = R0 + dpi * (0.55 + ring);
+    const raw = { x: c.x + r * Math.cos((a * Math.PI) / 180), y: c.y + r * Math.sin((a * Math.PI) / 180) };
+    let q = raw;
+    try { q = await OBR.scene.grid.snapPosition(raw, 1, false, true); } catch { /* ignore */ }
+    if (dist(q, c) > R0 + 1 && !occupied(q)) return q;
+  }
+  return freeSpot(c, tokenId, chars);
+}
 // รัศมีจุดประตู (GM ขยายจุดให้คลุมทั้งบ้านได้)
 // ขนาดจุดประตู (GM ลากย่อ/ขยายได้): รัศมีจริง และอัตราส่วนเทียบขนาดตั้งต้น 0.9 ช่อง (ใช้ย่อขยายเอฟเฟกต์)
 const doorR = (d) => Math.max(dpi * 0.15, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
@@ -115,7 +130,7 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VERSION = "1.18.4";
+const VERSION = "1.18.5";
 const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
@@ -166,7 +181,7 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.4", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.5", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
 }
 // รัศมีที่นับว่า "วางบนวาร์ป": ขนาดจุดประตู + เผื่อ 0.4 ช่อง เพราะ Owlbear ดูดโทเคนเข้ากลางช่องตาราง
@@ -176,11 +191,13 @@ const queued = new Set(); // โทเคนที่วางบนวาร์
 // เครื่องที่ลากโทเคนเอง (เลือกโทเคนนั้นอยู่) วาร์ปให้ทันที · GM ผู้จัดการเป็นตัวสำรองหลัง 0.7 วิ
 // เดิมให้ GM ผู้จัดการทำคนเดียว → ถ้าเครื่องนั้นพับจอ/อยู่แท็บหลัง (มือถือ) หรือใช้ไฟล์เก่า จะไม่วาร์ป
 const claimed = new Map(); // tokenId → เวลาที่มีเครื่องรับไปวาร์ปแล้ว
-const isClaimed = (id) => Date.now() - (claimed.get(id) || 0) < 4000;
+const isClaimed = (id) => Date.now() - (claimed.get(id) || 0) < 4000 || Date.now() - (arrivedAt.get(id) || 0) < 800;
+const arrivedAt = new Map(); // tokenId → เวลาที่เพิ่งวาร์ปมาถึง (กันการย้ายตอนมาถึงถูกนับเป็นการวางบนวาร์ป)
 function claim(ids) { const t = Date.now(); for (const id of ids) claimed.set(id, t); try { Promise.resolve(OBR.broadcast.sendMessage(FX_CH, { kind: "claim", ids }, { destination: "REMOTE" })).catch(() => {}); } catch { /* ignore */ } }
 function evalMove(c, doors, byPair) {
   const hit = doors.filter((d) => dist(cen(d), c.position) < hitR(d)).sort((x, y) => dist(cen(x), c.position) - dist(cen(y), c.position))[0];
-  if (!hit || arrived.get(c.id) === hit.id) return null;
+  // ตัวละครโผล่ข้างวาร์ปแล้ว จึงไม่ต้องล็อกถาวร · กันเฉพาะช่วง 0.8 วิหลังมาถึง
+  if (!hit || Date.now() - (arrivedAt.get(c.id) || 0) < 800) return null;
   if (isX(hit)) return { c, from: hit, x: true };
   const pr = byPair[hit.metadata[META].pair] || {};
   const to = hit.metadata[META].side === "A" ? pr.B : pr.A;
@@ -248,7 +265,7 @@ async function doMoves(moves, chars) {
   busy = true;
   try {
     const plan = [];
-    for (const m of moves) { const q = await freeSpot(cen(m.to), m.c.id, chars); plan.push({ ...m, q }); }
+    for (const m of moves) { const q = await arrivalSpot(m.to, m.c.id, chars); chars = [...chars, { ...m.c, position: q }]; plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
     for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), rot: rotOf(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
@@ -261,8 +278,8 @@ async function doMoves(moves, chars) {
     await OBR.scene.items.updateItems(ids, (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
     if (hid) { await new Promise((r) => setTimeout(r, 60)); await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); }).catch(() => {}); }
     for (const m of plan) {
-      arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
-      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), rot: rotOf(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
+      arrived.set(m.c.id, m.to.id); arrivedAt.set(m.c.id, Date.now()); prev.set(m.c.id, { ...m.q });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), rot: rotOf(m.to), token: m.c.id, toId: m.to.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
   } catch (e) { console.error("Town Doors teleport", e); }
   finally { for (const m of moves) claimed.delete(m.c.id); busy = false; flushLater(); }
@@ -317,7 +334,7 @@ function doorFx(at, mode, k = 1, rot = 0) {
 function onFx(msg) {
   const d = msg.data || {};
   if (d.kind === "claim") { const t = Date.now(); for (const id of d.ids || []) claimed.set(id, t); return; }
-  if (d.kind === "arrive" && d.token) claimed.delete(d.token);
+  if (d.kind === "arrive" && d.token) { claimed.delete(d.token); arrivedAt.set(d.token, Date.now()); if (d.toId) arrived.set(d.token, d.toId); }
   if (d.kind === "pick" && role === "GM") {
     picked = d.id; pickKeep = true;
     OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MOVE)).then(() => { picked = d.id; }).catch(() => {});
@@ -604,7 +621,7 @@ async function arrivals() {
       const door = doors.find((d) => d.metadata[META].x === e.link && d.metadata[META].side === e.to);
       if (!door) continue;
       const main = e.items[0];
-      const q = await freeSpot(cen(door), main.id, chars);
+      const q = await arrivalSpot(door, main.id, chars);
       const dx = q.x - main.position.x, dy = q.y - main.position.y, top = Date.now();
       const add = e.items.map((it, i) => ({ ...it, position: { x: it.position.x + dx, y: it.position.y + dy }, zIndex: i === 0 ? top : it.zIndex }));
       const exist = new Set(items.map((i) => i.id));
@@ -614,7 +631,7 @@ async function arrivals() {
       chars.push({ ...main, position: q });
       arrived.set(main.id, door.id); prev.set(main.id, { ...q });
       done.push(e.id);
-      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: q, door: cen(door), k: doorK(door), rot: rotOf(door), token: main.id, owner: e.owner, mover: e.mover }, { destination: "ALL" });
+      OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: q, door: cen(door), k: doorK(door), rot: rotOf(door), token: main.id, toId: door.id, owner: e.owner, mover: e.mover }, { destination: "ALL" });
     }
     if (done.length) {
       const rm = await OBR.room.getMetadata();

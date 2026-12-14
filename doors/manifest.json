@@ -1,6 +1,6 @@
 {
   "name": "Town Doors",
-  "version": "1.18.4",
+  "version": "1.18.5",
   "manifest_version": 1,
   "author": "One Shot DnD",
   "description": "เชื่อมแผนที่เมืองกับภายในบ้านในซีนเดียว: ลากตัวละครทับประตูแล้ววาร์ป มีเอฟเฟกต์ประตูเปิด และจอเลื่อนตาม",
@@ -8,9 +8,9 @@
   "action": {
     "title": "Town Doors",
     "icon": "/doors/icon.svg",
-    "popover": "/doors/panel.html?v=1.18.4",
+    "popover": "/doors/panel.html?v=1.18.5",
     "width": 360,
     "height": 560
   },
-  "background_url": "/doors/background.html?v=1.18.4"
+  "background_url": "/doors/background.html?v=1.18.5"
 }
