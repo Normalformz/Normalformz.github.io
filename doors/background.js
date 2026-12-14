@@ -156,10 +156,13 @@ async function syncPortals(doors) {
   finally { portalBusy = false; if (portalAgain) { portalAgain = false; syncPortals(doorsNow); } }
 }
 async function clearPortals() { const ids = [...portals.values()].map((p) => p.id); portals.clear(); if (ids.length) await OBR.scene.local.deleteItems(ids).catch(() => {}); }
+let idleClosedOnce = false;
 function syncIdle(doors) {
   syncPortals(doors);
   if (fogMode) doors = []; // แบบวางในฉากไม่ต้องใช้หน้าต่างวาดทับ
   const want = doors.length > 0;
+  // หน้าต่างวาดทับจากรอบก่อน (ก่อนรีโหลดส่วนเสริม) อาจค้างอยู่ → ปิดทิ้งครั้งแรกเสมอ
+  if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
   if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });

@@ -1,7 +1,7 @@
 // วงวาร์ปค้างที่ประตูทุกบาน (ทุกคนเห็น) · หน้าต่างโปร่งใสเต็มจอ ตามตำแหน่งแผนที่แม้เลื่อน/ซูม · วาดทับทุกอย่าง
 import OBR from "@owlbear-rodeo/sdk";
 import { createStage } from "../effects.js";
-import { META, SHOW, isDoor } from "./shared.js";
+import { META, SHOW, FOGM, isDoor } from "./shared.js";
 
 const view = { x: 0, y: 0, s: 1, ok: false };
 (function tick() {
@@ -31,9 +31,10 @@ OBR.onReady(async () => {
     }
     for (const [id, h] of live) if (!want.has(id)) { h && h.release(); live.delete(id); }
   };
-  const meta = async () => { try { const m = await OBR.scene.getMetadata(); show = m[SHOW] !== false; } catch { /* ignore */ } };
+  // โหมด "หมอกบังวงวาร์ป" ใช้แท่นในฉากแทน → หน้าต่างนี้ไม่วาดอะไร (กันหน้าต่างเก่าค้าง)
+  const meta = async () => { try { const m = await OBR.scene.getMetadata(); show = m[SHOW] !== false && m[FOGM] === false; } catch { /* ignore */ } };
   await meta();
   sync(await OBR.scene.items.getItems().catch(() => []));
   OBR.scene.items.onChange(sync);
-  OBR.scene.onMetadataChange(async (m) => { const s = m[SHOW] !== false; if (s !== show) { show = s; sync(await OBR.scene.items.getItems()); } });
+  OBR.scene.onMetadataChange(async (m) => { const s = m[SHOW] !== false && m[FOGM] === false; if (s !== show) { show = s; sync(await OBR.scene.items.getItems()); } });
 });
