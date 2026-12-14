@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.5";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.6";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -95,21 +95,9 @@ async function freeSpot(target, tokenId, chars) {
   }
   return target;
 }
-// จุดที่ตัวละครไปโผล่: ช่องว่างข้างวงวาร์ป (กลางช่องตาราง นอกรัศมีวาร์ป) → ไม่ยืนทับวาร์ปปลายทาง
-// เดิมโผล่ทับกลางวาร์ป ขยับนิดเดียวยังอยู่ในวง → ระบบถือว่า "เพิ่งมาถึง" ไม่ยอมวาร์ปกลับ (ฝั่ง 2 เจอบ่อย)
-async function arrivalSpot(door, tokenId, chars) {
-  const c = cen(door), R0 = hitR(door);
-  const occupied = (q) => chars.some((x) => x.id !== tokenId && dist(x.position, q) < dpi * 0.5);
-  const angles = [90, 45, 135, 0, 180, 270, 315, 225]; // ล่างก่อน แล้วรอบ ๆ
-  for (let ring = 0; ring < 4; ring++) for (const a of angles) {
-    const r = R0 + dpi * (0.55 + ring);
-    const raw = { x: c.x + r * Math.cos((a * Math.PI) / 180), y: c.y + r * Math.sin((a * Math.PI) / 180) };
-    let q = raw;
-    try { q = await OBR.scene.grid.snapPosition(raw, 1, false, true); } catch { /* ignore */ }
-    if (dist(q, c) > R0 + 1 && !occupied(q)) return q;
-  }
-  return freeSpot(c, tokenId, chars);
-}
+// จุดที่ตัวละครไปโผล่: กลางวงวาร์ปปลายทาง (ถ้ามีคนยืนอยู่ ไปช่องข้าง ๆ)
+// ไม่ล็อกถาวรแล้ว (กันแค่ 0.8 วิหลังมาถึง) → ลากออกแล้ววางกลับบนวาร์ป วาร์ปกลับได้เสมอ
+const arrivalSpot = (door, tokenId, chars) => freeSpot(cen(door), tokenId, chars);
 // รัศมีจุดประตู (GM ขยายจุดให้คลุมทั้งบ้านได้)
 // ขนาดจุดประตู (GM ลากย่อ/ขยายได้): รัศมีจริง และอัตราส่วนเทียบขนาดตั้งต้น 0.9 ช่อง (ใช้ย่อขยายเอฟเฟกต์)
 const doorR = (d) => Math.max(dpi * 0.15, ((d.width || dpi * 0.9) * Math.abs((d.scale && d.scale.x) || 1)) / 2);
@@ -130,7 +118,7 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VERSION = "1.18.5";
+const VERSION = "1.18.6";
 const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
@@ -181,7 +169,7 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.5", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.6", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
 }
 // รัศมีที่นับว่า "วางบนวาร์ป": ขนาดจุดประตู + เผื่อ 0.4 ช่อง เพราะ Owlbear ดูดโทเคนเข้ากลางช่องตาราง
