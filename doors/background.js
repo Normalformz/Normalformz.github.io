@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.3";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.4";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -115,7 +115,7 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VERSION = "1.18.3";
+const VERSION = "1.18.4";
 const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
@@ -166,13 +166,18 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.3", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.4", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
 }
 // รัศมีที่นับว่า "วางบนวาร์ป": ขนาดจุดประตู + เผื่อ 0.4 ช่อง เพราะ Owlbear ดูดโทเคนเข้ากลางช่องตาราง
 // (ประตูที่ไม่ได้อยู่กลางช่องพอดี กลางช่องที่ใกล้ที่สุดอาจห่างได้ถึง ~0.7 ช่อง → เดิมวาร์ปบ้างไม่วาร์ปบ้าง)
 const hitR = (d) => doorR(d) + dpi * 0.4;
 const queued = new Set(); // โทเคนที่วางบนวาร์ประหว่างที่กำลังวาร์ปตัวอื่นอยู่ → ทำต่อทีหลัง ไม่ทิ้ง
+// เครื่องที่ลากโทเคนเอง (เลือกโทเคนนั้นอยู่) วาร์ปให้ทันที · GM ผู้จัดการเป็นตัวสำรองหลัง 0.7 วิ
+// เดิมให้ GM ผู้จัดการทำคนเดียว → ถ้าเครื่องนั้นพับจอ/อยู่แท็บหลัง (มือถือ) หรือใช้ไฟล์เก่า จะไม่วาร์ป
+const claimed = new Map(); // tokenId → เวลาที่มีเครื่องรับไปวาร์ปแล้ว
+const isClaimed = (id) => Date.now() - (claimed.get(id) || 0) < 4000;
+function claim(ids) { const t = Date.now(); for (const id of ids) claimed.set(id, t); try { Promise.resolve(OBR.broadcast.sendMessage(FX_CH, { kind: "claim", ids }, { destination: "REMOTE" })).catch(() => {}); } catch { /* ignore */ } }
 function evalMove(c, doors, byPair) {
   const hit = doors.filter((d) => dist(cen(d), c.position) < hitR(d)).sort((x, y) => dist(cen(x), c.position) - dist(cen(y), c.position))[0];
   if (!hit || arrived.get(c.id) === hit.id) return null;
@@ -187,6 +192,8 @@ async function onItems(items) {
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
   const moves = [], xmoves = [];
+  let mySel = [];
+  try { mySel = (await OBR.player.getSelection()) || []; } catch { /* ignore */ }
   for (const c of chars) {
     const old = prev.get(c.id); prev.set(c.id, { x: c.position.x, y: c.position.y });
     // ออกจากประตูที่เพิ่งมาถึงแล้ว → ปลดล็อกให้วาร์ปได้อีก
@@ -194,14 +201,32 @@ async function onItems(items) {
     const moved = old && (old.x !== c.position.x || old.y !== c.position.y);
     if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(cen(d), c.position) > hitR(d) + dpi * 0.15 || (moved && dist(cen(d), c.position) > doorR(d))) arrived.delete(c.id); }
     if (!moved) continue;
-    if (!amHandler()) continue;
+    const mine = mySel.includes(c.id);
+    if (!mine && !amHandler()) continue;
     const mv = evalMove(c, doors, byPair);
-    if (!mv) continue;
+    if (!mv || isClaimed(c.id)) continue;
+    if (!mine) { backup(c.id, { ...c.position }); continue; }
     if (busy) { queued.add(c.id); continue; }
     (mv.x ? xmoves : moves).push(mv);
   }
   if (xmoves.length) { sendAcross(xmoves, items).catch((e) => { console.error(e); OBR.notification.show("ส่งข้ามซีนไม่ได้: " + (e && e.message || e), "ERROR"); }).finally(flushLater); }
   if (moves.length) await doMoves(moves, chars);
+}
+// GM ผู้จัดการ: รอดูว่าเครื่องที่ลากวาร์ปให้แล้วหรือยัง ถ้ายังและโทเคนยังอยู่บนวาร์ป → วาร์ปเอง
+function backup(id, at) {
+  setTimeout(async () => {
+    if (isClaimed(id)) return;
+    const items = await OBR.scene.items.getItems().catch(() => []);
+    const c = items.find((i) => i.id === id);
+    if (!c || dist(c.position, at) > 1) return;
+    if (busy) { queued.add(id); flushLater(); return; }
+    const doors = items.filter(isDoor), chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
+    const byPair = {};
+    for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
+    const mv = evalMove(c, doors, byPair);
+    if (!mv) return;
+    if (mv.x) await sendAcross([mv], items).catch(() => {}); else await doMoves([mv], chars);
+  }, 700);
 }
 function flushLater() { if (queued.size) setTimeout(flushQueued, 80); }
 async function flushQueued() {
@@ -212,11 +237,14 @@ async function flushQueued() {
   const byPair = {};
   for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
   const moves = [], xmoves = [];
-  for (const id of ids) { const c = chars.find((x) => x.id === id); const mv = c && evalMove(c, doors, byPair); if (mv) (mv.x ? xmoves : moves).push(mv); }
+  for (const id of ids) { const c = chars.find((x) => x.id === id); const mv = c && !isClaimed(id) && evalMove(c, doors, byPair); if (mv) (mv.x ? xmoves : moves).push(mv); }
   if (xmoves.length) await sendAcross(xmoves, items).catch(() => {});
   if (moves.length) await doMoves(moves, chars);
 }
 async function doMoves(moves, chars) {
+  moves = moves.filter((m) => !isClaimed(m.c.id));
+  if (!moves.length) return;
+  claim(moves.map((m) => m.c.id));
   busy = true;
   try {
     const plan = [];
@@ -227,17 +255,17 @@ async function doMoves(moves, chars) {
     const top = Date.now();
     // กำแพงหมอก (Dynamic Fog / Smoke & Spectre) กันตัวละครที่มองเห็นได้ไม่ให้ทะลุ → ซ่อนตัวละครก่อน ย้าย แล้วค่อยแสดงกลับ
     const ids = plan.map((m) => m.c.id), wasVisible = new Map(plan.map((m) => [m.c.id, m.c.visible !== false]));
-    await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = false; });
+    let hid = false;
+    try { await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = false; }); hid = true; } catch { /* ผู้เล่นอาจซ่อนไม่ได้ */ }
     await new Promise((r) => setTimeout(r, 60));
     await OBR.scene.items.updateItems(ids, (list) => { list.forEach((it, i) => { const m = plan.find((x) => x.c.id === it.id); it.position = m.q; it.zIndex = top + i; }); });
-    await new Promise((r) => setTimeout(r, 60));
-    await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); });
+    if (hid) { await new Promise((r) => setTimeout(r, 60)); await OBR.scene.items.updateItems(ids, (list) => { for (const it of list) it.visible = wasVisible.get(it.id); }).catch(() => {}); }
     for (const m of plan) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
       OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), rot: rotOf(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
   } catch (e) { console.error("Town Doors teleport", e); }
-  finally { busy = false; flushLater(); }
+  finally { for (const m of moves) claimed.delete(m.c.id); busy = false; flushLater(); }
 }
 
 // ประตูเปิดแบบวางในฉาก (หมอกบังได้) · วิดีโอยาว 2.2 วิ แล้วลบทิ้ง
@@ -288,6 +316,8 @@ function doorFx(at, mode, k = 1, rot = 0) {
 }
 function onFx(msg) {
   const d = msg.data || {};
+  if (d.kind === "claim") { const t = Date.now(); for (const id of d.ids || []) claimed.set(id, t); return; }
+  if (d.kind === "arrive" && d.token) claimed.delete(d.token);
   if (d.kind === "pick" && role === "GM") {
     picked = d.id; pickKeep = true;
     OBR.tool.activateTool(TOOL).then(() => OBR.tool.activateMode(TOOL, MOVE)).then(() => { picked = d.id; }).catch(() => {});
@@ -522,6 +552,9 @@ function withChildren(root, items) {
 }
 const plain = (it) => { const o = JSON.parse(JSON.stringify(it)); delete o.lastModified; delete o.lastModifiedUserId; return o; };
 async function sendAcross(xmoves, items) {
+  xmoves = xmoves.filter((m) => !isClaimed(m.c.id));
+  if (!xmoves.length) return;
+  claim(xmoves.map((m) => m.c.id));
   busy = true;
   try {
     const rm = await OBR.room.getMetadata();
