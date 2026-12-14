@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.2";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.3";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -115,7 +115,7 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VERSION = "1.18.2";
+const VERSION = "1.18.3";
 const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
@@ -166,8 +166,20 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.2", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.3", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
+}
+// รัศมีที่นับว่า "วางบนวาร์ป": ขนาดจุดประตู + เผื่อ 0.4 ช่อง เพราะ Owlbear ดูดโทเคนเข้ากลางช่องตาราง
+// (ประตูที่ไม่ได้อยู่กลางช่องพอดี กลางช่องที่ใกล้ที่สุดอาจห่างได้ถึง ~0.7 ช่อง → เดิมวาร์ปบ้างไม่วาร์ปบ้าง)
+const hitR = (d) => doorR(d) + dpi * 0.4;
+const queued = new Set(); // โทเคนที่วางบนวาร์ประหว่างที่กำลังวาร์ปตัวอื่นอยู่ → ทำต่อทีหลัง ไม่ทิ้ง
+function evalMove(c, doors, byPair) {
+  const hit = doors.filter((d) => dist(cen(d), c.position) < hitR(d)).sort((x, y) => dist(cen(x), c.position) - dist(cen(y), c.position))[0];
+  if (!hit || arrived.get(c.id) === hit.id) return null;
+  if (isX(hit)) return { c, from: hit, x: true };
+  const pr = byPair[hit.metadata[META].pair] || {};
+  const to = hit.metadata[META].side === "A" ? pr.B : pr.A;
+  return to ? { c, from: hit, to } : null;
 }
 async function onItems(items) {
   const doors = items.filter(isDoor); doorsNow = doors; syncIdle(doors); measureAll(doors); syncOutline(doors);
@@ -179,27 +191,39 @@ async function onItems(items) {
     const old = prev.get(c.id); prev.set(c.id, { x: c.position.x, y: c.position.y });
     // ออกจากประตูที่เพิ่งมาถึงแล้ว → ปลดล็อกให้วาร์ปได้อีก
     const arr = arrived.get(c.id);
-    if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(cen(d), c.position) > doorR(d) + dpi * 0.15) arrived.delete(c.id); }
-    if (!old || (old.x === c.position.x && old.y === c.position.y)) continue;
+    const moved = old && (old.x !== c.position.x || old.y !== c.position.y);
+    if (arr) { const d = doors.find((x) => x.id === arr); if (!d || dist(cen(d), c.position) > hitR(d) + dpi * 0.15 || (moved && dist(cen(d), c.position) > doorR(d))) arrived.delete(c.id); }
+    if (!moved) continue;
     if (!amHandler()) continue;
-    const hit = doors.find((d) => dist(cen(d), c.position) < doorR(d));
-    if (!hit || arrived.get(c.id) === hit.id) continue;
-    const pr = byPair[hit.metadata[META].pair] || {};
-    if (isX(hit)) { xmoves.push({ c, from: hit }); continue; }
-    const other = hit.metadata[META].side === "A" ? pr.B : pr.A;
-    if (!other) continue;
-    moves.push({ c, from: hit, to: other });
+    const mv = evalMove(c, doors, byPair);
+    if (!mv) continue;
+    if (busy) { queued.add(c.id); continue; }
+    (mv.x ? xmoves : moves).push(mv);
   }
-  if (xmoves.length && !busy) { sendAcross(xmoves, items).catch((e) => { console.error(e); OBR.notification.show("ส่งข้ามซีนไม่ได้: " + (e && e.message || e), "ERROR"); }); return; }
-  if (!moves.length || busy) return;
+  if (xmoves.length) { sendAcross(xmoves, items).catch((e) => { console.error(e); OBR.notification.show("ส่งข้ามซีนไม่ได้: " + (e && e.message || e), "ERROR"); }).finally(flushLater); }
+  if (moves.length) await doMoves(moves, chars);
+}
+function flushLater() { if (queued.size) setTimeout(flushQueued, 80); }
+async function flushQueued() {
+  if (busy || !queued.size) { if (queued.size) flushLater(); return; }
+  const ids = [...queued]; queued.clear();
+  const items = await OBR.scene.items.getItems().catch(() => []);
+  const doors = items.filter(isDoor), chars = items.filter((i) => (i.layer === "CHARACTER" || i.layer === "MOUNT") && !isDoor(i));
+  const byPair = {};
+  for (const d of doors) (byPair[d.metadata[META].pair] ||= {})[d.metadata[META].side] = d;
+  const moves = [], xmoves = [];
+  for (const id of ids) { const c = chars.find((x) => x.id === id); const mv = c && evalMove(c, doors, byPair); if (mv) (mv.x ? xmoves : moves).push(mv); }
+  if (xmoves.length) await sendAcross(xmoves, items).catch(() => {});
+  if (moves.length) await doMoves(moves, chars);
+}
+async function doMoves(moves, chars) {
   busy = true;
   try {
     const plan = [];
-    for (const m of moves) { const q = await freeSpot(other(m), m.c.id, chars); plan.push({ ...m, q }); }
+    for (const m of moves) { const q = await freeSpot(cen(m.to), m.c.id, chars); plan.push({ ...m, q }); }
     // เอฟเฟกต์ประตูเปิดที่ต้นทาง แล้ววาร์ปหลังประตูเปิด
     for (const m of plan) OBR.broadcast.sendMessage(FX_CH, { kind: "open", at: m.c.position, door: cen(m.from), k: doorK(m.from), rot: rotOf(m.from), name: m.from.metadata[META].name }, { destination: "ALL" });
     await new Promise((r) => setTimeout(r, 900)); // รอให้บานประตูเปิดก่อนตัวละครหายเข้าไป
-    // ยกตัวละครขึ้นบนสุดของเลเยอร์ (zIndex ใหม่) เพื่อไม่ให้จมอยู่ใต้ภาพแผนที่ที่วางทีหลัง
     const top = Date.now();
     // กำแพงหมอก (Dynamic Fog / Smoke & Spectre) กันตัวละครที่มองเห็นได้ไม่ให้ทะลุ → ซ่อนตัวละครก่อน ย้าย แล้วค่อยแสดงกลับ
     const ids = plan.map((m) => m.c.id), wasVisible = new Map(plan.map((m) => [m.c.id, m.c.visible !== false]));
@@ -212,8 +236,8 @@ async function onItems(items) {
       arrived.set(m.c.id, m.to.id); prev.set(m.c.id, { ...m.q });
       OBR.broadcast.sendMessage(FX_CH, { kind: "arrive", at: m.q, door: cen(m.to), k: doorK(m.to), rot: rotOf(m.to), token: m.c.id, owner: m.c.createdUserId, mover: m.c.lastModifiedUserId, name: m.to.metadata[META].name }, { destination: "ALL" });
     }
-  } finally { busy = false; }
-  function other(m) { return cen(m.to); }
+  } catch (e) { console.error("Town Doors teleport", e); }
+  finally { busy = false; flushLater(); }
 }
 
 // ประตูเปิดแบบวางในฉาก (หมอกบังได้) · วิดีโอยาว 2.2 วิ แล้วลบทิ้ง
