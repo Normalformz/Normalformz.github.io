@@ -3,7 +3,7 @@
 // · ใครลากตัวละครไปทับประตู เครื่องของคนนั้นจะย้ายตัวละครไปอีกฝั่ง แล้วส่งเอฟเฟกต์ให้ทุกคน
 // · เจ้าของตัวละคร/คนที่ลาก จอเลื่อนตามไปที่ตัวละคร
 import OBR, { buildShape, buildImage, buildLabel } from "@owlbear-rodeo/sdk";
-import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.6";
+import { META, LABEL, FX_CH, TOOL, MODE, NAV, MOVE, SHOW, FOGM, VIEW, SCENE, LINKS, PENDING, OUTLINE, isDoor, isX, dist } from "./shared.js?v=1.18.7";
 let outline = false; // GM เห็นวงประของจุดประตูไหม
 // ให้วงประของจุดประตูตรงกับค่าที่ตั้ง (เครื่อง GM ผู้จัดการทำ)
 function syncOutline(doors) {
@@ -118,7 +118,7 @@ let busy = false;
 const IDLE = "th.town-doors/idle";
 let idleOpen = false;
 // วงวาร์ปแบบวางในฉาก (ค่าเริ่มต้น): local item วิดีโอโปร่งใสบนเลเยอร์ MOUNT → หมอกของ Owlbear บังได้ อยู่ใต้ตัวละคร
-const VERSION = "1.18.6";
+const VERSION = "1.18.7";
 const VID = (n) => new URL(`./${n}.webm?v=${VERSION}`, location.href).href;
 let fogMode = true, showIdle = true;
 const portals = new Map(); // doorId → { id, x, y, k, r, v }
@@ -126,10 +126,10 @@ const portals = new Map(); // doorId → { id, x, y, k, r, v }
 // view "tilt" = แท่นมุมเฉียง ลำแสงตั้งขึ้น (กลางแท่น 256,520) · "top" = มองจากบน ลำแสงเฉียง (กลางแท่น 304,480)
 let view = "tilt";
 const rotOf = (d) => (d && d.metadata && d.metadata[META] && +d.metadata[META].rot) || 0;
-function portalImg(name, at, k, layer, rot = 0) {
+function portalImg(name, at, k, layer, rot = 0, label = "Town Doors FX") {
   const tilt = view !== "top";
   return buildImage({ width: 512, height: 640, url: VID(tilt ? name + "-tilt" : name), mime: "video/webm" }, { dpi: 300, offset: tilt ? { x: 256, y: 520 } : { x: 304, y: 480 } })
-    .position(at).scale({ x: k, y: k }).rotation(rot).layer(layer).disableHit(true).locked(true).name("Town Doors FX").build();
+    .position(at).scale({ x: k, y: k }).rotation(rot).layer(layer).disableHit(true).locked(true).name(label).build();
 }
 let portalBusy = false, portalAgain = false;
 async function syncPortals(doors) {
@@ -144,7 +144,7 @@ async function syncPortals(doors) {
     for (const d of want) {
       const c = cen(d), k = doorK(d), r = rotOf(d), p = portals.get(d.id);
       if (p && p.v !== view) { del0.push(p.id); portals.delete(d.id); }
-      if (!portals.get(d.id)) { const it = portalImg("warp-idle", c, k, "MOUNT", r); add.push([d.id, it, c, k, r]); }
+      if (!portals.get(d.id)) { const it = portalImg("warp-idle", c, k, "MOUNT", r, "Town Doors Portal"); add.push([d.id, it, c, k, r]); }
       else if (dist(p, c) > 0.5 || Math.abs(p.k - k) > 0.001 || p.r !== r) upd.push([p.id, c, k, d.id, r]);
     }
     const keep = new Set(want.map((d) => d.id));
@@ -159,6 +159,16 @@ async function syncPortals(doors) {
   } catch (e) { console.error("Town Doors portals", e); }
   finally { portalBusy = false; if (portalAgain) { portalAgain = false; syncPortals(doorsNow); } }
 }
+// ซ่อมตัวเอง: ถ้าวงวาร์ปถูกลบหายไป (เปลี่ยนซีน/ส่วนเสริมอื่นล้าง local item ฯลฯ) → สร้างใหม่อัตโนมัติ
+async function healPortals(localItems) {
+  if (!portals.size) return;
+  try {
+    const have = new Set((localItems || (await OBR.scene.local.getItems())).map((i) => i.id));
+    let lost = false;
+    for (const [did, p] of [...portals]) if (!have.has(p.id)) { portals.delete(did); lost = true; }
+    if (lost) syncPortals(doorsNow);
+  } catch { /* ignore */ }
+}
 async function clearPortals() { const ids = [...portals.values()].map((p) => p.id); portals.clear(); if (ids.length) await OBR.scene.local.deleteItems(ids).catch(() => {}); }
 let idleClosedOnce = false;
 function syncIdle(doors) {
@@ -169,7 +179,7 @@ function syncIdle(doors) {
   if (!want && !idleClosedOnce) { idleClosedOnce = true; idleOpen = false; OBR.modal.close(IDLE).catch(() => {}); return; }
   if (want === idleOpen) return;
   idleOpen = want;
-  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.6", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
+  if (want) OBR.modal.open({ id: IDLE, url: "/doors/overlay.html?v=1.18.7", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { idleOpen = false; });
   else OBR.modal.close(IDLE).catch(() => {});
 }
 // รัศมีที่นับว่า "วางบนวาร์ป": ขนาดจุดประตู + เผื่อ 0.4 ช่อง เพราะ Owlbear ดูดโทเคนเข้ากลางช่องตาราง
@@ -379,7 +389,8 @@ OBR.onReady(async () => {
   const start = async (ready) => {
     if (!ready) { prev.clear(); portals.clear(); syncIdle([]); return; }
     try { const m = await OBR.scene.getMetadata(); fogMode = m[FOGM] !== false; showIdle = m[SHOW] !== false; view = m[VIEW] === "top" ? "top" : "tilt"; outline = m[OUTLINE] === true; } catch { /* ignore */ }
-    try { const old = await OBR.scene.local.getItems((i) => i.name === "Town Doors FX"); if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)); } catch { /* ignore */ }
+    try { const old = await OBR.scene.local.getItems((i) => i.name === "Town Doors FX" || i.name === "Town Doors Portal"); if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)); } catch { /* ignore */ }
+    portals.clear(); // ล้างแล้วค่อยสร้างใหม่ (เดิมอาจลบวงที่เพิ่งสร้าง แต่ยังจำว่ามีอยู่ → วงหาย)
     dpi = await OBR.scene.grid.getDpi();
     const items = await OBR.scene.items.getItems();
     prev.clear(); for (const i of items) prev.set(i.id, { x: i.position.x, y: i.position.y });
@@ -409,6 +420,8 @@ OBR.onReady(async () => {
   OBR.scene.onMetadataChange((m) => { readMeta(m); if (m[SCENE]) sceneInfo = m[SCENE]; });
   OBR.room.onMetadataChange((m) => { links = m[LINKS] || {}; pendingList = m[PENDING] || []; arrivals(); });
   try { const rm = await OBR.room.getMetadata(); links = rm[LINKS] || {}; pendingList = rm[PENDING] || []; } catch { /* ignore */ }
+  OBR.scene.local.onChange((l) => healPortals(l));
+  setInterval(() => { OBR.scene.isReady().then((r) => { if (r) healPortals(); }).catch(() => {}); }, 4000);
   OBR.scene.onReadyChange(start);
   OBR.scene.items.onChange((items) => onItems(items).catch((e) => console.error("Town Doors", e)));
   OBR.scene.grid.onChange((g) => { dpi = g.dpi; });
