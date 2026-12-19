@@ -3,7 +3,7 @@
 //  - คลิก = ร่ายตรงนั้นด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
 //  - ส่งคำสั่งร่ายให้ทุกคนในห้อง แล้วเปิด overlay โปร่งใสเล่นเอฟเฟกต์ 3D
 import OBR, { buildLine } from "@owlbear-rodeo/sdk";
-import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
+import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
 
 const ICON = new URL("/icon.svg", location.origin).href;
 const AIM_COLOR = "#ff8a2a";
@@ -51,7 +51,7 @@ async function castAt(pos, angleOverride, dragDist = 0) {
     r: (radiusUnits / multiplier) * dpi * s.mult, // รัศมีในพิกัดฉาก
     angle: spell.directional ? s.angle : 0,
     // ระยะเคลื่อนที่ในหน่วยรัศมี (คงระยะจริงไว้แม้ปรับตัวคูณ)
-    travel: spell.travelFt ? spell.travelFt / (radiusUnits * s.mult) : 0,
+    travel: spell.travelFt ? travelFor(s, spell.id) / (radiusUnits * s.mult) : 0,
   };
   // Ice Wall: บันทึกลงฉาก ค้างอยู่จนกว่ามีคนกดลบ (overlay ของทุกคนจะวาดให้เอง)
   if (spell.persist || spell.id === "icewall") {

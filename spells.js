@@ -70,11 +70,11 @@ const INVOKER = [
   { id: "ghostwalk",      name: "Ghost Walk",      orbs: "QQW", radiusFt: 10 },
   { id: "icewall",        name: "Ice Wall",        orbs: "QQE", radiusFt: 15, directional: true, hint: "รัศมี = ครึ่งความยาวกำแพง" },
   { id: "emp",            name: "E.M.P.",          orbs: "WWW", radiusFt: 20 },
-  { id: "tornado",        name: "Tornado",         orbs: "WWQ", radiusFt: 10, directional: true, travelFt: 50, hint: "พายุวิ่งไปข้างหน้าตามทิศ 50 ft" },
+  { id: "tornado",        name: "Tornado",         orbs: "WWQ", radiusFt: 10, directional: true, travelFt: 50, hint: "พายุวิ่งไปข้างหน้าตามทิศตามระยะที่กรอก" },
   { id: "alacrity",       name: "Alacrity",        orbs: "WWE", radiusFt: 5 },
   { id: "sunstrike",      name: "Sun Strike",      orbs: "EEE", radiusFt: 10 },
   { id: "forgespirit",    name: "Forge Spirit",    orbs: "EEQ", radiusFt: 5 },
-  { id: "chaosmeteor",    name: "Chaos Meteor",    orbs: "EEW", radiusFt: 10, directional: true, persist: true, travelFt: 50, hint: "กลิ้งไปตามทิศ 50 ft (ลากเพื่อเลือกทิศ) ทิ้งทางไฟลุกไว้จนกว่าจะกดลบ" },
+  { id: "chaosmeteor",    name: "Chaos Meteor",    orbs: "EEW", radiusFt: 10, directional: true, persist: true, travelFt: 50, hint: "กลิ้งไปตามทิศตามระยะทางไฟที่กรอก (ลากเพื่อเลือกทิศ) ทิ้งทางไฟลุกไว้จนกว่าจะกดลบ" },
   { id: "deafeningblast", name: "Deafening Blast", orbs: "QWE", radiusFt: 30, directional: true, hint: "รัศมี = ความยาวคลื่นรูปกรวย" },
 ].map((s) => ({ ...s, cat: "spell" }));
 
@@ -92,11 +92,19 @@ export function loadSettings() {
     mult: typeof s.mult === "number" ? s.mult : 1,
     angle: typeof s.angle === "number" ? s.angle : 0,
     radius: s.radius && typeof s.radius === "object" ? s.radius : {},
+    travel: s.travel && typeof s.travel === "object" ? s.travel : {},
   };
 }
 
 export function saveSettings(s) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
+}
+
+// ระยะเคลื่อนที่ (ft) ของเวทที่เคลื่อนไปตามทิศ เช่น ทางไฟของ Chaos Meteor · ผู้ใช้กรอกเองได้
+export function travelFor(settings, spellId) {
+  const sp = SPELLS.find((x) => x.id === spellId);
+  const v = (settings.travel || {})[spellId];
+  return typeof v === "number" && v > 0 ? v : sp ? sp.travelFt || 0 : 0;
 }
 
 export function radiusFor(settings, spellId) {

@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELLS, CATEGORIES, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
+import { SPELLS, CATEGORIES, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js";
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
@@ -40,6 +40,9 @@ function renderPanel() {
   const sp = SPELLS.find((x) => x.id === settings.spell) || SPELLS[0];
   $("radiusRow").hidden = !!sp.attack;
   $("radius").value = radiusFor(settings, sp.id);
+  $("travelRow").hidden = !(sp.travelFt && !sp.attack);
+  $("travel").value = travelFor(settings, sp.id);
+  $("travelLabel").textContent = sp.id === "chaosmeteor" ? "ระยะทางไฟ" : "ระยะเคลื่อนที่";
   $("hint").textContent = sp.attack
     ? sp.hint || (sp.cat === "melee" ? "ลากจากผู้โจมตีไปเป้า เอฟเฟกต์จะเกิดที่เป้า (แตะเฉยๆ = เกิดตรงที่แตะ)" : "ลากจากผู้โจมตีไปเป้า อาวุธจะบินไปปักที่เป้า")
     : (sp.hint || "");
@@ -99,6 +102,12 @@ function selectSpell(id) {
   activateCastMode();
 }
 
+$("travel").addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  if (!(v > 0)) return;
+  settings.travel = { ...(settings.travel || {}), [settings.spell]: Math.min(500, v) };
+  saveSettings(settings);
+});
 $("radius").addEventListener("input", (e) => {
   const v = parseFloat(e.target.value);
   if (v > 0) { settings.radius[settings.spell] = v; saveSettings(settings); }

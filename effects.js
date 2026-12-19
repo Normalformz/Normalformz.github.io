@@ -949,8 +949,9 @@ const SPELL_FX = {
     const embers = fx.particles(700);
     const smoke = fx.particles(420, { tex: T.smoke, blending: THREE.NormalBlending });
     const debris = fx.particles(160, { blending: THREE.NormalBlending });
-    const flames = fx.particles(2000);
-    const flares = fx.particles(600);
+    const PK = Math.min(4, Math.max(1, L / 5));             // ทางไฟยาวขึ้น → เพิ่มจำนวนอนุภาคให้ไฟยังหนาแน่นตลอดทาง
+    const flames = fx.particles(Math.round(2000 * PK));
+    const flares = fx.particles(Math.round(600 * PK));
     const sparks = fx.particles(400);
     const W = 0.34;                                           // ครึ่งความกว้างทางไฟ
     let impacted = false, lastPulse = 0;
