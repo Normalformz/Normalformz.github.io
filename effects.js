@@ -1401,20 +1401,62 @@ function buildHammer(fx) {
 }
 
 
-// กระบองยาว (Quarterstaff): ไม้ยาว 1.6 ช่อง กึ่งกลางที่ x=0 · ปลอกเหล็กสองปลาย พันหนังสองช่วงจับ
-function buildQuarterstaff(fx) {
+// กระบองยาว (Quarterstaff) แบบประดับ: ไม้วอลนัทขัดเงาทรงกลึง (หนาตรงช่วงจับ เพรียวตรงกลาง)
+// ลายเกลียวคู่ทองฝังสลับอักขระเรืองฟ้า · ช่วงจับพันหนังลายไขว้ · ปลายสองข้างเป็นครอบทองทรงมงกุฎ มีหนาม 4 แฉก
+// และอัญมณีเรืองแสงที่ปลาย + แสงฟุ้ง · กึ่งกลางที่ x=0 ยาว 1.6 ช่อง · userData: runes (วัสดุเรือง), glows (แสงฟุ้งปลาย)
+function buildQuarterstaff(fx, glowColor = 0x5fe0ff) {
+  const T = textures();
   const g = new THREE.Group();
-  const wood = atkMat(fx, 0x6b4426, 0.75), woodDark = atkMat(fx, 0x4a2d18, 0.8), leather = atkMat(fx, 0x2a1a10, 0.9);
-  const iron = atkMetal(fx, 0x5c636d), brass = atkMetal(fx, 0xb88a3a);
-  g.add(meshAt(gCylX(fx, 0.026, 1.5, 10), wood));
-  for (let k = 0; k < 7; k++) g.add(meshAt(gCylX(fx, 0.0275, 0.012, 10), woodDark, -0.6 + k * 0.2)); // ลายไม้/ข้อไม้
-  for (const x of [-0.22, 0.22]) g.add(meshAt(gCylX(fx, 0.031, 0.2, 10), leather, x));               // ช่วงจับพันหนัง
-  for (const sgn of [-1, 1]) {
-    g.add(meshAt(gCylX(fx, 0.034, 0.1, 10), iron, sgn * 0.75));                                       // ปลอกเหล็ก
-    g.add(meshAt(gCylX(fx, 0.038, 0.018, 10), brass, sgn * 0.69));
-    const cap = new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.034, 10, 8)), iron);
-    cap.position.x = sgn * 0.8; cap.scale.set(0.6, 1, 1); g.add(cap);
+  const wood = atkMat(fx, 0x5a2e18, 0.4), leather = atkMat(fx, 0x22140c, 0.9), lace = atkMat(fx, 0x7a5232, 0.7);
+  const gold = goldMat(fx), rune = glowMat(fx, glowColor);
+  // ด้ามทรงกลึง (LatheGeometry หมุนให้แกนตาม x)
+  const prof = [];
+  for (let i = 0; i <= 32; i++) {
+    const x = -0.72 + (i / 32) * 1.44, u = Math.abs(x);
+    const r = 0.021 + 0.007 * Math.exp(-Math.pow((u - 0.24) / 0.1, 2)) + 0.004 * Math.pow(u / 0.72, 3);
+    prof.push(new THREE.Vector2(r, x));
   }
+  const shaftGeo = new THREE.LatheGeometry(prof, 14); shaftGeo.rotateZ(-Math.PI / 2);
+  g.add(new THREE.Mesh(fx.track(shaftGeo), wood));
+  // เกลียวคู่: เส้นทองฝัง + อักขระเรืองแสงสลับกัน
+  for (let h = 0; h < 2; h++) for (let k = 0; k < 40; k++) {
+    const x = -0.5 + k * 0.025;
+    if (Math.abs(x) > 0.13 && Math.abs(x) < 0.35) continue;              // เว้นช่วงจับ
+    const a = k * 0.55 + h * Math.PI, r = 0.0235;
+    const glowBit = k % 4 === 0;
+    const m = meshAt(gBox(fx, 0.02, glowBit ? 0.007 : 0.005, 0.003), glowBit ? rune : gold, x, Math.cos(a) * r, Math.sin(a) * r);
+    m.rotation.x = a; m.rotation.z = 0.5; g.add(m);
+  }
+  // ช่วงจับพันหนัง + เชือกไขว้ + แหวนทองขอบ
+  for (const cx of [-0.24, 0.24]) {
+    g.add(meshAt(gCylX(fx, 0.031, 0.19, 12), leather, cx));
+    for (let k = 0; k < 6; k++) {
+      const t = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.031, 0.004, 5, 14)), lace);
+      t.rotation.y = Math.PI / 2; t.rotation.x = k % 2 ? 0.35 : -0.35; t.position.x = cx - 0.08 + k * 0.032; g.add(t);
+    }
+    for (const e of [-0.105, 0.105]) { const ring = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.032, 0.006, 6, 16)), gold); ring.rotation.y = Math.PI / 2; ring.position.x = cx + e; g.add(ring); }
+  }
+  // แหวนทองกลางด้าม + อัญมณีเล็ก
+  { const ring = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.026, 0.007, 6, 16)), gold); ring.rotation.y = Math.PI / 2; g.add(ring); }
+  const glows = [];
+  for (const sgn of [-1, 1]) {
+    // ครอบปลายทรงมงกุฎ
+    const capProf = [[0.0, 0], [0.03, 0], [0.036, 0.02], [0.03, 0.04], [0.04, 0.07], [0.034, 0.09], [0.0, 0.1]].map(([r, x]) => new THREE.Vector2(r, x));
+    const capGeo = new THREE.LatheGeometry(capProf, 14); capGeo.rotateZ(-Math.PI / 2);
+    const cap = new THREE.Mesh(fx.track(capGeo), gold); cap.position.x = sgn * 0.7; cap.scale.x = sgn; g.add(cap);
+    for (let k = 0; k < 4; k++) {                                         // หนาม 4 แฉกโค้งออก
+      const a = (k / 4) * TAU + Math.PI / 4;
+      const sp = new THREE.Mesh(gConeX(fx, 0.008, 0.06, 5), gold);
+      sp.position.set(sgn * 0.79, Math.cos(a) * 0.03, Math.sin(a) * 0.03);
+      sp.rotation.set(a, 0, sgn > 0 ? Math.cos(a) * 0.5 : Math.PI - Math.cos(a) * 0.5); g.add(sp);
+    }
+    const gem = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(0.026)), rune);
+    gem.position.x = sgn * 0.83; gem.scale.set(1.5, 1, 1); g.add(gem);
+    const halo = plane(T.glow, C(glowColor), 0.16, 0.85); halo.position.set(sgn * 0.83, 0, 0.01);
+    fx.track(halo.geometry); fx.track(halo.material); g.add(halo); glows.push(halo);
+  }
+  g.userData.runes = [rune];
+  g.userData.glows = glows;
   return g;
 }
 
@@ -1912,15 +1954,20 @@ const ATTACK_FX = {
     const T = textures();
     const R = 1.15;                                          // ระยะจากมือถึงปลายตอนฟาด
     const pivot = new THREE.Group(); pivot.position.set(L - R + 0.05, 0, 0.42); fx.root.add(pivot);
-    const staff = buildQuarterstaff(fx); staff.scale.setScalar(1.1); pivot.add(staff);
-    const ghosts = [0.22, 0.12].map((o) => { const p = new THREE.Group(); const s = buildQuarterstaff(fx); s.scale.setScalar(1.1); setOpacity(s, o); p.add(s); pivot.add(p); return { p, s, o }; });
+    const ENERGY = 0x5fe0ff, energy = C("#5fe0ff"), goldC = C("#ffd27a");
+    const staff = buildQuarterstaff(fx, ENERGY); staff.scale.set(1.1, 1.55, 1.55); pivot.add(staff);
+    const runeMat = staff.userData.runes[0], tipGlows = staff.userData.glows;
+    const ghosts = [0.26, 0.14].map((o) => { const p = new THREE.Group(); const s = buildQuarterstaff(fx, ENERGY); s.scale.set(1.1, 1.55, 1.55); setOpacity(s, o); p.add(s); pivot.add(p); return { p, s, o }; });
     const S0 = -2.1;
-    const blurA = sweepArc(fx, "#b8a58a", 0.7, 1.3, S0, -S0);
-    const blurB = sweepArc(fx, "#f2e6d2", 1.16, 1.28, S0, -S0); blurB.position.z = 0.01;
+    const blurA = sweepArc(fx, "#2a8fd0", 0.78, 1.3, S0, -S0);
+    const blurB = sweepArc(fx, "#bff4ff", 1.18, 1.28, S0, -S0); blurB.position.z = 0.01;
     const arcs = new THREE.Group(); arcs.position.copy(pivot.position); arcs.add(blurA, blurB); fx.root.add(arcs); // ไม่หมุนตามกระบอง
     const wood = C("#c89a62"), white = C("#fff4e0");
-    const hit1 = makeImpact(fx, C("#ffd8a0"), { sparks: 34, ring: 1.1, size: 1.0 });
-    const hit2 = makeImpact(fx, C("#ffd8a0"), { sparks: 22, ring: 0.8, size: 0.8 });
+    const hit1 = makeImpact(fx, energy, { sparks: 40, ring: 1.2, size: 1.0 });
+    const hit2 = makeImpact(fx, goldC, { sparks: 26, ring: 0.9, size: 0.8 });
+    const eRing = fx.add(plane(T.ring, energy, 0.01, 0)); eRing.position.set(L, 0, 0.02);
+    const eRing2 = fx.add(plane(T.ring, goldC, 0.01, 0)); eRing2.position.set(L, 0, 0.021);
+    const motes = fx.particles(220);
     const shock = fx.add(plane(T.ring, C("#cdbb9e"), 0.01, 0)); shock.position.set(L, 0, 0.015);
     const bruise = fx.add(plane(T.disc, C("#140c07"), 0.01, 0, THREE.NormalBlending)); bruise.position.set(L, 0, 0.011);
     const trail = fx.particles(500);
@@ -1929,6 +1976,8 @@ const ATTACK_FX = {
     // จังหวะ: ควง 0–0.42 · ค้าง 0.42–0.5 · ฟาด 0.5–0.64 (โดน) · ชะงัก 0.06 · หมุนสลับปลาย 0.76–1.0 (โดนครั้งที่ 2)
     const TW = 0.42, HOLD = 0.5, HIT1 = 0.64, STOP = 0.06, R0 = 0.76, HIT2 = 1.0;
     let f1 = false, f2 = false, lastT = 0;
+    // ระดับพลังของกระบอง: สว่างขึ้นตอนควง/ฟาด
+    const fast2 = (t) => Math.max(1 - Math.abs(t - TW * 0.5) / (TW * 0.6), seg(t, HOLD - 0.1, HIT1) * (1 - seg(t, HIT1, HIT1 + 0.3)), seg(t, R0, HIT2) * (1 - seg(t, HIT2, HIT2 + 0.3)), 0);
     const burst = (x, power, dirA) => {
       fx.shake(0.16 * power + 0.06, 0.35);
       for (let i = 0; i < 26 * power; i++) {
@@ -1965,6 +2014,9 @@ const ATTACK_FX = {
           setOpacity(gh.s, moving ? gh.o : 0);
         });
         setOpacity(staff, 1 - seg(t, 1.45, 1.8));
+        const charge = fast2(t);
+        runeMat.opacity = (0.55 + 0.45 * Math.sin(t * 16)) * (0.6 + 0.4 * charge) * (1 - seg(t, 1.45, 1.8));
+        tipGlows.forEach((h) => { h.scale.setScalar(0.14 + 0.1 * charge + 0.02 * Math.sin(t * 22)); h.material.opacity = (0.55 + 0.45 * charge) * (1 - seg(t, 1.45, 1.8)); });
         // เบลอตอนกวาดฟาด (ครั้งแรก)
         const sw = seg(t, HOLD, HIT1);
         for (const a of [blurA, blurB]) { a.material.uniforms.uP.value = sw * sw * 1.1; a.material.uniforms.uFade.value = (sw > 0 ? 1 : 0) * (1 - seg(t, HIT1, HIT1 + 0.2)); }
@@ -1974,17 +2026,20 @@ const ATTACK_FX = {
           for (const end of [-0.8, 0.8]) {
             const lx = (end + grip) * 1.1, c = Math.cos(ang), s = Math.sin(ang);
             const wx = pivot.position.x + lx * c, wy = lx * s;
-            for (let i = 0; i < 3; i++) trail.emit({ x: wx + rand(-0.02, 0.02), y: wy + rand(-0.02, 0.02), z: 0.42, ttl: rand(0.1, 0.18), size: 0.05, size1: 0.01, color: Math.random() < 0.5 ? white : C("#d9cbb4") });
+            for (let i = 0; i < 4; i++) trail.emit({ x: wx + rand(-0.02, 0.02), y: wy + rand(-0.02, 0.02), z: 0.42, ttl: rand(0.16, 0.3), size: rand(0.05, 0.08), size1: 0.005, color: Math.random() < 0.6 ? energy : Math.random() < 0.5 ? goldC : white });
+            if (Math.random() < 0.5) motes.emit({ x: wx, y: wy, z: 0.42, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0.3, 0.8), drag: 1, ttl: rand(0.5, 0.9), size: rand(0.02, 0.035), size1: 0, color: Math.random() < 0.5 ? energy : goldC });
           }
         }
         if (!f1 && t >= HIT1) {
           f1 = true;
+          for (let i = 0; i < 50; i++) { const a = rand(0, TAU), r = rand(0.25, 0.6); motes.emit({ x: L + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.5, vz: rand(0.6, 1.6), drag: 0.6, ttl: rand(0.5, 1.0), size: rand(0.03, 0.055), size1: 0, color: Math.random() < 0.6 ? energy : WHITE }); }
           hit1.fire(L, 0, 0.35, t, Math.PI / 2 + 0.3, Math.PI * 0.9);
           burst(L, 1.0, Math.PI / 2);
           fx.flash(0.12, 0.15);
         }
         if (!f2 && t >= HIT2) {
           f2 = true;
+          for (let i = 0; i < 30; i++) { const a = rand(-0.9, 0.9), sp = rand(0.8, 2); motes.emit({ x: L, y: 0, z: 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.2, 1), drag: 1.4, ttl: rand(0.4, 0.8), size: rand(0.03, 0.05), size1: 0, color: Math.random() < 0.6 ? goldC : WHITE }); }
           hit2.fire(L, 0, 0.35, t, 0, Math.PI * 0.8);
           burst(L, 0.7, 0);
         }
@@ -1992,6 +2047,9 @@ const ATTACK_FX = {
         const s1 = seg(t, HIT1, HIT1 + 0.6), s2 = seg(t, HIT2, HIT2 + 0.5);
         const ringK = f2 ? Math.max(1 - s1, 1 - s2) : f1 ? 1 - s1 : 0;
         shock.scale.setScalar(0.15 + 1.1 * easeOut(f2 && s2 < 1 ? s2 : s1)); shock.material.opacity = 0.7 * ringK * (f1 ? 1 : 0);
+        const e1 = seg(t, HIT1, HIT1 + 0.7), e2 = seg(t, HIT2, HIT2 + 0.6);
+        eRing.scale.setScalar(0.2 + 0.75 * easeOut(e1)); eRing.rotation.z = t * 2; eRing.material.opacity = f1 ? 0.9 * (1 - e1) : 0;
+        eRing2.scale.setScalar(0.15 + 0.6 * easeOut(e2)); eRing2.rotation.z = -t * 2.5; eRing2.material.opacity = f2 ? 0.85 * (1 - e2) : 0;
         bruise.scale.setScalar(0.22 * easeOut(seg(t, HIT1, HIT1 + 0.05)) + 0.0001);
         bruise.material.opacity = f1 ? 0.45 * (1 - seg(t, 1.3, 1.9)) : 0;
       },
