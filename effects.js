@@ -1400,6 +1400,24 @@ function buildHammer(fx) {
   return g;
 }
 
+
+// กระบองยาว (Quarterstaff): ไม้ยาว 1.6 ช่อง กึ่งกลางที่ x=0 · ปลอกเหล็กสองปลาย พันหนังสองช่วงจับ
+function buildQuarterstaff(fx) {
+  const g = new THREE.Group();
+  const wood = atkMat(fx, 0x6b4426, 0.75), woodDark = atkMat(fx, 0x4a2d18, 0.8), leather = atkMat(fx, 0x2a1a10, 0.9);
+  const iron = atkMetal(fx, 0x5c636d), brass = atkMetal(fx, 0xb88a3a);
+  g.add(meshAt(gCylX(fx, 0.026, 1.5, 10), wood));
+  for (let k = 0; k < 7; k++) g.add(meshAt(gCylX(fx, 0.0275, 0.012, 10), woodDark, -0.6 + k * 0.2)); // ลายไม้/ข้อไม้
+  for (const x of [-0.22, 0.22]) g.add(meshAt(gCylX(fx, 0.031, 0.2, 10), leather, x));               // ช่วงจับพันหนัง
+  for (const sgn of [-1, 1]) {
+    g.add(meshAt(gCylX(fx, 0.034, 0.1, 10), iron, sgn * 0.75));                                       // ปลอกเหล็ก
+    g.add(meshAt(gCylX(fx, 0.038, 0.018, 10), brass, sgn * 0.69));
+    const cap = new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.034, 10, 8)), iron);
+    cap.position.x = sgn * 0.8; cap.scale.set(0.6, 1, 1); g.add(cap);
+  }
+  return g;
+}
+
 // ---- แสงกระทบ ----
 function makeImpact(fx, color, { ring = 1, sparks = 50, size = 1 } = {}) {
   const T = textures();
@@ -1883,6 +1901,99 @@ const ATTACK_FX = {
         circleB.scale.setScalar(0.25 + 0.35 * easeOut(ca)); circleB.rotation.z = -t * 2; circleB.material.opacity = fired ? 0.7 * (1 - ca) : 0;
         const s2 = seg(t, HIT + 0.04, HIT + 0.8);
         shock2.scale.setScalar(0.1 + 1.6 * easeOut(s2)); shock2.material.opacity = fired ? 0.75 * (1 - s2) : 0;
+      },
+    };
+  },
+
+  // กระบองยาว (Quarterstaff): ควงกระบองรอบตัว 1 รอบ (จับกลาง) → เลื่อนมือไปจับค่อนปลาย แล้วกวาดฟาดปลายเข้าเป้า
+  // (ชะงักตอนโดน) → หมุนต่อครึ่งรอบ สลับมือ กระทุ้งด้วยปลายอีกข้างซ้ำ · แรงกระแทกแบบทื่อ: ฝุ่น เศษไม้ วงลม จอสั่น ไม่มีใบมีด/เลือด
+  quarterstaff(fx) {
+    const L = fx.travel || 0;
+    const T = textures();
+    const R = 1.15;                                          // ระยะจากมือถึงปลายตอนฟาด
+    const pivot = new THREE.Group(); pivot.position.set(L - R + 0.05, 0, 0.42); fx.root.add(pivot);
+    const staff = buildQuarterstaff(fx); staff.scale.setScalar(1.1); pivot.add(staff);
+    const ghosts = [0.22, 0.12].map((o) => { const p = new THREE.Group(); const s = buildQuarterstaff(fx); s.scale.setScalar(1.1); setOpacity(s, o); p.add(s); pivot.add(p); return { p, s, o }; });
+    const S0 = -2.1;
+    const blurA = sweepArc(fx, "#b8a58a", 0.7, 1.3, S0, -S0);
+    const blurB = sweepArc(fx, "#f2e6d2", 1.16, 1.28, S0, -S0); blurB.position.z = 0.01;
+    const arcs = new THREE.Group(); arcs.position.copy(pivot.position); arcs.add(blurA, blurB); fx.root.add(arcs); // ไม่หมุนตามกระบอง
+    const wood = C("#c89a62"), white = C("#fff4e0");
+    const hit1 = makeImpact(fx, C("#ffd8a0"), { sparks: 34, ring: 1.1, size: 1.0 });
+    const hit2 = makeImpact(fx, C("#ffd8a0"), { sparks: 22, ring: 0.8, size: 0.8 });
+    const shock = fx.add(plane(T.ring, C("#cdbb9e"), 0.01, 0)); shock.position.set(L, 0, 0.015);
+    const bruise = fx.add(plane(T.disc, C("#140c07"), 0.01, 0, THREE.NormalBlending)); bruise.position.set(L, 0, 0.011);
+    const trail = fx.particles(500);
+    const chips = fx.particles(140, { blending: THREE.NormalBlending });
+    const dust = fx.particles(80, { tex: T.smoke, blending: THREE.NormalBlending });
+    // จังหวะ: ควง 0–0.42 · ค้าง 0.42–0.5 · ฟาด 0.5–0.64 (โดน) · ชะงัก 0.06 · หมุนสลับปลาย 0.76–1.0 (โดนครั้งที่ 2)
+    const TW = 0.42, HOLD = 0.5, HIT1 = 0.64, STOP = 0.06, R0 = 0.76, HIT2 = 1.0;
+    let f1 = false, f2 = false, lastT = 0;
+    const burst = (x, power, dirA) => {
+      fx.shake(0.16 * power + 0.06, 0.35);
+      for (let i = 0; i < 26 * power; i++) {
+        const a = dirA + rand(-1.1, 1.1), sp = rand(0.8, 2.6) * power;
+        chips.emit({ x, y: rand(-0.05, 0.05), z: 0.35, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.6, 2.2), grav: -8, drag: 1.2,
+          ttl: rand(0.35, 0.7), size: rand(0.018, 0.034), size1: 0.006, color: Math.random() < 0.6 ? wood : C("#5a3a20"), alpha: 1 });
+      }
+      for (let i = 0; i < 14 * power; i++) {
+        const a = rand(0, TAU);
+        dust.emit({ x: x + Math.cos(a) * 0.12, y: Math.sin(a) * 0.12, z: 0.05, vx: Math.cos(a) * 1.1 * power, vy: Math.sin(a) * 1.1 * power, vz: rand(0.05, 0.3),
+          drag: 2.4, ttl: rand(0.6, 1.0), size: 0.16, size1: 0.45, color: Math.random() < 0.5 ? C("#8a7a66") : C("#a39580"), alpha: 0.4 });
+      }
+    };
+    return {
+      duration: 1.9,
+      update(t) {
+        const dt = Math.max(0, t - lastT); lastT = t;
+        // มุม (รอบแกนตั้ง) และตำแหน่งมือบนกระบอง (grip: 0 = จับกลาง, +0.36 = ปลาย +x ยื่นยาว, -0.36 = ปลาย -x ยื่นยาว)
+        let ang, grip;
+        if (t < TW) { const k = easeOut(t / TW); ang = S0 - TAU * (1 - k); grip = 0; }
+        else if (t < HOLD) { ang = S0 - 0.12 * seg(t, TW, HOLD); grip = 0.36 * seg(t, TW, HOLD); }
+        else if (t < HIT1) { const k = seg(t, HOLD, HIT1); ang = (S0 - 0.12) * (1 - k * k); grip = 0.36; }
+        else if (t < HIT1 + STOP) { ang = 0; grip = 0.36; }
+        else if (t < R0) { const k = seg(t, HIT1 + STOP, R0); ang = 0.35 * Math.sin(k * Math.PI) ; grip = 0.36 - 0.36 * k; }
+        else if (t < HIT2) { const k = seg(t, R0, HIT2); ang = Math.PI * k * k; grip = -0.36 * k; }
+        else { const k = seg(t, HIT2, HIT2 + 0.35); ang = Math.PI + 0.25 * easeOut(k) * (1 - k * 0.6); grip = -0.36; }
+        staff.position.x = grip * 1.1;
+        pivot.rotation.z = ang;
+        ghosts.forEach((gh, i) => {
+          gh.s.position.x = staff.position.x;
+          const lag = (i + 1) * (t < TW ? 0.5 : 0.25);
+          gh.p.rotation.z = -lag;
+          const moving = t < TW || (t > HOLD && t < HIT1) || (t > R0 && t < HIT2);
+          setOpacity(gh.s, moving ? gh.o : 0);
+        });
+        setOpacity(staff, 1 - seg(t, 1.45, 1.8));
+        // เบลอตอนกวาดฟาด (ครั้งแรก)
+        const sw = seg(t, HOLD, HIT1);
+        for (const a of [blurA, blurB]) { a.material.uniforms.uP.value = sw * sw * 1.1; a.material.uniforms.uFade.value = (sw > 0 ? 1 : 0) * (1 - seg(t, HIT1, HIT1 + 0.2)); }
+        // ลมตามปลายกระบองทั้งสองข้างตอนควง/ฟาด
+        const fast = t < TW || (t > HOLD && t < HIT1) || (t > R0 && t < HIT2);
+        if (fast && dt > 0) {
+          for (const end of [-0.8, 0.8]) {
+            const lx = (end + grip) * 1.1, c = Math.cos(ang), s = Math.sin(ang);
+            const wx = pivot.position.x + lx * c, wy = lx * s;
+            for (let i = 0; i < 3; i++) trail.emit({ x: wx + rand(-0.02, 0.02), y: wy + rand(-0.02, 0.02), z: 0.42, ttl: rand(0.1, 0.18), size: 0.05, size1: 0.01, color: Math.random() < 0.5 ? white : C("#d9cbb4") });
+          }
+        }
+        if (!f1 && t >= HIT1) {
+          f1 = true;
+          hit1.fire(L, 0, 0.35, t, Math.PI / 2 + 0.3, Math.PI * 0.9);
+          burst(L, 1.0, Math.PI / 2);
+          fx.flash(0.12, 0.15);
+        }
+        if (!f2 && t >= HIT2) {
+          f2 = true;
+          hit2.fire(L, 0, 0.35, t, 0, Math.PI * 0.8);
+          burst(L, 0.7, 0);
+        }
+        hit1.update(t); hit2.update(t);
+        const s1 = seg(t, HIT1, HIT1 + 0.6), s2 = seg(t, HIT2, HIT2 + 0.5);
+        const ringK = f2 ? Math.max(1 - s1, 1 - s2) : f1 ? 1 - s1 : 0;
+        shock.scale.setScalar(0.15 + 1.1 * easeOut(f2 && s2 < 1 ? s2 : s1)); shock.material.opacity = 0.7 * ringK * (f1 ? 1 : 0);
+        bruise.scale.setScalar(0.22 * easeOut(seg(t, HIT1, HIT1 + 0.05)) + 0.0001);
+        bruise.material.opacity = f1 ? 0.45 * (1 - seg(t, 1.3, 1.9)) : 0;
       },
     };
   },

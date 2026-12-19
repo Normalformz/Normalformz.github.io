@@ -49,6 +49,7 @@ const ATTACKS = [
   { id: "stab_knife", name: "แทงมีด",      en: "Dagger stab",  cat: "melee", icon: "🔪" },
   { id: "bludgeon",   name: "ทุบ / ค้อน",   en: "Bludgeon",    cat: "melee",  icon: "🔨" },
   { id: "axechop",    name: "สับขวาน",     en: "Axe chop",    cat: "melee",  icon: "🪓" },
+  { id: "quarterstaff", name: "กระบองยาว",  en: "Quarterstaff", cat: "melee", icon: "🥢" },
   { id: "shieldbash", name: "กระแทกโล่",   en: "Shield bash", cat: "melee",  icon: "🛡️" },
   { id: "claw",       name: "กรงเล็บ",      en: "Claw",        cat: "melee",  icon: "🐾" },
   { id: "bite",       name: "กัด",          en: "Bite",        cat: "melee",  icon: "🦷" },
