@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.1";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.2";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -462,48 +462,68 @@ function rocksSys(e) {
     },
   };
 }
-// สไปรต์เมฆตามความสว่าง (สร้างครั้งเดียวต่อระดับ) แทน ctx.filter ที่ช้า
+// สไปรต์เมฆนุ่ม (ขอบจางยาว) ตามความสว่าง สร้างครั้งเดียวต่อระดับ
 const cloudCache = new Map();
 function cloudSprite(v) {
   const key = Math.round(v * 20);
-  if (!cloudCache.has(key)) { const c = Math.round(Math.min(1, key / 20) * 255), cb = Math.min(255, c + 8); cloudCache.set(key, sprite([[0, `rgba(${c},${c},${cb},0.95)`], [0.45, `rgba(${c},${c},${cb},0.7)`], [0.75, `rgba(${c},${c},${cb},0.3)`], [1, `rgba(${c},${c},${cb},0)`]], 128)); }
+  if (!cloudCache.has(key)) { const c = Math.round(Math.min(1, key / 20) * 255), cb = Math.min(255, c + 8); cloudCache.set(key, sprite([[0, `rgba(${c},${c},${cb},0.6)`], [0.3, `rgba(${c},${c},${cb},0.38)`], [0.65, `rgba(${c},${c},${cb},0.12)`], [1, `rgba(${c},${c},${cb},0)`]], 128)); }
   return cloudCache.get(key);
 }
-// =============== ☁️ เมฆ ===============
-// เมฆก้อนใหญ่ลอยสูง 2 ชั้นตามทิศลม แต่ละก้อนเป็นกลุ่มปุยหลายลูก (ด้านบนสว่าง ด้านล่างเทา) · เงาเมฆทอดลงพื้นเยื้องไปตามแสง
-// ความแรง: เบา = เมฆขาวบาง ๆ · กลาง = เมฆมาก · รุนแรง = เมฆครึ้มเทาเข้มท้องฟ้าหม่น
+// วาดสไปรต์เป็นวงรี (ยืดตามแกน rot)
+function ell(img, x, y, w, h, rot, al) {
+  if (al <= 0.003 || w < 1) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = Math.min(1, al); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+}
+// =============== ☁️ เมฆ (กระจายตัว) ===============
+// เมฆเป็นแนวยาวบาง ๆ ยืดไปตามทิศลม: แต่ละแนวมีปุยรีเล็ก ๆ 14–26 ลูก ความทึบต่ำ ซ้อนกันเป็นเนื้อนุ่ม ขอบกระจาย
+// + ม่านบางรองใต้แนว · 2 ชั้นความสูง (ไกล = เล็ก จาง ช้า) · เงาจาง ๆ บนพื้นเยื้องตามแสง · ปุยแต่ละลูกไหวเล็กน้อย
+// ความแรง: เบา = แนวเมฆขาวบาง ๆ ห่าง ๆ · กลาง = มากขึ้น · รุนแรง = เมฆเทาครึ้ม ฟ้าหม่น
 function cloudSys(e) {
-  const R = rng(e.seed), clouds = [];
+  const R = rng(e.seed), banks = [];
   return {
     tick(dt, now) {
-      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s;
-      const want = 3 + 3 * L;
-      while (clouds.length < want) {
-        const puffs = Array.from({ length: 5 + Math.floor(R() * 5) }, () => ({ dx: (R() - 0.5) * 2.2, dy: (R() - 0.5) * 0.9, s: 0.7 + R() * 0.8 }));
-        clouds.push({ x: R() * W, y: R() * H, z: 0, d: R() < 0.5 ? 0.5 + R() * 0.2 : 0.85 + R() * 0.15, s: 1.2 + R() * 1.6, puffs });
+      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s, t = (now - e.t0) / 1000;
+      const unit = c * 0.7;                                                          // หน่วยขนาดเมฆ ~ 0.9 ช่อง
+      const want = 4 + 3 * L;
+      while (banks.length < want) {
+        const d = R() < 0.45 ? 0.45 + R() * 0.2 : 0.8 + R() * 0.2;
+        const len = 6 + R() * 7, wid = 1.2 + R() * 1.6;                                // ยาวตามลม 3–8, กว้าง 0.6–1.7 หน่วย
+        const puffs = Array.from({ length: 22 + Math.floor(R() * 16) }, () => {
+          const u = (R() + R() - 1);                                     // กระจุกกลาง กระจายปลาย
+          const taper = 1 - Math.abs(u) * 0.6;
+          return { u: u * len / 2, v: (R() * 2 - 1) * wid * taper, s: (0.35 + R() * 0.8) * (0.6 + 0.4 * taper), st: 1.8 + R() * 1.6, ph: R() * TAU };
+        });
+        banks.push({ x: R() * W, y: R() * H, d, len, puffs });
       }
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
       ctx.globalCompositeOperation = "source-over";
-      if (L >= 2) { ctx.globalAlpha = (L === 3 ? 0.22 : 0.08) * k; ctx.fillStyle = "#1c222c"; ctx.fillRect(0, 0, W, H); }   // ท้องฟ้าหม่น
-      const sp = (0.35 + 0.2 * L) * c;
-      const lift = 2.2 * 0.55 * c;                                                    // เมฆลอยสูง ~2 ช่อง
-      const sorted = clouds.slice().sort((p, q) => p.d - q.d);
-      // เงาเมฆบนพื้น (เยื้องลงขวา)
-      for (const cl of sorted) {
-        const sz = 46 * cl.s * (0.6 + 0.5 * cl.d) * (c / 60);
-        for (const p of cl.puffs) draw(SP.shade, cl.x + p.dx * sz * 0.45 + 0.6 * lift, cl.y + p.dy * sz * 0.45 + 0.9 * lift, sz * p.s * 1.1, (0.12 + 0.06 * L) * k * cl.d);
+      if (L >= 2) { ctx.globalAlpha = (L === 3 ? 0.18 : 0.06) * k; ctx.fillStyle = "#1c222c"; ctx.fillRect(0, 0, W, H); }   // ท้องฟ้าหม่น
+      const sp = (0.35 + 0.2 * L) * c, lift = 1.4 * c;
+      const sorted = banks.slice().sort((p, q) => p.d - q.d);
+      const tone = L === 3 ? 0.6 : L === 2 ? 0.82 : 0.97;
+      const hi = cloudSprite(tone), lo = cloudSprite(tone * 0.78);
+      const dens = (0.5 + 0.15 * L) * k;
+      // เงาบนพื้น
+      for (const b of sorted) {
+        const sc = unit * (0.55 + 0.5 * b.d);
+        for (let i = 0; i < b.puffs.length; i += 2) { const p = b.puffs[i]; const x = b.x + (ca * p.u - sa * p.v) * sc + 0.5 * lift, y = b.y + (sa * p.u + ca * p.v) * sc + 0.85 * lift; ell(SP.shade, x, y, sc * p.s * p.st * 1.6, sc * p.s * 1.4, a, (0.025 + 0.02 * L) * k * b.d); }
       }
-      // ตัวเมฆ
-      const tone = L === 3 ? 0.55 : L === 2 ? 0.78 : 0.95;
-      for (const cl of sorted) {
-        cl.x += ca * sp * cl.d * dt; cl.y += sa * sp * cl.d * dt;
-        const m = 140 * cl.s * (c / 60); if (cl.x < -m) cl.x += W + 2 * m; if (cl.x > W + m) cl.x -= W + 2 * m; if (cl.y < -m) cl.y += H + 2 * m; if (cl.y > H + m) cl.y -= H + 2 * m;
-        const sz = 46 * cl.s * (0.6 + 0.5 * cl.d) * (c / 60);
-        // ฐานเมฆเทา (ด้านล่าง) แล้วปุยสว่างทับด้านบน = ดูมีปริมาตร
-        const lo = cloudSprite(tone * 0.72), hi = cloudSprite(tone);
-        for (const p of cl.puffs) draw(lo, cl.x + p.dx * sz * 0.45, cl.y + p.dy * sz * 0.45 + sz * 0.08, sz * p.s, (0.28 + 0.1 * L + 0.15 * cl.d) * k);
-        for (const p of cl.puffs) draw(hi, cl.x + p.dx * sz * 0.45 - sz * 0.03, cl.y + p.dy * sz * 0.45 - sz * 0.05, sz * p.s * 0.82, (0.32 + 0.1 * L + 0.2 * cl.d) * k);
+      for (const b of sorted) {
+        b.x += ca * sp * b.d * dt; b.y += sa * sp * b.d * dt;
+        const sc = unit * (0.55 + 0.5 * b.d), m = b.len * sc;
+        if (b.x < -m) b.x += W + 2 * m; if (b.x > W + m) b.x -= W + 2 * m; if (b.y < -m) b.y += H + 2 * m; if (b.y > H + m) b.y -= H + 2 * m;
+        const fade = 0.55 + 0.45 * b.d;
+        // ม่านบางรองทั้งแนว
+        ell(lo, b.x, b.y, b.len * sc * 1.2, sc * 3.2, a, 0.16 * dens * fade);
+        // ปุยรี: ฐานเทานิด ๆ แล้วปุยสว่างเยื้องขึ้น
+        for (const p of b.puffs) {
+          const wob = Math.sin(t * 0.4 + p.ph) * 0.12;
+          const x = b.x + (ca * (p.u + wob) - sa * p.v) * sc, y = b.y + (sa * (p.u + wob) + ca * p.v) * sc;
+          const w = sc * p.s * p.st, h = sc * p.s;
+          ell(lo, x, y + h * 0.12, w, h, a, 0.14 * dens * fade);
+          ell(hi, x - h * 0.04, y - h * 0.1, w * 0.8, h * 0.75, a, 0.3 * dens * fade);
+        }
       }
       ctx.restore(); ctx.globalAlpha = 1;
     },
