@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.4";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.7.0";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -67,6 +67,11 @@ function make(e) {
   } else if (e.type === "miasma") {
     const s = add(src()), b = add(filt("bandpass", 500, 0.6)), g = add(gain(0.6)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.07, 150)); add(lfo(g.gain, 0.09, 0.3)); // ลมเอื่อย ๆ
     out.gain.value = 0.06 + 0.03 * L;
+  } else if (e.type === "heat") {
+    const s = add(src()), lp = add(filt("lowpass", 300, 0.5)), g = add(gain(0.7)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.05, 0.3));        // ลมร้อนนิ่ง ๆ
+    const o = add(ac.createOscillator()); o.type = "sine"; o.frequency.value = 4200; const og = add(gain(0)); o.connect(og); og.connect(out); o.start();       // เสียงจักจั่นแผ่ว ๆ
+    add(lfo(og.gain, 18, 0.012)); add(lfo(o.frequency, 0.3, 300));
+    out.gain.value = 0.07 + 0.03 * L;
   } else if (e.type === "volcano") {
     const s = add(src()), lp = add(filt("lowpass", 120, 0.8)), g = add(gain(0.9)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.3, 0.3));          // ครืนต่ำ
     const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.22)); h.connect(bp); bp.connect(hg); hg.connect(out);                                 // ลาวาฉ่า
