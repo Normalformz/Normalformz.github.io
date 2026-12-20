@@ -1,10 +1,10 @@
 // หน้าต่างควบคุมของ GM: คลังเพลง ปุ่มเพลงด่วน เพลงที่กำลังเล่น และเพลย์ลิสต์ประจำซีน
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.6.0";
+import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.6.1";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let state = emptyState(), lib = [], files = [], scene = null, sceneReady = false;
+let stateLoaded = false, state = emptyState(), lib = [], files = [], scene = null, sceneReady = false;
 
 $("cat").innerHTML = CATS.map((c) => `<option value="${c.id}">${c.icon} ${c.th}</option>`).join("");
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
@@ -121,7 +121,7 @@ OBR.onReady(async () => {
   const gm = (await OBR.player.getRole()) === "GM";
   $(gm ? "gm" : "player").classList.remove("hide");
   try { files = (await (await fetch("./tracks/tracks.json", { cache: "no-cache" })).json()).map((f, i) => ({ id: "f" + i, title: f.title, cat: f.cat || "explore", loop: f.loop !== false, vol: f.vol ?? 0.8, file: true, src: { type: "file", url: new URL("./tracks/" + f.file, location.href).href } })); } catch { files = []; }
-  const applyRoom = (m) => { state = m[STATE] || emptyState(); lib = m[LIB] || []; renderNow(); renderLib(); renderQuick(); };
+  const applyRoom = (m) => { state = m[STATE] || emptyState(); lib = m[LIB] || []; stateLoaded = true; toPlayer(); renderNow(); renderLib(); renderQuick(); };
   applyRoom(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(applyRoom);
   const applyScene = async (ready) => { sceneReady = ready; scene = ready ? ((await OBR.scene.getMetadata())[SCENE] || null) : null; renderScene(); };
@@ -131,4 +131,9 @@ OBR.onReady(async () => {
 });
 
 // ---------- ตัวเล่นในแผง: ปรับความสูงตามที่ตัวเล่นขอ (ตอนต้องแตะคลิป YouTube) ----------
-addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.smH) $("lf").style.height = e.data.smH + "px"; });
+const toPlayer = () => { try { $("lf").contentWindow.postMessage({ smState: JSON.parse(JSON.stringify(state)) }, location.origin); } catch { /* ignore */ } };
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.smH) $("lf").style.height = e.data.smH + "px";
+  if (e.data.smReq && stateLoaded) toPlayer();
+});

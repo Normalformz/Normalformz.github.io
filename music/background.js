@@ -1,6 +1,6 @@
 // GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้ (ตัวเล่นเพลงอยู่ในแผง Scene Music)
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js?v=1.6.0";
+import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js?v=1.6.1";
 
 // ตัวเล่นเพลงอยู่ในแผง Scene Music แล้ว (ผู้ใช้ขอ v1.6.0) · ปิดหน้าต่างลอยแบบเก่าที่อาจค้าง
 
