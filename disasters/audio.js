@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.7.0";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.7.1";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป

@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.7.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.7.1";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -30,7 +30,7 @@ const SP = {
   sand: sprite([[0, "rgba(214,170,105,0.75)"], [0.55, "rgba(196,150,90,0.35)"], [1, "rgba(180,135,80,0)"]], 128),
   vapor: sprite([[0, "rgba(255,255,255,0.5)"], [0.35, "rgba(255,255,255,0.3)"], [0.7, "rgba(255,255,255,0.09)"], [1, "rgba(255,255,255,0)"]], 128),
   fog: sprite([[0, "rgba(222,228,234,0.42)"], [0.5, "rgba(214,220,228,0.22)"], [1, "rgba(210,216,224,0)"]], 128),
-  heat: sprite([[0, "rgba(255,190,110,0.35)"], [0.5, "rgba(255,150,70,0.15)"], [1, "rgba(255,120,40,0)"]], 128),
+  heat: sprite([[0, "rgba(255,226,190,0.32)"], [0.5, "rgba(255,200,150,0.14)"], [1, "rgba(255,180,120,0)"]], 128),
   purp: sprite([[0, "rgba(176,110,230,0.5)"], [0.5, "rgba(150,90,210,0.24)"], [1, "rgba(130,70,190,0)"]], 128),
   mias: sprite([[0, "rgba(70,24,92,0.55)"], [0.5, "rgba(48,16,64,0.28)"], [1, "rgba(30,8,40,0)"]], 128),
   miasG: sprite([[0, "rgba(170,255,120,0.75)"], [0.4, "rgba(110,220,90,0.35)"], [1, "rgba(60,160,60,0)"]], 64),
@@ -626,51 +626,25 @@ function fogSys(e) {
     },
   };
 }
-// =============== ♨️ ไอร้อน ===============
-// อากาศร้อนระอุ: ฟ้าอมส้มอุ่น ๆ + แสงจ้าเต้นเบา ๆ · คลื่นความร้อนเป็นริ้วโปร่งใสบิดเบี้ยวลอยขึ้น (สว่าง/มืดสลับ เหมือนภาพสั่นไหว)
-// · ไอร้อนจาง ๆ พวยจากพื้นเป็นสาย · ฝุ่นละอองลอยช้า ๆ · ระดับสูงขึ้น = ร้อนจัด สีเข้มขึ้น คลื่นถี่ขึ้น
+// =============== ♨️ ไอร้อน (ไอจากพื้นอย่างเดียว) ===============
+// ผู้ใช้ขอเหลือแค่ไอร้อนลอยจากพื้น: สายไอโปร่งใสอมส้มอ่อน บิดตัวขึ้นช้า ๆ แล้วจางหาย ไม่มีโทนสีทั้งจอ ไม่มีริ้วคลื่น ไม่มีฝุ่น
 function heatSys(e) {
-  const R = rng(e.seed + 21), waves = [], plumes = [], motes = [];
+  const plumes = [];
   return {
     tick(dt, now) {
       const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
-      // โทนอุ่น + แสงจ้า
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = (0.06 + 0.05 * L) * k * (0.9 + 0.1 * Math.sin(t * 0.7)); ctx.fillStyle = "#ff8a2a"; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "lighter";
-      let cx = W / 2, cy = H * 0.2, rr = Math.max(W, H);
-      if (e.zone) { const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)); const p = toS({ x: b.x0 + b.w / 2, y: b.y0 + b.h / 2 }); cx = p.x; cy = p.y; rr = Math.max(b.w, b.h) * view.s * 1.2; }
-      draw(SP.heat, cx, cy, rr * (0.9 + 0.05 * Math.sin(t * 1.3)), (0.35 + 0.15 * L) * k);
-      // คลื่นความร้อน: ริ้วโค้งยาว สว่าง/มืดสลับ ลอยขึ้นและสั่น
-      for (let n = (5 + 5 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) waves.push({ x: p.x, y: p.y, life: 0, ttl: rand(1.6, 2.8), len: rand(2.5, 6) * dpi, ph: rand(0, TAU), fr: rand(0.8, 1.5), light: Math.random() < 0.55 }); }
-      ctx.lineCap = "round";
-      for (let i = waves.length - 1; i >= 0; i--) {
-        const w = waves[i]; w.life += dt; const f = w.life / w.ttl; if (f >= 1) { waves[i] = waves[waves.length - 1]; waves.pop(); continue; }
-        w.y -= 0.45 * dpi * dt;
-        const q = toS(w), l = w.len * view.s, amp = (0.025 + 0.015 * L) * c;
-        ctx.globalCompositeOperation = w.light ? "lighter" : "source-over";
-        ctx.strokeStyle = w.light ? "rgba(255,225,170,1)" : "rgba(60,30,10,1)";
-        ctx.lineWidth = Math.max(3, 0.22 * c);
-        ctx.beginPath();
-        for (const [lw, al] of [[1, 0.05], [0.4, 0.07]]) {   // ขอบนุ่ม: เส้นกว้างจาง + เส้นแคบ
-          ctx.lineWidth = Math.max(2, 0.22 * c * lw); ctx.globalAlpha = Math.sin(Math.PI * f) * al * (w.light ? 1.4 : 0.8) * k;
-          ctx.beginPath();
-          for (let s = 0; s <= 24; s++) { const u = s / 24 - 0.5, x = q.x + u * l, y = q.y + Math.sin(u * w.fr * TAU + t * 3 + w.ph) * amp * (1 - 4 * u * u); s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-          ctx.stroke();
-        }
-      }
-      // ไอร้อนพวยจากพื้น (สายโปร่งใสบิดตัวขึ้น)
-      ctx.globalCompositeOperation = "lighter";
-      for (let n = (2 + 2 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) plumes.push({ x: p.x, y: p.y, life: 0, ttl: rand(2.5, 4), sz: rand(0.4, 0.8) * dpi, ph: rand(0, TAU) }); }
+      for (let n = (3 + 3 * L) * k * dt; n > 0 && plumes.length < 60 + 30 * L; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) plumes.push({ x: p.x, y: p.y, life: 0, ttl: rand(3, 5), sz: rand(0.35, 0.75) * dpi, ph: rand(0, TAU), h: rand(1.4, 2.4) }); }
       step(plumes, dt, (p, f) => {
-        const q = toS(p);
-        for (let j = 0; j < 6; j++) { const u = j / 6, y = q.y - u * 1.6 * c * (0.4 + f), x = q.x + Math.sin(u * 7 + t * 2.5 + p.ph) * 0.15 * c; ell(SP.heat, x, y, p.sz * view.s * (0.6 + u), p.sz * view.s * (1 + u) * 1.6, 0, Math.sin(Math.PI * f) * (1 - u) * 0.35 * k); }
+        const q = toS(p), a = Math.sin(Math.PI * f) * (0.22 + 0.06 * L) * k;
+        for (let j = 0; j < 8; j++) {
+          const u = j / 8, rise = u * p.h * c * (0.5 + 0.8 * f);
+          const x = q.x + Math.sin(u * 6 + t * 1.8 + p.ph) * 0.18 * c * (0.3 + u), y = q.y - rise;
+          ell(SP.heat, x, y, p.sz * view.s * (0.5 + 0.9 * u), p.sz * view.s * (0.9 + 1.4 * u), Math.sin(t + p.ph + u) * 0.3, a * (1 - u * 0.85));
+        }
       });
-      // ฝุ่นละออง
-      for (let n = (8 + 6 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) motes.push({ x: p.x, y: p.y, life: 0, ttl: rand(3, 6), sz: rand(0.02, 0.05) * dpi, ph: rand(0, TAU) }); }
-      step(motes, dt, (p, f) => { p.y -= 0.12 * dpi * dt; p.x += Math.sin(t * 0.8 + p.ph) * 0.08 * dpi * dt; const q = toS(p); draw(SP.ember, q.x, q.y, p.sz * view.s * 3, Math.sin(Math.PI * f) * 0.35 * k); });
       ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     },
   };
