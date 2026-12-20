@@ -1,0 +1,85 @@
+import OBR from "@owlbear-rodeo/sdk";
+import { STATE, alive } from "./shared.js?v=1.0.0";
+
+// เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · ปุ่มเล็กมุมขวาบน: แตะเพื่อเปิดเสียง / ปิดเสียง
+document.body.innerHTML = `<button id="b" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,18,26,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font:600 12.5px 'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;justify-content:center">🔇 แตะเพื่อเปิดเสียง</button>`;
+const btn = document.getElementById("b");
+let ac = null, master = null, noiseBuf = null, muted = false, effects = [];
+const chans = new Map(); // effect id → { stop(), level }
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
+function src() { const s = ac.createBufferSource(); s.buffer = noise(); s.loop = true; s.start(0, Math.random() * 2); return s; }
+function filt(type, f, q = 1) { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+function gain(v) { const g = ac.createGain(); g.gain.value = v; return g; }
+function lfo(target, rate, depth) { const o = ac.createOscillator(); o.frequency.value = rate; const g = gain(depth); o.connect(g); g.connect(target); o.start(); return o; }
+// เสียงสั้น ๆ (เปรี๊ยะ/ตูม/กราว)
+function burst(type, f, dur, vol, q = 1) {
+  const s = ac.createBufferSource(); s.buffer = noise();
+  const b = filt(type, f, q), g = gain(0), t = ac.currentTime;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(b); b.connect(g); g.connect(master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+}
+function thump(vol) {
+  const o = ac.createOscillator(), g = gain(0), t = ac.currentTime;
+  o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.35);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.55);
+}
+function make(e) {
+  const L = e.level, out = gain(0), nodes = [], timers = [];
+  out.connect(master);
+  const add = (...n) => { nodes.push(...n); return n[0]; };
+  const every = (fn, min, max) => { const go = () => { fn(); timers.push(setTimeout(go, min + Math.random() * (max - min))); }; timers.push(setTimeout(go, Math.random() * max)); };
+  if (e.type === "fire") {
+    const s = add(src()), b = add(filt("bandpass", 900, 0.7)); s.connect(b); b.connect(out);
+    const s2 = add(src()), lp = add(filt("lowpass", 220)); const g2 = add(gain(0.6)); s2.connect(lp); lp.connect(g2); g2.connect(out); // ไฟโหม
+    every(() => burst("highpass", 2500 + Math.random() * 3000, 0.03 + Math.random() * 0.05, 0.25 * L), 40, 220 / L);   // เปรี๊ยะ
+    out.gain.value = 0.18 + 0.08 * L;
+  } else if (e.type === "storm") {
+    const s = add(src()), b = add(filt("bandpass", 500, 0.8)); s.connect(b); b.connect(out); add(lfo(b.frequency, 0.15, 300));
+    const wg = add(gain(0.9)); b.disconnect(); b.connect(wg); wg.connect(out); add(lfo(wg.gain, 0.23, 0.45));            // ลมหวีด
+    const r = add(src()), hp = add(filt("highpass", 4500)), rg = add(gain(0.22 * L)); r.connect(hp); hp.connect(rg); rg.connect(out); // ฝน
+    if (L >= 2) every(() => { burst("lowpass", 120, 2.5, 1.0 * L); burst("bandpass", 400, 1.2, 0.5); }, 8000, 15000);   // ฟ้าร้อง
+    out.gain.value = 0.22 + 0.08 * L;
+  } else if (e.type === "quake") {
+    const s = add(src()), lp = add(filt("lowpass", 90, 0.9)), g = add(gain(1.4)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 2.3, 0.7));
+    every(() => { thump(0.35 * L); burst("bandpass", 300 + Math.random() * 500, 0.25, 0.25 * L, 2); }, 350, 1100);       // ครืน + หินกระทบ
+    out.gain.value = 0.35 + 0.15 * L;
+  } else if (e.type === "flood") {
+    const s = add(src()), lp = add(filt("lowpass", 700)), b = add(filt("bandpass", 350, 0.6)); s.connect(lp); lp.connect(b); b.connect(out); add(lfo(b.frequency, 0.3, 150));
+    every(() => burst("bandpass", 600 + Math.random() * 900, 0.08, 0.12 * L, 4), 120, 500);                               // ฟองน้ำ
+    out.gain.value = 0.25 + 0.08 * L;
+  } else if (e.type === "rocks") {
+    const s = add(src()), lp = add(filt("lowpass", 160)), g = add(gain(0.6)); s.connect(lp); lp.connect(g); g.connect(out);
+    every(() => { thump(0.4 + 0.2 * L); burst("bandpass", 700 + Math.random() * 1500, 0.35, 0.35 * L, 1.5); }, 500 / L, 1600 / L);
+    out.gain.value = 0.3 + 0.1 * L;
+  }
+  return { out, stop() { timers.forEach(clearTimeout); const t = ac.currentTime; out.gain.setTargetAtTime(0, t, 0.4); setTimeout(() => { nodes.forEach((n) => { try { n.stop && n.stop(); n.disconnect(); } catch { /* ignore */ } }); out.disconnect(); }, 2000); } };
+}
+function sync() {
+  if (!ac) return;
+  const now = Date.now(), live = effects.filter((e) => alive(e, now));
+  for (const [id, ch] of [...chans]) if (!live.some((e) => e.id === id)) { ch.stop(); chans.delete(id); }
+  for (const e of live) if (!chans.has(e.id)) chans.set(e.id, make(e));
+}
+function label() { btn.textContent = !ac || ac.state !== "running" ? "🔇 แตะเพื่อเปิดเสียง" : muted ? "🔇 ปิดเสียงภัยพิบัติอยู่" : "🔊 เสียงภัยพิบัติ"; }
+btn.addEventListener("click", async () => {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(1); master.connect(ac.destination); }
+  if (ac.state !== "running") { await ac.resume(); muted = false; }
+  else muted = !muted;
+  master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.1);
+  sync(); label();
+});
+OBR.onReady(async () => {
+  // ลองเปิดเสียงเองก่อน (บางเบราว์เซอร์อนุญาต)
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(1); master.connect(ac.destination); await ac.resume(); } catch { /* ignore */ }
+  const read = (m) => { effects = ((m[STATE] || {}).list) || []; sync(); };
+  try { read(await OBR.scene.getMetadata()); } catch { /* ignore */ }
+  OBR.scene.onMetadataChange(read);
+  setInterval(() => { sync(); label(); }, 1000);
+  label();
+});
