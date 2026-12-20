@@ -41,16 +41,24 @@
     .note { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 0; }
     .snd { margin-top: 10px; display: grid; gap: 6px; }
     .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .mini { display: grid; grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(3, 22px); gap: 2px; }
+    .mini button { padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; line-height: 1; }
+    .mini button.on { border-color: var(--accent); background: #3a2a5a; }
+    .mini.big { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 30px); gap: 4px; justify-content: center; }
+    .mini.big button { font-size: 16px; }
+    .live { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding-top: 4px; font-size: 11.5px; color: var(--muted); }
+    .live input[type=range] { width: 100%; }
     .hide { display: none !important; }
   </style>
 </head>
 <body>
-  <header><h1>🌋 Disasters <small>v1.2.0</small></h1><p class="sub">ภัยพิบัติแบบภาพและเสียง ทุกคนเห็นพร้อมกัน</p></header>
+  <header><h1>🌋 Disasters <small>v1.3.0</small></h1><p class="sub">ภัยพิบัติแบบภาพและเสียง ทุกคนเห็นพร้อมกัน</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนเริ่มภัยพิบัติและคุมเสียง · ถ้ามีปุ่ม "🔇 แตะเพื่อเปิดเสียง" ที่มุมขวาบนของจอ ให้แตะครั้งเดียว</div></div>
   <div id="gm" class="hide">
     <div class="panel">
       <div class="types" id="types"></div>
       <div class="row"><label>ความแรง</label><div class="seg" id="level"><button data-v="1" type="button">เบา</button><button data-v="2" type="button">กลาง</button><button data-v="3" type="button">รุนแรง</button></div><span></span></div>
+      <div class="mini big" id="compass"></div>
       <div class="row" id="dirRow"><label id="dirLabel">ทิศลม</label><input id="dir" type="range" min="0" max="355" step="5" /><span><span id="arrow" class="arrow">➜</span> <span id="dirVal">0°</span></span></div>
       <div class="row" id="durRow"><label>นาน (วินาที)</label><input id="dur" type="number" min="0" max="600" step="1" /><span class="note">0 = จนกว่าจะหยุด</span></div>
       <div class="go">
@@ -72,6 +80,6 @@
     <div class="list" id="list"></div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.2.0"></script>
+  <script type="module" src="./panel.js?v=1.3.0"></script>
 </body>
 </html>

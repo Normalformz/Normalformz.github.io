@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.2.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.3.0";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -128,56 +128,111 @@ async function shakeLoop() {
   } catch { /* ignore */ }
   shakeTimer = setTimeout(shakeLoop, 45);
 }
-// =============== 🌪️ ลมแรง / พายุ ===============
+// =============== 🌪️ ลมแรง / พายุ (มีมิติความลึก) ===============
+// มุมมองเอียง: จุด (x, y) บนพื้น ที่ความสูง z (หน่วยช่อง) แสดงที่ y - z·ZK·cell บนจอ · ของใกล้กล้อง (d ≈ 1) ใหญ่ สว่าง เร็ว
+// ของไกล (d ≈ 0.3) เล็ก จาง ช้า · ชั้นเมฆ 2 ชั้นลอยตามลมคนละความเร็ว · ฝนตกจากฟ้าลงพื้นแล้วแตกกระเซ็น · ใบไม้หมุนพลิกมีเงา
+// ฟ้าผ่าลงจุดบนพื้นพร้อมแสงวาบที่พื้น · ทิศลมอ่านจาก e.dir ทุกเฟรม (เปลี่ยนสดได้)
 function stormSys(e) {
-  const rain = [], wind = [], leaves = [];
+  const ZK = 0.55, rain = [], splash = [], leaves = [], clouds = [], mist = [];
   let nextBolt = 0, bolt = null;
   const R = rng(e.seed);
+  const cell = () => dpi * view.s;
+  const proj = (x, y, z) => ({ x, y: y - z * ZK * cell() });                     // พิกัดจอ + ความสูง → จอ
   return {
+    ref: e,
     tick(dt, now) {
-      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = cell();
+      const wind = (0.9 + 0.7 * L) * c;                                          // ความเร็วลม (px/วิ ต่อ d = 1)
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
-      // ท้องฟ้ามืด
-      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = (0.12 + 0.07 * L) * k; ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, W, H);
-      const span = Math.max(W, H);
-      // ฝนเฉียงตามลม (พิกัดจอ)
-      for (let n = 160 * L * k * dt * 6; n > 0; n--) { if (Math.random() > n) break; rain.push({ x: rand(-span * 0.2, W + span * 0.2), y: rand(-60, H), life: 0, ttl: rand(0.25, 0.45), len: rand(14, 26) }); }
-      ctx.strokeStyle = "rgba(190,210,235,0.55)"; ctx.lineWidth = 1.2; ctx.globalAlpha = k;
-      ctx.beginPath();
-      const vx = ca * 500 * (0.4 + 0.3 * L), vy = 900;
-      for (let i = rain.length - 1; i >= 0; i--) { const p = rain[i]; p.life += dt; if (p.life > p.ttl) { rain[i] = rain[rain.length - 1]; rain.pop(); continue; } p.x += vx * dt; p.y += vy * dt; const m = Math.hypot(vx, vy); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (vx / m) * p.len, p.y - (vy / m) * p.len); }
-      ctx.stroke();
-      // เส้นลมยาว
-      for (let n = 10 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; wind.push({ x: ca > 0 ? -200 : W + 200, y: rand(0, H), life: 0, ttl: rand(0.8, 1.4), len: rand(120, 260), ph: rand(0, TAU) }); }
-      ctx.strokeStyle = "rgba(235,240,250,0.35)"; ctx.lineWidth = 2;
-      for (let i = wind.length - 1; i >= 0; i--) {
-        const p = wind[i]; p.life += dt; if (p.life > p.ttl) { wind[i] = wind[wind.length - 1]; wind.pop(); continue; }
-        const sp = 900 * (0.5 + 0.25 * L); p.x += ca * sp * dt; p.y += sa * sp * dt;
-        const f = p.life / p.ttl; ctx.globalAlpha = Math.sin(Math.PI * f) * k;
-        ctx.beginPath(); for (let s = 0; s <= 8; s++) { const u = s / 8, x = p.x - ca * p.len * u - sa * Math.sin(u * 6 + p.ph) * 6, y = p.y - sa * p.len * u + ca * Math.sin(u * 6 + p.ph) * 6; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+      // ท้องฟ้ามืดไล่ระดับ (บนมืดกว่า)
+      ctx.globalCompositeOperation = "source-over";
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, `rgba(8,12,22,${(0.3 + 0.1 * L) * k})`); sky.addColorStop(1, `rgba(14,20,32,${(0.12 + 0.06 * L) * k})`);
+      ctx.globalAlpha = 1; ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      // ชั้นเมฆ (ไกล → ใกล้)
+      if (!clouds.length) for (let i = 0; i < 26; i++) clouds.push({ x: R() * W, y: R() * H, d: i < 14 ? 0.35 + R() * 0.2 : 0.75 + R() * 0.25, s: 1.6 + R() * 2.2, ph: R() * TAU });
+      for (const cl of clouds.sort((p, q) => p.d - q.d)) {
+        cl.x += ca * wind * 0.35 * cl.d * dt; cl.y += sa * wind * 0.35 * cl.d * dt;
+        const m = 260 * cl.s; if (cl.x < -m) cl.x += W + 2 * m; if (cl.x > W + m) cl.x -= W + 2 * m; if (cl.y < -m) cl.y += H + 2 * m; if (cl.y > H + m) cl.y -= H + 2 * m;
+        const sz = m * (0.6 + 0.6 * cl.d);
+        draw(SP.smoke, cl.x, cl.y, sz, (0.16 + 0.22 * cl.d) * k * (0.7 + 0.15 * L) * (0.85 + 0.15 * Math.sin(now / 1700 + cl.ph)));
       }
-      // ใบไม้/เศษปลิว
-      for (let n = 6 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; leaves.push({ x: ca > 0 ? -20 : W + 20, y: rand(0, H), life: 0, ttl: rand(1.5, 3), rot: rand(0, TAU), vr: rand(-8, 8), c: Math.random() < 0.6 ? "#6b7f2e" : "#8a6a2e" }); }
+      // ฝน 3 มิติ: เกิดที่ความสูง 3–5 ช่อง ตกลงพื้น เอียงตามลม
+      const rate = (220 + 260 * L) * k;
+      for (let n = rate * dt; n > 0; n--) {
+        if (Math.random() > n) break;
+        const d = Math.random() < 0.55 ? rand(0.3, 0.6) : rand(0.6, 1);
+        rain.push({ x: rand(-W * 0.15, W * 1.15), y: rand(-H * 0.05, H * 1.1), z: rand(3, 5.5), d, vz: -(7 + 5 * d) });
+      }
+      ctx.lineCap = "round";
+      for (let i = rain.length - 1; i >= 0; i--) {
+        const p = rain[i];
+        p.z += p.vz * dt; p.x += ca * wind * p.d * dt; p.y += sa * wind * p.d * dt;
+        if (p.z <= 0) {
+          if (p.d > 0.5 && splash.length < 500) splash.push({ x: p.x, y: p.y, life: 0, ttl: 0.28, d: p.d });
+          rain[i] = rain[rain.length - 1]; rain.pop(); continue;
+        }
+        const h = proj(p.x, p.y, p.z), dx = ca * wind * p.d * 0.035, dy = sa * wind * p.d * 0.035 - p.vz * ZK * c * 0.035;
+        ctx.globalAlpha = (0.25 + 0.5 * p.d) * k; ctx.strokeStyle = p.d > 0.6 ? "#d6e4f5" : "#9fb3cc"; ctx.lineWidth = 0.6 + 1.2 * p.d;
+        ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x - dx, h.y - dy); ctx.stroke();
+      }
+      if (rain.length > 4000) rain.splice(0, rain.length - 4000);
+      // ละอองกระเซ็นบนพื้น
+      for (let i = splash.length - 1; i >= 0; i--) {
+        const p = splash[i]; p.life += dt; if (p.life > p.ttl) { splash[i] = splash[splash.length - 1]; splash.pop(); continue; }
+        const f = p.life / p.ttl;
+        ctx.globalAlpha = (1 - f) * 0.6 * k; ctx.strokeStyle = "#cfe0f2"; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, (2 + 7 * f) * p.d, (1 + 3 * f) * p.d, 0, 0, TAU); ctx.stroke();
+        if (f < 0.4) { ctx.fillStyle = "#e6f0fb"; for (let j = -1; j <= 1; j += 2) ctx.fillRect(p.x + j * 5 * f * p.d, p.y - 8 * f * (1 - f) * p.d * 3, 1.3, 1.3); }
+      }
+      // ไอน้ำ/ละอองฟุ้งเรี่ยพื้นตามลม
+      for (let n = 3 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; mist.push({ x: rand(-100, W + 100), y: rand(0, H), life: 0, ttl: rand(2.5, 4), sz: rand(180, 320) }); }
+      for (let i = mist.length - 1; i >= 0; i--) {
+        const p = mist[i]; p.life += dt; if (p.life > p.ttl) { mist[i] = mist[mist.length - 1]; mist.pop(); continue; }
+        p.x += ca * wind * 0.6 * dt; p.y += sa * wind * 0.6 * dt;
+        draw(SP.foam, p.x, p.y, p.sz, Math.sin(Math.PI * p.life / p.ttl) * 0.12 * k);
+      }
+      // ใบไม้/เศษปลิวลอยเป็นคลื่นขึ้นลง หมุนพลิก มีเงาบนพื้น
+      for (let n = (5 + 6 * L) * k * dt; n > 0; n--) {
+        if (Math.random() > n) break;
+        const fromX = ca > 0.3 ? -30 : ca < -0.3 ? W + 30 : rand(0, W), fromY = sa > 0.3 ? -30 : sa < -0.3 ? H + 30 : rand(0, H);
+        leaves.push({ x: Math.abs(ca) > 0.3 ? fromX : rand(0, W), y: Math.abs(ca) > 0.3 ? rand(0, H) : fromY, z: rand(0.3, 2.2), d: rand(0.5, 1), life: 0, ttl: rand(2.5, 4.5), rot: rand(0, TAU), vr: rand(-7, 7), flip: rand(0, TAU), vf: rand(6, 12), ph: rand(0, TAU), c: Math.random() < 0.55 ? "#6b7f2e" : Math.random() < 0.6 ? "#8a6a2e" : "#5a4a3a" });
+      }
       for (let i = leaves.length - 1; i >= 0; i--) {
         const p = leaves[i]; p.life += dt; if (p.life > p.ttl) { leaves[i] = leaves[leaves.length - 1]; leaves.pop(); continue; }
-        const sp = 600 * (0.5 + 0.25 * L); p.x += ca * sp * dt; p.y += (sa * sp + Math.sin(p.life * 5) * 80) * dt; p.rot += p.vr * dt;
-        ctx.globalAlpha = k; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-5, -2.5, 10, 5); ctx.restore();
+        const sp = wind * 1.6 * p.d;
+        p.x += ca * sp * dt; p.y += sa * sp * dt; p.z = Math.max(0.05, p.z + Math.sin(p.life * 3 + p.ph) * 1.2 * dt); p.rot += p.vr * dt; p.flip += p.vf * dt;
+        const fa = Math.min(1, p.life * 3, (p.ttl - p.life) * 2) * k;
+        const sz = (5 + 6 * p.d) * view.s;
+        ctx.globalAlpha = 0.25 * fa; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(p.x, p.y, sz * 0.6, sz * 0.25, 0, 0, TAU); ctx.fill(); // เงา
+        const h = proj(p.x, p.y, p.z);
+        ctx.globalAlpha = fa; ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(p.rot); ctx.scale(1, Math.max(0.15, Math.abs(Math.cos(p.flip))));
+        ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(0, 0, sz, sz * 0.45, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.lineTo(sz, 0); ctx.stroke();
+        ctx.restore();
       }
-      // ฟ้าแลบ (ทุกเครื่องตรงกันโดยประมาณ: ใช้ช่วงเวลา + seed)
+      // ฟ้าผ่าลงพื้น
       const t = (now - e.t0) / 1000;
-      if (!nextBolt) nextBolt = 3 + R() * 6;
-      if (t > nextBolt && L >= 2) { bolt = { t, x: rand(W * 0.1, W * 0.9) }; nextBolt = t + (L === 3 ? 4 : 7) + R() * 6; }
+      if (!nextBolt) nextBolt = 2.5 + R() * 5;
+      if (t > nextBolt && L >= 2) { bolt = { t, gx: rand(W * 0.15, W * 0.85), gy: rand(H * 0.3, H * 0.9) }; nextBolt = t + (L === 3 ? 3.5 : 6.5) + R() * 5; }
       if (bolt) {
         const bt = t - bolt.t;
-        if (bt > 0.6) bolt = null;
+        if (bt > 0.7) bolt = null;
         else {
-          const fl = bt < 0.08 ? 1 : bt < 0.16 ? 0.3 : bt < 0.24 ? 0.8 : Math.max(0, 1 - bt / 0.6) * 0.5;
-          ctx.globalAlpha = 0.45 * fl * k; ctx.fillStyle = "#e8f0ff"; ctx.fillRect(0, 0, W, H);
-          ctx.globalAlpha = fl * k; ctx.strokeStyle = "#f4f8ff"; ctx.lineWidth = 3; ctx.shadowColor = "#9fc2ff"; ctx.shadowBlur = 18;
-          const B = rng(Math.floor(bolt.t * 1000)); ctx.beginPath(); let x = bolt.x, y = -10; ctx.moveTo(x, y);
-          while (y < H * (0.5 + B() * 0.4)) { x += (B() - 0.5) * 70; y += 30 + B() * 40; ctx.lineTo(x, y); }
-          ctx.stroke(); ctx.shadowBlur = 0;
+          const fl = bt < 0.07 ? 1 : bt < 0.14 ? 0.25 : bt < 0.22 ? 0.85 : Math.max(0, 1 - bt / 0.7) * 0.4;
+          ctx.globalAlpha = 0.4 * fl * k; ctx.fillStyle = "#e8f0ff"; ctx.fillRect(0, 0, W, H);
+          const B = rng(Math.floor(bolt.t * 1000) + 7);
+          const top = { x: bolt.gx + (B() - 0.5) * 160, y: -20 };
+          const path = (x0, y0, x1, y1, rough) => { const pts = [[x0, y0]]; const n = 14; for (let j = 1; j < n; j++) { const u = j / n; pts.push([x0 + (x1 - x0) * u + (B() - 0.5) * rough, y0 + (y1 - y0) * u + (B() - 0.5) * rough * 0.3]); } pts.push([x1, y1]); return pts; };
+          const main = path(top.x, top.y, bolt.gx, bolt.gy, 70);
+          ctx.globalCompositeOperation = "lighter";
+          for (const [w, col, al] of [[10, "#6f9cff", 0.35], [4, "#cfe0ff", 0.8], [1.8, "#ffffff", 1]]) {
+            ctx.globalAlpha = al * fl * k; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); main.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+          }
+          for (let j = 3; j < main.length - 3; j += 3) if (B() < 0.6) { const [bx, by] = main[j]; const br = path(bx, by, bx + (B() - 0.5) * 160, by + 40 + B() * 90, 30); ctx.globalAlpha = 0.6 * fl * k; ctx.strokeStyle = "#cfe0ff"; ctx.lineWidth = 1.4; ctx.beginPath(); br.forEach(([x, y], q) => q ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+          draw(SP.foam, bolt.gx, bolt.gy, 160 * (0.6 + fl), 0.9 * fl * k);                 // แสงวาบที่พื้น
+          ctx.globalCompositeOperation = "source-over";
         }
       }
       ctx.restore();
@@ -346,7 +401,8 @@ function frame(now) {
   const order = { flood: 0, quake: 1, rocks: 2, fire: 3, storm: 4 };
   for (const e of live.sort((a, b) => order[a.type] - order[b.type])) {
     let s = sysById.get(e.id);
-    if (!s) { const mk = MAKERS[e.type]; if (!mk) continue; s = mk(e); sysById.set(e.id, s); }
+    if (!s) { const mk = MAKERS[e.type]; if (!mk) continue; const ref = { ...e }; s = mk(ref); s.ref = ref; sysById.set(e.id, s); }
+    else if (s.ref) { s.ref.dir = e.dir; s.ref.level = e.level; }      // GM เปลี่ยนทิศ/ความแรงสด
     try { s.tick(dt, wall); } catch (err) { console.error("Disasters", e.type, err); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     // GM เห็นขอบโซนจาง ๆ
