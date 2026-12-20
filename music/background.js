@@ -1,6 +1,6 @@
 // เปิดแถบฟังเพลงเล็กๆ กลางขอบบนของจอให้ทุกคน และให้ GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js?v=1.8.2";
+import { STATE, SCENE, LISTEN_POP, RTC, emptyState, uid } from "./shared.js?v=1.9.0";
 
 let lastBeat = 0, openedAt = 0, info = { locked: true, tap: false }, lastErr = "";
 const ch = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
@@ -54,8 +54,38 @@ setInterval(() => {
   if (age > 8000 && now - lastBeat > 5000) return openListener();                  // แถบหาย/ไม่ตอบ → เปิดใหม่
   if (info.locked && !info.tap && info.playing && age > 15000) openListener();                       // ยังไม่มีใครแตะ (ไม่มีเสียงให้เสีย) → ดันขึ้นบนสุดเป็นระยะ กันโดนเลเยอร์อื่นทับ
 }, 2000);
+// ---------- ถ่ายทอดเสียงสด: GM background เป็นตัวกลางระหว่างหน้าต่าง relay (จับเสียงแท็บ) กับผู้เล่น ----------
+// แผง GM เปิดหน้าต่าง relay แล้วส่ง MessagePort ให้ทั้ง relay และ background → คุยกันตรงได้แม้ปิดแผงไปแล้ว
+let relayPort = null, liveSid = null, liveN = 0, lastPing = 0, isGMbg = false;
+const liveCh = (() => { try { return new BroadcastChannel("th.scene-music/live"); } catch { return null; } })();
+const liveStatus = () => { try { liveCh && liveCh.postMessage({ status: { on: !!liveSid, n: liveN, bridged: !!relayPort } }); } catch { /* ignore */ } };
+async function setLive(v) {
+  const m = await OBR.room.getMetadata(); const st = structuredClone(m[STATE] || emptyState());
+  if (v) st.live = v; else delete st.live;
+  st.rev = (st.rev || 0) + 1; await OBR.room.setMetadata({ [STATE]: st });
+}
+function clearLive() { if (!liveSid) return; liveSid = null; liveN = 0; setLive(null).catch(() => {}); liveStatus(); }
+function onRelay(e) {
+  const m = e.data || {};
+  if (m.t === "ping") { lastPing = Date.now(); relayPort.postMessage({ t: "pong" }); }
+  else if (m.t === "start") { liveSid = m.sid; lastPing = Date.now(); setLive({ sid: m.sid, since: Date.now() }).catch(() => {}); liveStatus(); }
+  else if (m.t === "stop") clearLive();
+  else if (m.t === "count") { liveN = m.n; liveStatus(); }
+  else if (m.t === "offer" && liveSid && m.sid === liveSid) OBR.broadcast.sendMessage(RTC, m, { destination: "REMOTE" }).catch(() => {});
+}
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !isGMbg) return;
+  const d = e.data || {};
+  if (d.smFind && e.source) e.source.postMessage({ smHere: 1, nonce: d.smFind }, e.origin);
+  if (d.smPort && e.ports && e.ports[0]) { try { relayPort && relayPort.close(); } catch { /* ignore */ } relayPort = e.ports[0]; relayPort.onmessage = onRelay; relayPort.start(); liveStatus(); }
+});
+if (liveCh) liveCh.onmessage = (e) => { const c = e.data && e.data.cmd; if (c === "stop") { try { relayPort && relayPort.postMessage({ t: "stop" }); } catch { /* ignore */ } clearLive(); } else if (c === "status") liveStatus(); };
+setInterval(() => { if (liveSid && Date.now() - lastPing > 8000) clearLive(); }, 2000);   // หน้าต่าง relay ปิด/หลุด
 OBR.onReady(async () => {
   ready = true;
+  isGMbg = (await OBR.player.getRole().catch(() => "")) === "GM";
+  OBR.broadcast.onMessage(RTC, (ev) => { const m = ev.data || {}; if (relayPort && liveSid && m.sid === liveSid && (m.t === "join" || m.t === "answer")) relayPort.postMessage(m); });
+  if (isGMbg) { const st = (await OBR.room.getMetadata())[STATE]; if (st && st.live) setLive(null).catch(() => {}); }   // ของค้างจากรอบก่อน
   openListener();
   OBR.broadcast.onMessage("th.scene-music/reopen", () => openListener());
   OBR.scene.onReadyChange(onSceneReady);

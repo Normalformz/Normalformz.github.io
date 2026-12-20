@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.8.2";
+import { STATE, LISTEN_POP, emptyState, RTC, ICE, iceDone, plainSdp } from "./shared.js?v=1.9.0";
 
 const $ = (id) => document.getElementById(id);
 const BAR_H = 46, TAP_H = 136, BAR_W = 300;
@@ -23,7 +23,7 @@ function loadYT() {
 }
 
 // ---------- deck YouTube (ใช้ซ้ำ) ----------
-window.__sm = { get decks() { return decks; }, get players() { return players; } };   // ไว้ตรวจตอนทดสอบ
+window.__sm = { get decks() { return decks; }, get players() { return players; }, get live() { return live; } };   // ไว้ตรวจตอนทดสอบ
 const decks = [0, 1].map((i) => {
   const box = document.createElement("div"); box.className = `deck d${i} hidden`; $("decks").appendChild(box);
   const host = document.createElement("div"); box.appendChild(host);
@@ -131,7 +131,40 @@ setInterval(() => {
     p.setVol(p.cur * master);
     if (p.leaving && p.cur <= 0.001) { p.dead = true; p.destroy(); players.delete(k); render(); }
   }
+  if (live) live.audio.volume = unlocked && !muted ? master : 0;
 }, 50);
+
+// ---------- ถ่ายทอดเสียงสดจาก GM (WebRTC) ----------
+// GM แชร์เสียงแท็บจากหน้าต่าง relay บนคอม → ผู้เล่นแต่ละคนต่อ peer ตรงกับ GM · GM ไม่ต้องรับเอง (ได้ยินแท็บตัวเองอยู่แล้ว)
+let live = null, myId = "", isGM = false;
+function stopLive() { if (!live) return; clearTimeout(live.timer); try { live.pc && live.pc.close(); } catch { /* ignore */ } live.audio.pause(); live.audio.srcObject = null; live = null; layout(); }
+function liveSync() {
+  const L = state.live;
+  if (!obrReady || isGM || !L || !L.sid) return stopLive();
+  if (live && live.sid === L.sid) return;
+  stopLive();
+  const audio = new Audio(); audio.autoplay = true;
+  live = { sid: L.sid, pc: null, audio, connected: false, timer: 0 };
+  OBR.broadcast.sendMessage(RTC, { t: "join", sid: L.sid, from: myId }, { destination: "REMOTE" }).catch(() => {});
+  live.timer = setTimeout(() => { if (live && live.sid === L.sid && !live.connected) { stopLive(); setTimeout(liveSync, 500); } }, 15000);   // ไม่ติดใน 15 วิ → ขอใหม่
+  layout();
+}
+async function onRtc(m) {
+  if (!m || m.to !== myId || !live || m.sid !== live.sid || m.t !== "offer") return;
+  const L = live;
+  try { L.pc && L.pc.close(); } catch { /* ignore */ }
+  const pc = new RTCPeerConnection({ iceServers: ICE }); L.pc = pc;
+  pc.ontrack = (e) => { L.audio.srcObject = e.streams[0] || new MediaStream([e.track]); if (unlocked && !muted) L.audio.play().catch(() => {}); };
+  pc.onconnectionstatechange = () => {
+    if (live !== L) return;
+    if (pc.connectionState === "connected") { L.connected = true; clearTimeout(L.timer); layout(); }
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") { L.connected = false; layout(); setTimeout(() => { if (live === L) { stopLive(); liveSync(); } }, 3000); }
+  };
+  await pc.setRemoteDescription(m.sdp);
+  await pc.setLocalDescription(await pc.createAnswer());
+  await iceDone(pc);
+  OBR.broadcast.sendMessage(RTC, { t: "answer", sid: L.sid, from: myId, sdp: plainSdp(pc.localDescription) }, { destination: "REMOTE" }).catch(() => {});
+}
 
 // ---------- หน้าตา ----------
 // แถบแสดงเฉพาะตอนต้องให้ผู้เล่นทำอะไร (แตะเปิดเสียง / แตะคลิป / มีปัญหา) นอกนั้นย่อเหลือ 1×1 ซ่อนไว้
@@ -143,7 +176,7 @@ function layout() {
   const on = need.length > 0;
   $("tap").classList.toggle("on", on);
   const err = [...players.values()].some((p) => p.err && !p.leaving);
-  const show = (!unlocked && state.tracks.length > 0 && !muted) || on || (err && !muted);   // ยังไม่มีเพลง = ไม่ต้องโชว์ปุ่มแตะ
+  const show = (!unlocked && (state.tracks.length > 0 || !!live) && !muted) || on || (err && !muted);   // ยังไม่มีเพลง = ไม่ต้องโชว์ปุ่มแตะ
   document.body.classList.toggle("off", !show);
   const w = !show ? 1 : on ? Math.max(BAR_W, need.length * 156 + 18) : BAR_W, h = !show ? 1 : on ? BAR_H + TAP_H : BAR_H;
   const key = w + "x" + h;
@@ -156,6 +189,7 @@ function render() {
   $("title").innerHTML = !unlocked ? "แตะเพื่อเปิดเพลงประกอบ"
     : err ? `⚠️ ${esc(err.t.title || "")} <small>${err.err}</small>`
     : decks.some((d) => d.needTap && d.owner) ? "แตะที่คลิป YouTube ด้านล่าง"
+    : live ? (live.connected ? "📡 กำลังฟังเสียงสดจาก GM" : "📡 กำลังต่อเสียงสดจาก GM…")
     : "เปิดเสียงแล้ว";
 }
 
@@ -163,6 +197,7 @@ function unlock() {
   if (unlocked) return;
   unlocked = true;
   if (!muted) for (const p of players.values()) p.play();
+  if (live && !muted) live.audio.play().catch(() => {});
   layout();
 }
 $("bar").addEventListener("click", (e) => { if (!unlocked) { unlock(); e.stopPropagation(); } });
@@ -172,17 +207,19 @@ function applyMaster() {
   muted = state.on === false;
   master = Math.min(1, Math.max(0, state.vol ?? 0.8));
   if (was === muted) return;
-  if (!muted) { if (unlocked) for (const p of players.values()) p.play(); }
+  if (!muted) { if (unlocked) { for (const p of players.values()) p.play(); if (live) live.audio.play().catch(() => {}); } }
   else { for (const p of players.values()) if (p.deck && p.deck.owner === p) setTimeout(() => muted && p.deck.yt.pauseVideo(), (state.fade || 2.5) * 1000); decks.forEach((d) => (d.needTap = false)); }
   layout();
 }
 
 // บอก background ว่าแถบเพลงยังเปิดอยู่ (ถ้าเงียบไป background จะเปิดใหม่ให้)
 const hb = (() => { try { return new BroadcastChannel("th.scene-music/hb"); } catch { return null; } })();
-setInterval(() => { try { hb && hb.postMessage({ locked: !unlocked, tap: decks.some((d) => d.needTap && d.owner), playing: state.tracks.length }); } catch { /* ignore */ } }, 1000);
+setInterval(() => { try { hb && hb.postMessage({ locked: !unlocked, tap: decks.some((d) => d.needTap && d.owner), playing: state.tracks.length + (live ? 1 : 0) }); } catch { /* ignore */ } }, 1000);
 OBR.onReady(async () => {
   obrReady = true;
-  const apply = (m) => { state = m[STATE] || emptyState(); applyMaster(); sync(); layout(); };
+  [myId, isGM] = await Promise.all([OBR.player.getConnectionId().catch(() => Math.random().toString(36).slice(2)), OBR.player.getRole().then((r) => r === "GM").catch(() => false)]);
+  OBR.broadcast.onMessage(RTC, (ev) => { onRtc(ev.data).catch(() => {}); });
+  const apply = (m) => { state = m[STATE] || emptyState(); applyMaster(); sync(); liveSync(); layout(); };
   apply(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(apply);
 });

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>📡 ถ่ายทอดเสียง · Scene Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 18px; background: #16131f; color: #f2eefc; font-family: "Noto Sans Thai", system-ui, sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 19px; }
+    .sub { margin: 0 0 14px; color: #a49fb8; font-size: 13px; }
+    ol { margin: 0 0 14px; padding-left: 20px; font-size: 13.5px; line-height: 1.7; }
+    b.k { color: #ffcf8a; }
+    .st { padding: 12px 14px; border-radius: 12px; border: 1px solid #3b3552; background: #211c2e; font-size: 14px; margin-bottom: 12px; }
+    .st.on { border-color: #6bdc8b; background: #15281c; }
+    .st.err { border-color: #ff6b6b; background: #2c1518; }
+    .btns { display: flex; gap: 8px; }
+    button { flex: 1; min-height: 44px; border-radius: 11px; border: 1px solid #5a5376; background: #2c2440; color: inherit; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button.go { background: #3a2a5a; border-color: #c06bff; }
+    button.stop { border-color: #ff6b6b88; color: #ffb4b4; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    .note { color: #a49fb8; font-size: 12px; margin-top: 12px; line-height: 1.6; }
+    meter { width: 100%; height: 10px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>📡 ถ่ายทอดเสียงให้ทุกคน</h1>
+  <p class="sub">เสียงจากแท็บที่เลือกจะส่งไปให้ผู้เล่นทุกคนใน Owlbear</p>
+  <ol>
+    <li>เปิดเพลงในอีกแท็บ (YouTube, Spotify ฯลฯ)</li>
+    <li>กด <b class="k">📡 เลือกแท็บ</b> → เลือกแท็บเพลง → ติ๊ก <b class="k">แชร์เสียงของแท็บ</b> → แชร์</li>
+    <li><b class="k">เปิดหน้าต่างนี้ทิ้งไว้</b> (ย่อได้) ปิดเมื่อไหร่ = หยุดถ่ายทอด</li>
+  </ol>
+  <div class="st" id="st">กำลังเชื่อมกับ Owlbear…</div>
+  <div class="btns"><button class="go" id="go" type="button" disabled>📡 เลือกแท็บ</button><button class="stop" id="stop" type="button" disabled>⏹ หยุด</button></div>
+  <meter id="lv" min="0" max="1" value="0"></meter>
+  <p class="note">ปรับความดัง/ปิดเสียงของทุกคนได้ที่แผง Scene Music · ผู้เล่นต้องแตะแถบเพลงในจอของตัวเอง 1 ครั้ง · ผู้เล่นบางคนอาจต่อไม่ติดถ้าเครือข่ายบล็อกการเชื่อมต่อตรง</p>
+  <script type="module" src="./relay.js?v=1.9.0"></script>
+</body>
+</html>
