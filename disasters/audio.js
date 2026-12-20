@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.3.0";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.5.0";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -54,6 +54,13 @@ function make(e) {
     const s = add(src()), lp = add(filt("lowpass", 700)), b = add(filt("bandpass", 350, 0.6)); s.connect(lp); lp.connect(b); b.connect(out); add(lfo(b.frequency, 0.3, 150));
     every(() => burst("bandpass", 600 + Math.random() * 900, 0.08, 0.12 * L, 4), 120, 500);                               // ฟองน้ำ
     out.gain.value = 0.25 + 0.08 * L;
+  } else if (e.type === "cloud") {
+    const s = add(src()), b = add(filt("bandpass", 350, 0.5)), g = add(gain(0.7)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.08, 120)); add(lfo(g.gain, 0.11, 0.35)); // ลมเบา ๆ
+    out.gain.value = 0.08 + 0.05 * L;
+  } else if (e.type === "sand") {
+    const s = add(src()), b = add(filt("bandpass", 650, 0.9)), g = add(gain(1)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.2, 380)); add(lfo(g.gain, 0.15, 0.5)); // ลมหอน
+    const h = add(src()), hp = add(filt("highpass", 3500)), hg = add(gain(0.35 * L)); h.connect(hp); hp.connect(hg); hg.connect(out); add(lfo(hg.gain, 0.15, 0.2));           // ทรายซ่า
+    out.gain.value = 0.2 + 0.08 * L;
   } else if (e.type === "rocks") {
     const s = add(src()), lp = add(filt("lowpass", 160)), g = add(gain(0.6)); s.connect(lp); lp.connect(g); g.connect(out);
     every(() => { thump(0.4 + 0.2 * L); burst("bandpass", 700 + Math.random() * 1500, 0.35, 0.35 * L, 1.5); }, 500 / L, 1600 / L);

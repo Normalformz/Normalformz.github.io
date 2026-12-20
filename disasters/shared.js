@@ -6,6 +6,8 @@ export const MODES = { poly: `${ID}/poly`, rect: `${ID}/rect`, circle: `${ID}/ci
 export const OVERLAY = `${ID}/overlay`;
 export const AUDIO = `${ID}/audio`;
 export const PENDING_KEY = "th-disasters-pending"; // localStorage (แผงกับ background อยู่ origin เดียวกัน)
+// ชนิดที่มีทิศ (ลม/น้ำไหล)
+export const FLOWS = new Set(["storm", "flood", "cloud", "sand"]);
 // effect: { id, type, zone: null | { pts:[{x,y}] }, level 1–3, dir (องศา, 0 = ขวา), seed, t0 (ms), dur (วินาที, 0 = จนกว่าจะหยุด) }
 export const TYPES = {
   fire:  { name: "ไฟไหม้",      icon: "🔥", dur: 0 },
@@ -13,6 +15,8 @@ export const TYPES = {
   storm: { name: "ลมแรง / พายุ", icon: "🌪️", dur: 0 },
   flood: { name: "น้ำท่วม",      icon: "🌊", dur: 0 },
   rocks: { name: "ถ้ำถล่ม หินตก", icon: "🪨", dur: 8 },
+  cloud: { name: "เมฆ",         icon: "☁️", dur: 0 },
+  sand:  { name: "พายุทราย",    icon: "🏜️", dur: 0 },
 };
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export async function getList(OBR) { const m = await OBR.scene.getMetadata(); return ((m[STATE] || {}).list || []).slice(); }

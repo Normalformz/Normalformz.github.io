@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.3.0";
+import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.5.0";
 const $ = (id) => document.getElementById(id);
 let P = { type: "fire", level: 2, dir: 0, dur: {} };
 try { P = { ...P, ...JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") }; if (typeof P.dur !== "object") P.dur = {}; } catch { /* ignore */ }
@@ -10,9 +10,9 @@ function renderForm() {
   $("types").innerHTML = Object.entries(TYPES).map(([k, t]) => `<button class="type${P.type === k ? " on" : ""}" data-t="${k}" type="button"><b>${t.icon}</b>${t.name}</button>`).join("");
   $("types").querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { P.type = b.dataset.t; save(); renderForm(); }));
   $("level").querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.v === P.level));
-  const flows = P.type === "storm" || P.type === "flood";
+  const flows = FLOWS.has(P.type);
   $("dirRow").classList.toggle("hide", !flows);
-  $("dirLabel").textContent = P.type === "flood" ? "ทิศน้ำไหล" : "ทิศลม";
+  $("dirLabel").textContent = P.type === "flood" ? "ทิศน้ำไหล" : P.type === "cloud" ? "ทิศเมฆลอย" : "ทิศลม";
   $("dir").value = P.dir; $("dirVal").textContent = P.dir + "°"; $("arrow").style.transform = `rotate(${P.dir}deg)`;
   $("compass").classList.toggle("hide", !flows);
   $("compass").querySelectorAll("[data-a]").forEach((b) => b.classList.toggle("on", +b.dataset.a === P.dir));
@@ -32,7 +32,7 @@ function renderList() {
   if (sig === listSig) { live.forEach((e) => { const m = document.getElementById("left-" + e.id); if (m) m.textContent = left(e); }); return; }
   listSig = sig;
   $("list").innerHTML = live.length ? live.map((e) => {
-    const t = TYPES[e.type] || { icon: "?", name: e.type }, flows = e.type === "storm" || e.type === "flood";
+    const t = TYPES[e.type] || { icon: "?", name: e.type }, flows = FLOWS.has(e.type);
     return `<div class="item"><b>${t.icon}</b><div>${t.name}<div class="meta">${e.zone ? "ในโซน" : "ทั้งแผนที่"} · ${["", "เบา", "กลาง", "รุนแรง"][e.level]} · <span id="left-${e.id}">${left(e)}</span></div></div><button class="ico" data-stop="${e.id}" type="button" title="หยุด">⏹</button>
       ${flows ? `<div class="live" data-id="${e.id}"><span class="lab">${e.type === "flood" ? "ทิศน้ำ" : "ทิศลม"}</span>${compassHTML(e.dir, "data-ld")}<input type="range" min="0" max="355" step="5" value="${e.dir}" /><span class="deg"><span class="arrow" style="transform:rotate(${e.dir}deg)">➜</span> ${e.dir}°</span></div>` : ""}</div>`;
   }).join("") : `<div class="empty">ยังไม่มีภัยพิบัติ</div>`;
