@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.3.0";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.4.0";
 
 const $ = (id) => document.getElementById(id);
 const VOL_KEY = "th.scene-music/vol", MUTE_KEY = "th.scene-music/mute";
@@ -180,7 +180,7 @@ $("vol").addEventListener("input", () => { master = $("vol").value / 100; try { 
 
 // บอก background ว่าแถบเพลงยังเปิดอยู่ (ถ้าเงียบไป background จะเปิดใหม่ให้)
 const hb = (() => { try { return new BroadcastChannel("th.scene-music/hb"); } catch { return null; } })();
-setInterval(() => { try { hb && hb.postMessage(1); } catch { /* ignore */ } }, 1000);
+setInterval(() => { try { hb && hb.postMessage({ locked: !unlocked, tap: decks.some((d) => d.needTap && d.owner), playing: state.tracks.length }); } catch { /* ignore */ } }, 1000);
 OBR.onReady(async () => {
   obrReady = true;
   const apply = (m) => { state = m[STATE] || emptyState(); sync(); };

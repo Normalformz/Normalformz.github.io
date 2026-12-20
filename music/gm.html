@@ -38,7 +38,7 @@
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./gm.js?v=1.3.0"></script>
+  <script type="module" src="./gm.js?v=1.4.0"></script>
 </head>
 <body>
   <header><h1>🎵 Scene Music</h1><p class="sub">GM เลือกเพลง ทุกคนในห้องได้ยินพร้อมกัน</p></header>
@@ -60,6 +60,11 @@
         <label>เฟดเสียงเข้า/ออก <b id="fadeV">2.5</b> วินาที</label>
         <input id="fade" type="range" min="0.5" max="8" step="0.5" value="2.5" />
         <div class="btns"><button class="btn warn" id="stopAll" type="button">⏹ หยุดทั้งหมด</button></div>
+      </div>
+      <div class="panel">
+        <label>แถบเพลงบนจอของคุณ: <b id="barSt">กำลังตรวจ…</b></label>
+        <div class="btns"><button class="btn" id="reBar" type="button">📻 เปิดแถบเพลงใหม่</button><button class="btn" id="reAll" type="button">📣 ให้ทุกคนเปิดแถบใหม่</button></div>
+        <span class="note">แถบเพลงอยู่กลางจอด้านบน ทุกคนต้องแตะแถบ 1 ครั้งถึงจะได้ยิน (GM ด้วย)</span>
       </div>
       <p class="note">ปุ่มเพลงด่วนจะสุ่มเพลงในหมวดนั้นจากคลัง แล้วเฟดแทนเพลงเดิม ยกเว้นหมวดเสียงบรรยากาศที่จะเล่นซ้อนเพิ่มขึ้นไป</p>
     </section>

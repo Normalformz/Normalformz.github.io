@@ -1,6 +1,6 @@
 // หน้าต่างควบคุมของ GM: คลังเพลง ปุ่มเพลงด่วน เพลงที่กำลังเล่น และเพลย์ลิสต์ประจำซีน
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.3.0";
+import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.4.0";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -125,3 +125,22 @@ OBR.onReady(async () => {
   OBR.scene.onMetadataChange((m) => { scene = m[SCENE] || null; renderScene(); });
   applyScene(await OBR.scene.isReady().catch(() => false));
 });
+
+// ---------- สถานะแถบเพลงบนเครื่องนี้ ----------
+{
+  const mk = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
+  const hb = mk("th.scene-music/hb"), st = mk("th.scene-music/status"), cmd = mk("th.scene-music/cmd");
+  let beat = 0, info = null, err = "";
+  if (hb) hb.onmessage = (e) => { beat = Date.now(); info = e.data; };
+  if (st) st.onmessage = (e) => { err = (e.data && e.data.err) || ""; };
+  const show = () => {
+    const el = $("barSt"); if (!el) return;
+    if (Date.now() - beat > 3000) el.textContent = err ? `❌ เปิดไม่ได้ (${err})` : "❌ ไม่พบแถบเพลง";
+    else if (info && info.locked) el.textContent = "🟠 ยังไม่ได้แตะเปิดเสียง";
+    else if (info && info.tap) el.textContent = "🟠 รอแตะที่คลิป YouTube";
+    else el.textContent = "✅ เปิดเสียงแล้ว";
+  };
+  setInterval(show, 1000); setTimeout(() => cmd && cmd.postMessage("status"), 300);
+  $("reBar").addEventListener("click", () => { cmd && cmd.postMessage("open"); });
+  $("reAll").addEventListener("click", () => { OBR.broadcast.sendMessage("th.scene-music/reopen", 1, { destination: "ALL" }).catch(() => { cmd && cmd.postMessage("open"); }); });
+}
