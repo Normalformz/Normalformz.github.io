@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.5.4";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.0";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -61,6 +61,20 @@ function make(e) {
     const s = add(src()), b = add(filt("bandpass", 650, 0.9)), g = add(gain(1)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.2, 380)); add(lfo(g.gain, 0.15, 0.5)); // ลมหอน
     const h = add(src()), hp = add(filt("highpass", 3500)), hg = add(gain(0.35 * L)); h.connect(hp); hp.connect(hg); hg.connect(out); add(lfo(hg.gain, 0.15, 0.2));           // ทรายซ่า
     out.gain.value = 0.2 + 0.08 * L;
+  } else if (e.type === "fog") {
+    const s = add(src()), lp = add(filt("lowpass", 260, 0.5)), g = add(gain(0.8)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.06, 0.3)); // ลมนิ่ง ๆ อื้ออึง
+    out.gain.value = 0.06 + 0.04 * L;
+  } else if (e.type === "miasma") {
+    for (const f of [55, 58.3, 82.4]) { const o = add(ac.createOscillator()); o.type = "sawtooth"; o.frequency.value = f; const lp = add(filt("lowpass", 180, 1)), g = add(gain(0.18)); o.connect(lp); lp.connect(g); g.connect(out); o.start(); add(lfo(lp.frequency, 0.07 + Math.random() * 0.05, 70)); } // เสียงหึ่งต่ำน่าขนลุก
+    const s = add(src()), b = add(filt("bandpass", 1400, 3)), g = add(gain(0.4)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.13, 700)); add(lfo(g.gain, 0.21, 0.3)); // เสียงกระซิบ
+    every(() => { const o = ac.createOscillator(), gg = gain(0), t = ac.currentTime; o.type = "triangle"; o.frequency.setValueAtTime(160 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(70, t + 2.4); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.12 * L, t + 0.6); gg.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 2.7); }, 6000, 12000); // เสียงครวญ
+    out.gain.value = 0.16 + 0.06 * L;
+  } else if (e.type === "volcano") {
+    const s = add(src()), lp = add(filt("lowpass", 110, 0.8)), g = add(gain(1.2)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.4, 0.4));        // ครืนลึก
+    const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.25)); h.connect(bp); bp.connect(hg); hg.connect(out);                                   // ลาวาฉ่า
+    every(() => { thump(0.6 + 0.2 * L); burst("lowpass", 90, 2.2, 1.2 * L); burst("bandpass", 600, 0.6, 0.5); }, 2500, 4500);                                          // ระเบิด
+    every(() => burst("highpass", 2500 + Math.random() * 2500, 0.04, 0.2 * L), 80, 300);                                                                                // ปะทุเปรี๊ยะ
+    out.gain.value = 0.3 + 0.1 * L;
   } else if (e.type === "rocks") {
     const s = add(src()), lp = add(filt("lowpass", 160)), g = add(gain(0.6)); s.connect(lp); lp.connect(g); g.connect(out);
     every(() => { thump(0.4 + 0.2 * L); burst("bandpass", 700 + Math.random() * 1500, 0.35, 0.35 * L, 1.5); }, 500 / L, 1600 / L);

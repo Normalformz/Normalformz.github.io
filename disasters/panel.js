@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.5.4";
+import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.6.0";
 const $ = (id) => document.getElementById(id);
 let P = { type: "fire", level: 2, dir: 0, dur: {} };
 try { P = { ...P, ...JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") }; if (typeof P.dur !== "object") P.dur = {}; } catch { /* ignore */ }
@@ -12,7 +12,7 @@ function renderForm() {
   $("level").querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.v === P.level));
   const flows = FLOWS.has(P.type);
   $("dirRow").classList.toggle("hide", !flows);
-  $("dirLabel").textContent = P.type === "flood" ? "ทิศน้ำไหล" : P.type === "cloud" ? "ทิศเมฆลอย" : "ทิศลม";
+  $("dirLabel").textContent = P.type === "flood" ? "ทิศน้ำไหล" : P.type === "cloud" ? "ทิศเมฆลอย" : P.type === "fog" ? "ทิศหมอกลอย" : "ทิศลม";
   $("dir").value = P.dir; $("dirVal").textContent = P.dir + "°"; $("arrow").style.transform = `rotate(${P.dir}deg)`;
   $("compass").classList.toggle("hide", !flows);
   $("compass").querySelectorAll("[data-a]").forEach((b) => b.classList.toggle("on", +b.dataset.a === P.dir));
