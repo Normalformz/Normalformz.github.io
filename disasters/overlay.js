@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.2";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.3";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -243,113 +243,41 @@ function stormSys(e) {
     },
   };
 }
-// =============== 🌊 น้ำท่วม (สมจริง) ===============
-// น้ำขุ่นสีเขียวอมน้ำตาลโปร่งแสง (เห็นพื้นข้างใต้) · ลายแสงหักเหใต้น้ำ (caustics) 2 ชั้นไหลตามทิศคนละความเร็ว
-// แสงระยิบบนผิวน้ำ · ริ้วกระแสน้ำยาว ๆ · ขอบน้ำมีฟองซัดเข้าออก (เฉพาะโซน) · ขยะ/กิ่งไม้/ใบไม้ลอยตามน้ำโคลงเคลง
-// · วงกระเพื่อม · น้ำค่อย ๆ เอ่อขึ้นตอนเริ่ม
-const CAUSTIC = (() => {
-  const S = 256, c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d"), img = g.createImageData(S, S), R = rng(4242), N = 18;
-  const pts = Array.from({ length: N }, () => [R() * S, R() * S]);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    let f1 = 1e9, f2 = 1e9;
-    for (const [px, py] of pts) for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
-      const d = Math.hypot(x - px - ox, y - py - oy);
-      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
-    }
-    const v = Math.max(0, 1 - (f2 - f1) / 14);                 // เส้นสว่างตามขอบเซลล์
-    const a = Math.pow(v, 1.6) * 255, i = (y * S + x) * 4;
-    img.data[i] = 210; img.data[i + 1] = 240; img.data[i + 2] = 230; img.data[i + 3] = a;
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-})();
-let causticPat = null;
+// =============== 🌊 น้ำท่วม ===============
 function floodSys(e) {
-  const glints = [], debris = [], rip = [], streaks = [];
+  const foam = [], rip = [];
   return {
     tick(dt, now) {
-      const k = env(e, now), L = e.level, t = ((now - e.t0) / 1000) % 3600, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s;
-      const rise = Math.min(1, (now - e.t0) / 2500);                          // น้ำเอ่อขึ้น 2.5 วิแรก
-      const flow = (0.25 + 0.25 * L) * dpi;                                   // ความเร็วน้ำ (พิกัดฉาก/วิ)
-      if (!causticPat) causticPat = ctx.createPattern(CAUSTIC, "repeat");
+      const k = env(e, now), L = e.level, t = now / 1000, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
-      // ตัวน้ำ: ขุ่นอมเขียวน้ำตาล ไล่สีตามความลึก (ตรงกลางเข้มกว่า)
-      const deep = (0.13 + 0.05 * L) * k * rise;
-      let cx = W / 2, cy = H / 2, rr = Math.max(W, H) * 0.7;
-      if (e.zone) { const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)); const p = toS({ x: b.x0 + b.w / 2, y: b.y0 + b.h / 2 }); cx = p.x; cy = p.y; rr = Math.max(b.w, b.h) * view.s * 0.6; }
-      const body = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
-      body.addColorStop(0, `rgba(40,96,104,${deep * 1.3})`); body.addColorStop(0.7, `rgba(62,112,110,${deep})`); body.addColorStop(1, `rgba(96,120,96,${deep * 0.8})`);
-      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.fillStyle = body; ctx.fillRect(0, 0, W, H);
-      // caustics 2 ชั้น (ติดกับแผนที่ ไหลตามทิศ)
+      const deep = 0.3 + 0.12 * L;
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, `rgba(30,90,140,${deep * k})`); g.addColorStop(0.5, `rgba(40,110,160,${(deep + 0.06) * k})`); g.addColorStop(1, `rgba(25,80,130,${deep * k})`);
+      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = g;
+      if (e.zone) { zonePath(e.zone); ctx.fill(); } else { ctx.fillRect(0, 0, W, H); }
+      // ลายคลื่นไหลตามทิศ
+      ctx.strokeStyle = "rgba(200,235,255,0.35)"; ctx.lineWidth = 1.6; ctx.globalAlpha = k;
+      const gap = Math.max(18, 0.45 * dpi * view.s), off = ((t * 40 * (0.5 + 0.4 * L)) % gap);
+      const D = Math.hypot(W, H);
+      for (let d = -D; d < D; d += gap) {
+        ctx.beginPath();
+        for (let s = -D; s <= D; s += 24) {
+          const w = Math.sin(s / 40 + t * 2 + d / 30) * 5;
+          const px = W / 2 + ca * (d + off + w) - sa * s, py = H / 2 + sa * (d + off + w) + ca * s;
+          s === -D ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      // ฟองน้ำลอย + วงกระเพื่อม
+      for (let n = 25 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) foam.push({ x: p.x, y: p.y, vx: ca * 0.5 * dpi * L, vy: sa * 0.5 * dpi * L, life: 0, ttl: rand(1.5, 3), sz: rand(0.1, 0.25) * dpi }); }
       ctx.globalCompositeOperation = "lighter";
-      for (const [scale, speed, al, rot] of [[2.2, 1, 0.09, 0], [3.6, 0.6, 0.06, 0.7]]) {
-        const per = 2 * scale * dpi, ox = (ca * flow * speed * t) % per, oy = (sa * flow * speed * t) % per;   // วนในขนาดลาย กันตัวเลขใหญ่จนลายแตกเป็นเส้น
-        const m = new DOMMatrix().translate(view.x, view.y).scale(view.s).translate(ox, oy).rotate((rot * 180) / Math.PI).scale((scale * dpi) / 128);
-        causticPat.setTransform(m);
-        ctx.globalAlpha = al * k * rise * (0.85 + 0.15 * Math.sin(t * 1.7 + scale)); ctx.fillStyle = causticPat; ctx.fillRect(0, 0, W, H);
-      }
-      // ริ้วกระแสน้ำ
-      for (let n = (4 + 4 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) streaks.push({ x: p.x, y: p.y, life: 0, ttl: rand(1.5, 2.8), len: rand(1, 2.4) * dpi, w: rand(1, 2.4) }); }
-      ctx.lineCap = "round";
-      for (let i = streaks.length - 1; i >= 0; i--) {
-        const p = streaks[i]; p.life += dt; if (p.life > p.ttl) { streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; }
-        p.x += ca * flow * 1.3 * dt; p.y += sa * flow * 1.3 * dt;
-        const q = toS(p), l = p.len * view.s, f = p.life / p.ttl;
-        ctx.globalAlpha = Math.sin(Math.PI * f) * 0.22 * k; ctx.strokeStyle = "#d9efe8"; ctx.lineWidth = p.w;
-        ctx.beginPath(); for (let s = 0; s <= 6; s++) { const u = s / 6, wob = Math.sin(u * 5 + t * 2 + p.len) * 3; const x = q.x - ca * l * u - sa * wob, y = q.y - sa * l * u + ca * wob; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-      }
-      // แสงระยิบบนผิวน้ำ
-      for (let n = (30 + 20 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) glints.push({ x: p.x, y: p.y, life: 0, ttl: rand(0.3, 0.8), sz: rand(0.08, 0.18) * dpi }); }
-      step(glints, dt, (p, f) => { p.x += ca * flow * dt; p.y += sa * flow * dt; const q = toS(p); draw(SP.foam, q.x, q.y, p.sz * view.s, Math.sin(Math.PI * f) * 0.8 * k); });
+      step(foam, dt, (p, f) => { const q = toS(p); draw(SP.foam, q.x, q.y, p.sz * view.s, Math.sin(Math.PI * f) * 0.7); });
       ctx.globalCompositeOperation = "source-over";
-      // วงกระเพื่อม (รี เพราะมองเฉียง)
-      for (let n = 2 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) rip.push({ x: p.x, y: p.y, life: 0, ttl: 2 }); }
-      ctx.strokeStyle = "rgba(225,240,235,0.55)"; ctx.lineWidth = 1;
-      step(rip, dt, (p, f) => { p.x += ca * flow * dt; p.y += sa * flow * dt; const q = toS(p); for (const off of [0, 0.25]) { const u = Math.min(1, f + off); ctx.globalAlpha = (1 - u) * 0.6 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, (0.1 + 0.7 * u) * c, (0.05 + 0.35 * u) * c, 0, 0, TAU); ctx.stroke(); } });
-      // ขยะลอยน้ำ: กิ่งไม้ ใบไม้ ไม้กระดาน โคลงเคลงตามคลื่น
-      for (let n = (0.6 + 0.6 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) debris.push({ x: p.x, y: p.y, life: 0, ttl: rand(6, 10), kind: Math.floor(Math.random() * 3), rot: rand(0, TAU), ph: rand(0, TAU), sz: rand(0.2, 0.45) * dpi }); }
-      for (let i = debris.length - 1; i >= 0; i--) {
-        const p = debris[i]; p.life += dt;
-        if (p.life > p.ttl || (e.zone && !inPoly(p, e.zone.pts))) { debris[i] = debris[debris.length - 1]; debris.pop(); continue; }
-        p.x += ca * flow * 0.9 * dt; p.y += sa * flow * 0.9 * dt; p.rot += Math.sin(t + p.ph) * 0.4 * dt;
-        const q = toS(p), s = p.sz * view.s, fa = Math.min(1, p.life, (p.ttl - p.life)) * k, bob = Math.sin(t * 2 + p.ph) * 1.5;
-        ctx.save(); ctx.translate(q.x, q.y + bob); ctx.rotate(p.rot); ctx.globalAlpha = fa;
-        ctx.fillStyle = "rgba(220,240,235,0.25)"; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.75, s * 0.35, 0, 0, TAU); ctx.fill();       // คลื่นรอบ ๆ
-        if (p.kind === 0) { ctx.fillStyle = "#5b4128"; ctx.fillRect(-s * 0.55, -s * 0.07, s * 1.1, s * 0.14); ctx.fillStyle = "#3e2c1a"; ctx.fillRect(-s * 0.1, -s * 0.07, s * 0.35, s * 0.14); }
-        else if (p.kind === 1) { ctx.fillStyle = "#7c6a3a"; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.3, s * 0.14, 0, 0, TAU); ctx.fill(); }
-        else { ctx.fillStyle = "#8a6b45"; ctx.fillRect(-s * 0.4, -s * 0.12, s * 0.8, s * 0.24); ctx.strokeStyle = "#5a4328"; ctx.lineWidth = 1; ctx.strokeRect(-s * 0.4, -s * 0.12, s * 0.8, s * 0.24); }
-        ctx.restore();
-      }
-      ctx.restore();
-      // ฟองคลื่นซัดตามขอบน้ำ (โซน): เส้นฟองนุ่ม + ฟองปุยตามขอบที่ซัดเข้าออก
-      if (e.zone) {
-        if (!e.zone.edge) {
-          const pts = e.zone.pts, out = [];
-          for (let i = 0; i < pts.length; i++) {
-            const A = pts[i], B = pts[(i + 1) % pts.length], len = Math.hypot(B.x - A.x, B.y - A.y), n = Math.max(1, Math.round(len / (dpi * 0.16)));
-            const nx = -(B.y - A.y) / (len || 1), ny = (B.x - A.x) / (len || 1);
-            for (let j = 0; j < n; j++) { const u = j / n; out.push({ x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u, nx, ny, ph: Math.random() * TAU, s: 0.7 + Math.random() * 0.6 }); }
-          }
-          // ให้ทิศ normal ชี้เข้าในโซน
-          const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)), cen = { x: b.x0 + b.w / 2, y: b.y0 + b.h / 2 };
-          for (const p of out) if ((cen.x - p.x) * p.nx + (cen.y - p.y) * p.ny < 0) { p.nx *= -1; p.ny *= -1; }
-          e.zone.edge = out;
-        }
-        ctx.save(); zonePath(e.zone); ctx.lineJoin = "round"; ctx.lineCap = "round";
-        ctx.shadowColor = "rgba(235,248,242,0.8)"; ctx.shadowBlur = 0.25 * c;
-        ctx.strokeStyle = "rgba(235,248,242,0.55)"; ctx.lineWidth = 0.06 * c; ctx.globalAlpha = 0.8 * k * rise; ctx.stroke();
-        ctx.shadowBlur = 0; ctx.restore();
-        ctx.globalCompositeOperation = "lighter";
-        for (const p of e.zone.edge) {
-          const lap = (Math.sin(t * 1.6 + p.ph) * 0.5 + 0.5) * 0.18 * dpi;     // ซัดเข้า-ออก
-          const q = toS({ x: p.x + p.nx * lap, y: p.y + p.ny * lap });
-          draw(SP.foam, q.x, q.y, 0.32 * dpi * view.s * p.s, (0.35 + 0.25 * Math.sin(t * 2.3 + p.ph * 2)) * k * rise);
-        }
-        ctx.globalCompositeOperation = "source-over";
-      }
-      ctx.globalAlpha = 1;
+      for (let n = 3 * L * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) rip.push({ x: p.x, y: p.y, life: 0, ttl: 1.6 }); }
+      ctx.strokeStyle = "rgba(220,245,255,0.6)"; ctx.lineWidth = 1.2;
+      step(rip, dt, (p, f) => { const q = toS(p); ctx.globalAlpha = (1 - f) * 0.7 * k; ctx.beginPath(); ctx.ellipse(q.x, q.y, (0.1 + 0.6 * f) * dpi * view.s, (0.06 + 0.35 * f) * dpi * view.s, 0, 0, TAU); ctx.stroke(); });
+      ctx.restore(); ctx.globalAlpha = 1;
     },
   };
 }
