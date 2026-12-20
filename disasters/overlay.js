@@ -1,12 +1,12 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.2";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.3";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
 const cv = document.createElement("canvas"); document.body.appendChild(cv);
 let ctx = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
-function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+function resize() { DPR = Math.min(1.25, window.devicePixelRatio || 1); /* จำกัดความละเอียด กันเครื่องช้า/มือถือค้าง */ W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener("resize", resize); resize();
 const rand = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
@@ -678,7 +678,7 @@ function volcanoSys(e) {
   return {
     tick(dt, now) {
       const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
-      for (let n = (0.7 + 0.9 * L) * k * dt; n > 0; n--) {
+      for (let n = (0.7 + 0.9 * L) * k * dt; n > 0 && falling.length < 14; n--) {
         if (Math.random() > n) break;
         const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) });
         if (p) { const big = Math.random() < 0.25; falling.push({ x: p.x, y: p.y, life: 0, ttl: rand(1.2, 1.9), r: (big ? rand(0.3, 0.45) : rand(0.1, 0.24)) * dpi * (0.9 + 0.1 * L), h: rand(6, 9) * dpi, dx: rand(1.5, 3) * dpi, dy: rand(-0.6, 0.6) * dpi, g: Math.floor(Math.random() * 8), rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), vr: [rand(-5, 5), rand(-5, 5), rand(-3, 3)], tr: [] }); }
@@ -725,7 +725,8 @@ function volcanoSys(e) {
         }
         // ก้อนหินที่จมกลางแอ่ง
         ctx.globalCompositeOperation = "source-over";
-        drawLava3D(p.g, q.x, q.y - p.rr * view.s * 0.3, p.rr * view.s * 0.9, p.rx, p.ry, p.rz, (1 - cool) * 0.8, fade * k);
+        if (cool < 0.95) drawLava3D(p.g, q.x, q.y - p.rr * view.s * 0.3, p.rr * view.s * 0.9, p.rx, p.ry, p.rz, (1 - cool) * 0.8, fade * k);
+        else { ctx.globalAlpha = fade * k; ctx.fillStyle = "#241812"; ctx.beginPath(); ctx.ellipse(q.x, q.y - p.rr * view.s * 0.3, p.rr * view.s * 0.8, p.rr * view.s * 0.6, 0, 0, TAU); ctx.fill(); }   // เย็นแล้ว: วาดแบบเบา
         if (Math.random() < (hot * 2.5 + crack * 0.6) * dt) smoke.push({ x: p.x + rand(-0.6, 0.6) * p.r, y: p.y, life: 0, ttl: rand(1.8, 3), sz: rand(0.35, 0.7) * dpi, steam: cool > 0.5 });
       }
       // ควัน/ไอร้อน
@@ -756,7 +757,7 @@ function volcanoSys(e) {
           sparks.push({ x: b.x, y: b.y, life: 0, ttl: 0.3, sz: b.r * 7, flash: 1 });
           const cracks = Array.from({ length: 5 + Math.floor(R() * 4) }, () => { const a = R() * TAU, pts = []; let r = 0.15 + R() * 0.2, aa = a; for (let s = 0; s < 4; s++) { pts.push(Math.cos(aa) * r, Math.sin(aa) * r); r += 0.12 + R() * 0.15; aa += (R() - 0.5) * 0.7; } return pts; });
           pools.push({ x: b.x, y: b.y, r: b.r * rand(2, 2.8), rr: b.r, g: b.g, rx: b.rx, ry: b.ry, rz: b.rz, life: 0, ttl: rand(11, 16), ph: rand(0, TAU), sh: blob(14, R), cracks });
-          if (pools.length > 120) pools.shift();
+          if (pools.length > 40) pools.shift();
         }
       }
       // หยดลาวาที่ลอยอยู่
@@ -764,7 +765,7 @@ function volcanoSys(e) {
       for (let i = drops.length - 1; i >= 0; i--) {
         const p = drops[i]; p.vz -= 9 * dpi * dt; p.z += p.vz * dt; p.x += p.vx * dt; p.y += p.vy * dt;
         const q = toS(p);
-        if (p.z <= 0 && p.vz < 0) { drops[i] = drops[drops.length - 1]; drops.pop(); if (spots.length < 400) spots.push({ x: p.x, y: p.y, r: p.sz * rand(1.2, 2), a: rand(0, TAU), life: 0, ttl: rand(4, 7) }); continue; }
+        if (p.z <= 0 && p.vz < 0) { drops[i] = drops[drops.length - 1]; drops.pop(); if (spots.length < 150) spots.push({ x: p.x, y: p.y, r: p.sz * rand(1.2, 2), a: rand(0, TAU), life: 0, ttl: rand(4, 7) }); continue; }
         draw(SP.ember, q.x, q.y - p.z * view.s, p.sz * view.s * 2.6, k); draw(SP.flame, q.x, q.y - p.z * view.s + p.vz * 0.01 * view.s, p.sz * view.s * 1.8, 0.5 * k);
       }
       step(sparks, dt, (p, f) => {
@@ -785,7 +786,11 @@ function volcanoSys(e) {
 const MAKERS = { fire: fireSys, quake: quakeSys, storm: stormSys, flood: floodSys, rocks: rocksSys, cloud: cloudSys, sand: sandSys, fog: fogSys, miasma: miasmaSys, volcano: volcanoSys };
 // ---------- วงรอบวาด ----------
 let last = performance.now(), gm = false;
+// กันเบราว์เซอร์ค้าง: วาดไม่เกิน 30 เฟรม/วิ · ถ้าเฟรมก่อนใช้เวลานาน เว้นจังหวะให้เบราว์เซอร์ได้หายใจ (หน้า Owlbear ยังกดได้)
+let nextAt = 0;
 function frame(now) {
+  if (now < nextAt) { requestAnimationFrame(frame); return; }
+  const t0 = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -803,6 +808,8 @@ function frame(now) {
     // GM เห็นขอบโซนจาง ๆ
     if (gm && e.zone) { ctx.save(); zonePath(e.zone); ctx.setLineDash([8, 6]); ctx.strokeStyle = "rgba(255,190,90,0.5)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); }
   }
+  const cost = performance.now() - t0;
+  nextAt = now + Math.max(33, cost * 3);   // เฟรมหนัก 40 ms → พัก 120 ms
   requestAnimationFrame(frame);
 }
 OBR.onReady(async () => {

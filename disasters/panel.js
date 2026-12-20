@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.6.2";
+import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.6.3";
 const $ = (id) => document.getElementById(id);
 let P = { type: "fire", level: 2, dir: 0, dur: {} };
 try { P = { ...P, ...JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") }; if (typeof P.dur !== "object") P.dur = {}; } catch { /* ignore */ }

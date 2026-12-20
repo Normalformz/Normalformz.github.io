@@ -1,5 +1,5 @@
 import OBR, { buildCurve } from "@owlbear-rodeo/sdk";
-import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.6.2";
+import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.6.3";
 
 let role = "PLAYER", myConn = "", party = [], dpi = 150, overlayOpen = false, audioOpen = false;
 function amHandler() {

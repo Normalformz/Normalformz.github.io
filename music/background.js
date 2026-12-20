@@ -1,20 +1,21 @@
 // เปิดแถบฟังเสียงเล็ก ๆ ให้ทุกคน (แตะเปิดเสียง) + เป็นตัวกลางถ่ายทอดเสียงสดจากแท็บของ GM
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, RTC, emptyState } from "./shared.js?v=2.0.0";
+import { STATE, LISTEN_POP, RTC, emptyState } from "./shared.js?v=2.0.1";
 
 let lastBeat = 0, openedAt = 0, info = { locked: true, tap: false }, lastErr = "";
 const ch = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
 const hbCh = ch("th.scene-music/hb"), stCh = ch("th.scene-music/status"), cmdCh = ch("th.scene-music/cmd");
 if (hbCh) hbCh.onmessage = (e) => { lastBeat = Date.now(); if (e.data && typeof e.data === "object") info = e.data; };
 const report = () => { try { stCh && stCh.postMessage({ err: lastErr, openedAt }); } catch { /* ignore */ } };
-// แถบเพลงอยู่ใต้ขอบบน 64px กลางจอ (ตำแหน่งเดียวกับปุ่มเสียงของ Disasters ที่มองเห็นแน่นอน)
-// ปิดก่อนแล้วเปิดใหม่ = ดันขึ้นมาบนสุด (หน้าต่างที่เปิดทีหลัง เช่น เลเยอร์เอฟเฟกต์เต็มจอของส่วนเสริมอื่น จะทับของที่เปิดก่อน)
-async function openListener() {
-  openedAt = Date.now();
+// แถบเพลงอยู่ใต้ขอบบน 64px กลางจอ · เปิดครั้งเดียว ไม่ปิด-เปิดซ้ำเอง (v2.0.1: เคยวนปิด-เปิดจนเบราว์เซอร์ค้างตอนเปิดแผง)
+let opening = false;
+async function openListener(force = false) {
+  if (opening) return;
+  opening = true; openedAt = Date.now();
   try {
     let w = await OBR.viewport.getWidth().catch(() => 0);
     if (!w || w < 200) w = 1200;
-    await OBR.popover.close(LISTEN_POP).catch(() => {});
+    if (force) await OBR.popover.close(LISTEN_POP).catch(() => {});
     await OBR.popover.open({
       id: LISTEN_POP, url: "/music/listen.html", width: 300, height: 46,
       anchorReference: "POSITION", anchorPosition: { left: Math.round(w / 2), top: 64 },
@@ -23,18 +24,20 @@ async function openListener() {
     });
     lastErr = "";
   } catch (e) { lastErr = String((e && (e.message || e.error || e)) || "error").slice(0, 160); console.warn("เปิดหน้าต่างเพลงไม่ได้", e); }
+  opening = false;
   report();
 }
-if (cmdCh) cmdCh.onmessage = (e) => { if (e.data === "open") openListener(); else if (e.data === "status") report(); };
+if (cmdCh) cmdCh.onmessage = (e) => { if (e.data === "open") { tries = 0; openListener(true); } else if (e.data === "status") report(); };
 
-// ถ้าแถบเพลงถูกปิด/หายไป (ไม่มีสัญญาณเกิน 5 วิ) เปิดใหม่ให้อัตโนมัติ
-let ready = false;
-document.addEventListener("visibilitychange", () => { lastBeat = Date.now(); });   // แท็บกลับมา: ให้เวลาแถบเพลงส่งสัญญาณก่อน
+// ถ้าแถบหาย (ไม่มีสัญญาณ) เปิดใหม่แบบเว้นระยะ 10 → 20 → 40 → 80 วิ สูงสุด 4 ครั้ง · ไม่ยุ่งตอนแผง Scene Music เปิดอยู่
+let ready = false, tries = 0, actionOpen = false;
+document.addEventListener("visibilitychange", () => { lastBeat = Date.now(); });
 setInterval(() => {
-  if (!ready || document.visibilityState === "hidden") return;
-  const now = Date.now(), age = now - openedAt;
-  if (age > 8000 && now - lastBeat > 5000) return openListener();                  // แถบหาย/ไม่ตอบ → เปิดใหม่
-  if (info.locked && !info.tap && info.playing && age > 15000) openListener();                       // ยังไม่มีใครแตะ (ไม่มีเสียงให้เสีย) → ดันขึ้นบนสุดเป็นระยะ กันโดนเลเยอร์อื่นทับ
+  if (!ready || opening || actionOpen || document.visibilityState === "hidden") return;
+  const now = Date.now();
+  if (now - lastBeat < 4000) { tries = 0; return; }
+  if (tries >= 4 || now - openedAt < 10000 * 2 ** tries) return;
+  tries++; openListener();
 }, 2000);
 // ---------- ถ่ายทอดเสียงสด: GM background เป็นตัวกลางระหว่างหน้าต่าง relay (จับเสียงแท็บ) กับผู้เล่น ----------
 // แผง GM เปิดหน้าต่าง relay แล้วส่ง MessagePort ให้ทั้ง relay และ background → คุยกันตรงได้แม้ปิดแผงไปแล้ว
@@ -67,7 +70,8 @@ OBR.onReady(async () => {
   ready = true;
   isGMbg = (await OBR.player.getRole().catch(() => "")) === "GM";
   OBR.broadcast.onMessage(RTC, (ev) => { const m = ev.data || {}; if (relayPort && liveSid && m.sid === liveSid && (m.t === "join" || m.t === "answer")) relayPort.postMessage(m); });
-  if (isGMbg) { const st = (await OBR.room.getMetadata())[STATE]; if (st && (st.live || (st.tracks && st.tracks.length))) { const n = { ...st, tracks: [] }; delete n.live; n.rev = (n.rev || 0) + 1; OBR.room.setMetadata({ [STATE]: n }).catch(() => {}); } }   // ของค้างจากรอบก่อน   // ของค้างจากรอบก่อน
+  if (isGMbg) { const st = (await OBR.room.getMetadata())[STATE]; if (st && (st.live || (st.tracks && st.tracks.length))) { const n = { ...st, tracks: [] }; delete n.live; n.rev = (n.rev || 0) + 1; OBR.room.setMetadata({ [STATE]: n }).catch(() => {}); } }   // ของค้างจากรอบก่อน
+  try { actionOpen = await OBR.action.isOpen(); OBR.action.onOpenChange((o) => { actionOpen = o; if (!o) lastBeat = Date.now(); }); } catch { /* ignore */ }
   openListener();
-  OBR.broadcast.onMessage("th.scene-music/reopen", () => openListener());
+  OBR.broadcast.onMessage("th.scene-music/reopen", () => { tries = 0; openListener(true); });
 });
