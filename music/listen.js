@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.8.1";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.8.2";
 
 const $ = (id) => document.getElementById(id);
 const BAR_H = 46, TAP_H = 136, BAR_W = 300;
@@ -143,7 +143,7 @@ function layout() {
   const on = need.length > 0;
   $("tap").classList.toggle("on", on);
   const err = [...players.values()].some((p) => p.err && !p.leaving);
-  const show = !unlocked || on || (err && !muted);
+  const show = (!unlocked && state.tracks.length > 0 && !muted) || on || (err && !muted);   // ยังไม่มีเพลง = ไม่ต้องโชว์ปุ่มแตะ
   document.body.classList.toggle("off", !show);
   const w = !show ? 1 : on ? Math.max(BAR_W, need.length * 156 + 18) : BAR_W, h = !show ? 1 : on ? BAR_H + TAP_H : BAR_H;
   const key = w + "x" + h;
