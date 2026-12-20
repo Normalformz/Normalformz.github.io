@@ -1,10 +1,10 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.0.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.1.0";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
 const cv = document.createElement("canvas"); document.body.appendChild(cv);
-const ctx = cv.getContext("2d");
+let ctx = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener("resize", resize); resize();
@@ -101,52 +101,14 @@ function step(arr, dt, fn) {
   }
   if (arr.length > 2500) arr.splice(0, arr.length - 2500);
 }
-// =============== 🌋 แผ่นดินไหว ===============
+// =============== 🌋 แผ่นดินไหว (พื้นสั่นอย่างเดียว ไม่มีรอยร้าว) ===============
 function quakeSys(e) {
-  const R = rng(e.seed), cracks = [], dust = [], peb = [];
-  let center = null;
-  const build = () => {
-    const z = e.zone, n = 5 + 3 * e.level;
-    for (let i = 0; i < n; i++) {
-      let p = z ? null : null;
-      if (z) { const b = z.bb || (z.bb = bbox(z.pts)); for (let k = 0; k < 20 && !p; k++) { const q = { x: b.x0 + R() * b.w, y: b.y0 + R() * b.h }; if (inPoly(q, z.pts)) p = q; } }
-      else { const a = R() * TAU, r = R() * 6 * dpi; p = { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r }; }
-      if (!p) continue;
-      const pts = [p]; let ang = R() * TAU;
-      const len = 4 + Math.floor(R() * 6 * e.level);
-      for (let k = 0; k < len; k++) { ang += (R() - 0.5) * 1.1; const d = (0.3 + R() * 0.4) * dpi; const last = pts[pts.length - 1]; const q = { x: last.x + Math.cos(ang) * d, y: last.y + Math.sin(ang) * d }; if (z && !inPoly(q, z.pts)) break; pts.push(q); }
-      const branches = [];
-      for (let k = 1; k < pts.length - 1; k++) if (R() < 0.3) { const b = pts[k], a2 = ang + (R() < 0.5 ? 1 : -1) * (0.6 + R() * 0.6), d = (0.3 + R() * 0.5) * dpi; branches.push([b, { x: b.x + Math.cos(a2) * d, y: b.y + Math.sin(a2) * d }]); }
-      cracks.push({ pts, branches, w: (0.04 + R() * 0.04) * dpi * (0.7 + 0.2 * e.level) });
-    }
-  };
   return {
     tick(dt, now) {
-      if (!center) { center = toW({ x: W / 2, y: H / 2 }); build(); }
       const t = (now - e.t0) / 1000, k = env(e, now);
-      const grow = Math.min(1, t / 2.2);
-      // แรงสั่นเป็นระลอก
-      const amp = k * (0.55 + 0.45 * Math.abs(Math.sin(t * 2.3))) * e.level;
-      shake(amp * 3.2);
-      ctx.globalCompositeOperation = "source-over"; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      for (const c of cracks) {
-        const nShow = Math.max(2, Math.ceil(c.pts.length * grow));
-        const line = (pts, w) => { ctx.beginPath(); pts.forEach((p, i) => { const q = toS(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.lineWidth = w; ctx.stroke(); };
-        ctx.globalAlpha = 0.5 * Math.min(1, k * 2); ctx.strokeStyle = "#c9b89a"; line(c.pts.slice(0, nShow), (c.w * 1.9) * view.s);
-        ctx.globalAlpha = 0.92 * Math.min(1, k * 2); ctx.strokeStyle = "#140d08"; line(c.pts.slice(0, nShow), c.w * view.s);
-        if (grow > 0.6) for (const br of c.branches) { ctx.globalAlpha = 0.85 * Math.min(1, k * 2) * (grow - 0.6) / 0.4; line(br, c.w * 0.55 * view.s); }
-      }
-      // ฝุ่นพุ่งตามรอยแตก + หินกรวดกระเด็น
-      if (amp > 0.2) for (let n = 30 * amp * dt; n > 0; n--) {
-        if (Math.random() > n) break;
-        const c = cracks[Math.floor(Math.random() * cracks.length)]; if (!c) break;
-        const p = c.pts[Math.floor(Math.random() * Math.max(1, c.pts.length * grow))];
-        dust.push({ x: p.x, y: p.y, vx: rand(-0.3, 0.3) * dpi, vy: rand(-0.3, 0.3) * dpi, life: 0, ttl: rand(1.2, 2.2), sz: rand(0.5, 1.1) * dpi });
-        if (Math.random() < 0.5) peb.push({ x: p.x, y: p.y, vx: rand(-1, 1) * dpi, vy: rand(-1.4, -0.4) * dpi, g: 3 * dpi, life: 0, ttl: rand(0.4, 0.7), sz: rand(0.03, 0.07) * dpi });
-      }
-      step(dust, dt, (p, f) => { const q = toS(p); draw(SP.dust, q.x, q.y, p.sz * view.s * (1 + f), Math.sin(Math.PI * f) * 0.6); });
-      ctx.globalAlpha = 1; ctx.fillStyle = "#3a2c20";
-      step(peb, dt, (p) => { const q = toS(p); ctx.fillRect(q.x, q.y, p.sz * view.s, p.sz * view.s); });
+      // แรงสั่นเป็นระลอก: สั่นหลัก + กระตุกแรงเป็นช่วง ๆ
+      const wave = 0.55 + 0.45 * Math.abs(Math.sin(t * 2.3)) + (Math.sin(t * 0.9) > 0.92 ? 0.6 : 0);
+      shake(k * wave * e.level * 3.4);
     },
   };
 }
@@ -261,49 +223,112 @@ function floodSys(e) {
     },
   };
 }
-// =============== 🪨 ถ้ำถล่ม หินตก ===============
+// =============== 🪨 ถ้ำถล่ม หินตก (หิน 3 มิติ) ===============
+// หินแต่ละก้อน = ทรงยี่สิบหน้าแบ่งย่อย 1 ครั้ง (42 จุด 80 หน้า) ดันจุดเข้าออกแบบสุ่ม + บีบแบน
+// วาดแบบ 3 มิติจริงด้วย canvas 2D: หมุน → ฉาย → เรียงหน้าไกล-ใกล้ → แรเงาตามแสงจากซ้ายบน (Lambert + แสงรอบข้าง)
+const ROCK_GEOS = (() => {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const base = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); });
+  const F0 = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const geos = [];
+  for (let g = 0; g < 8; g++) {
+    const V = base.map((v) => v.slice()), F = [], mid = new Map();
+    const m = (a, b) => { const key = a < b ? a + "_" + b : b + "_" + a; if (mid.has(key)) return mid.get(key); const v = [0, 1, 2].map((i) => (V[a][i] + V[b][i]) / 2); const l = Math.hypot(...v); V.push(v.map((x) => x / l)); mid.set(key, V.length - 1); return V.length - 1; };
+    for (const [a, b, c] of F0) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+    const R = rng(1000 + g * 77);
+    const sx = 0.85 + R() * 0.35, sy = 0.75 + R() * 0.35, sz = 0.5 + R() * 0.25;       // ก้อนแบน ๆ ไม่กลมเป๊ะ
+    const cut = [[R() - 0.5, R() - 0.5, R() - 0.5], [R() - 0.5, R() - 0.5, R() - 0.5]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); });
+    const P = V.map((v) => {
+      let r = 0.82 + R() * 0.3;
+      for (const c of cut) { const d = v[0] * c[0] + v[1] * c[1] + v[2] * c[2]; if (d > 0.55) r *= 0.82 + (1 - d) * 0.3; } // ด้านที่แตกเป็นระนาบ
+      return [v[0] * r * sx, v[1] * r * sy, v[2] * r * sz];
+    });
+    const tone = F.map(() => 0.9 + R() * 0.2);
+    geos.push({ P, F, tone, hue: R() });
+  }
+  return geos;
+})();
+const LIGHT = (() => { const v = [-0.45, -0.6, 0.66]; const l = Math.hypot(...v); return v.map((x) => x / l); })();
+function rot3(p, rx, ry, rz) {
+  let [x, y, z] = p;
+  let c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+  c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(rz); s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+  return [x, y, z];
+}
+// วาดหิน 3 มิติที่ (x, y) จอ ขนาดรัศมี r px
+function drawRock3D(g, x, y, r, rx, ry, rz, alpha = 1, dust = 0) {
+  const geo = ROCK_GEOS[g % ROCK_GEOS.length];
+  const Q = geo.P.map((p) => rot3(p, rx, ry, rz));
+  const faces = [];
+  for (let i = 0; i < geo.F.length; i++) {
+    const [a, b, c] = geo.F[i], A = Q[a], B = Q[b], C = Q[c];
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    if (nz <= 0) continue;                                                  // หันหลังให้กล้อง
+    faces.push({ i, z: A[2] + B[2] + C[2], A, B, C, lit: Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) });
+  }
+  faces.sort((p, q) => p.z - q.z);
+  ctx.globalAlpha = alpha;
+  const warm = geo.hue;                                                     // บางก้อนออกน้ำตาล บางก้อนออกเทา
+  for (const f of faces) {
+    const k = (0.28 + 0.78 * f.lit) * geo.tone[f.i];
+    const rC = Math.min(255, (92 + 26 * warm) * k + dust * 40), gC = Math.min(255, (84 + 14 * warm) * k + dust * 34), bC = Math.min(255, (76 - 6 * warm) * k + dust * 26);
+    const col = `rgb(${rC | 0},${gC | 0},${bC | 0})`;
+    ctx.beginPath(); ctx.moveTo(x + f.A[0] * r, y + f.A[1] * r); ctx.lineTo(x + f.B[0] * r, y + f.B[1] * r); ctx.lineTo(x + f.C[0] * r, y + f.C[1] * r); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+}
+// กองหินที่ตกแล้ว: วาดลง canvas เล็กครั้งเดียว (ไม่หมุนแล้ว) แล้วแปะตามมุมมอง
+function rockSprite(g, rx, ry, rz) {
+  const S = 96, c = document.createElement("canvas"); c.width = c.height = S;
+  const g2 = c.getContext("2d");
+  const sh = g2.createRadialGradient(S / 2 + 4, S / 2 + 8, 0, S / 2 + 4, S / 2 + 8, S * 0.42);
+  sh.addColorStop(0, "rgba(0,0,0,0.55)"); sh.addColorStop(1, "rgba(0,0,0,0)"); g2.fillStyle = sh; g2.fillRect(0, 0, S, S);
+  const prev = ctx; ctx = g2; drawRock3D(g, S / 2, S / 2, S * 0.34, rx, ry, rz, 1, 0.25); ctx = prev;
+  return c;
+}
 function rocksSys(e) {
   const falling = [], dust = [], bits = [], rubble = [];
-  const R = rng(e.seed);
   let haze = 0;
-  const rockShape = (r) => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * TAU; const rr = r * (0.7 + Math.random() * 0.4); return [Math.cos(a) * rr, Math.sin(a) * rr]; });
-  const poly = (x, y, pts, rot, fill, stroke) => { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); } ctx.restore(); };
   return {
     tick(dt, now) {
       const k = env(e, now), L = e.level;
-      haze += ((0.15 + 0.08 * L) * k - haze) * Math.min(1, dt * 2);
+      haze += ((0.12 + 0.07 * L) * k - haze) * Math.min(1, dt * 2);
       for (let n = (1.2 + 1.4 * L) * k * dt; n > 0; n--) {
         if (Math.random() > n) break;
         const p = e.zone ? randIn(e.zone) : toW({ x: rand(W * 0.05, W * 0.95), y: rand(H * 0.05, H * 0.95) });
         if (!p) continue;
-        const r = rand(0.15, 0.35 + 0.1 * L) * dpi;
-        falling.push({ x: p.x, y: p.y, r, life: 0, ttl: rand(0.55, 0.85), shape: rockShape(r), rot: rand(0, TAU) });
+        const r = rand(0.16, 0.3 + 0.1 * L) * dpi;
+        falling.push({ x: p.x, y: p.y, r, life: 0, ttl: rand(0.55, 0.85), g: Math.floor(Math.random() * 8), rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), vr: [rand(-6, 6), rand(-6, 6), rand(-3, 3)] });
       }
       // ม่านฝุ่น
       ctx.globalCompositeOperation = "source-over";
       ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
       ctx.globalAlpha = haze; ctx.fillStyle = "#6e5d48"; ctx.fillRect(0, 0, W, H); ctx.restore();
-      // กองหินที่ตกแล้ว
-      for (const rb of rubble) { const q = toS(rb); ctx.globalAlpha = Math.min(1, k * 1.5); poly(q.x, q.y, rb.shape.map(([a, b]) => [a * view.s, b * view.s]), rb.rot, "#3b332b", "#1d1814"); }
-      // เงาที่โตขึ้น + หินที่ตกลงมา
+      // กองหิน (สไปรต์ 3 มิติที่วาดไว้แล้ว)
+      for (const rb of rubble) { const q = toS(rb), sz = rb.r * view.s / 0.34; ctx.globalAlpha = Math.min(1, k * 1.5); ctx.drawImage(rb.img, q.x - sz / 2, q.y - sz / 2, sz, sz); }
+      // เงาที่โตขึ้น + หินหมุนกลิ้งตกลงมา
       for (let i = falling.length - 1; i >= 0; i--) {
-        const f = falling[i]; f.life += dt; const u = f.life / f.ttl;
+        const f = falling[i]; f.life += dt; const u = Math.min(1, f.life / f.ttl);
+        f.rx += f.vr[0] * dt; f.ry += f.vr[1] * dt; f.rz += f.vr[2] * dt;
         const q = toS(f);
-        ctx.globalAlpha = 0.45 * u; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(q.x, q.y, f.r * view.s * (0.4 + 0.6 * u), f.r * view.s * 0.55 * (0.4 + 0.6 * u), 0, 0, TAU); ctx.fill();
-        const h = (1 - u * u) * 4 * dpi * view.s, sc = 1 + (1 - u) * 1.2;
-        ctx.globalAlpha = Math.min(1, u * 3);
-        poly(q.x, q.y - h, f.shape.map(([a, b]) => [a * view.s * sc, b * view.s * sc]), f.rot + u * 3, "#5a4d40", "#2a221c");
+        ctx.globalAlpha = 0.5 * u; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(q.x + 3, q.y + 4, f.r * view.s * (0.3 + 0.7 * u), f.r * view.s * 0.6 * (0.3 + 0.7 * u), 0, 0, TAU); ctx.fill();
+        const h = (1 - u * u) * 4 * dpi * view.s, sc = 1 + (1 - u) * 1.3;
+        drawRock3D(f.g, q.x, q.y - h, f.r * view.s * sc, f.rx, f.ry, f.rz, Math.min(1, u * 3));
         if (u >= 1) {
           falling[i] = falling[falling.length - 1]; falling.pop();
-          if (rubble.length < 160) rubble.push({ x: f.x, y: f.y, shape: f.shape, rot: f.rot });
+          if (rubble.length < 160) rubble.push({ x: f.x, y: f.y, r: f.r, img: rockSprite(f.g, f.rx, f.ry, f.rz) });
           shake(2 + 2.5 * (f.r / dpi) * L);
-          for (let j = 0; j < 10; j++) { const a = rand(0, TAU), s = rand(0.3, 1) * dpi; dust.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, life: 0, ttl: rand(0.8, 1.6), sz: rand(0.4, 0.8) * dpi }); }
-          for (let j = 0; j < 8; j++) { const a = rand(0, TAU), s = rand(0.6, 1.6) * dpi; bits.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.6 * dpi, g: 3 * dpi, life: 0, ttl: rand(0.35, 0.6), sz: rand(0.03, 0.06) * dpi }); }
+          for (let j = 0; j < 12; j++) { const a = rand(0, TAU), s = rand(0.3, 1) * dpi; dust.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, life: 0, ttl: rand(0.8, 1.6), sz: rand(0.4, 0.9) * dpi }); }
+          for (let j = 0; j < 9; j++) { const a = rand(0, TAU), s = rand(0.6, 1.6) * dpi; bits.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.6 * dpi, g: 3 * dpi, life: 0, ttl: rand(0.35, 0.6), sz: rand(0.03, 0.06) * dpi, rx: rand(0, TAU), ry: rand(0, TAU), gg: Math.floor(Math.random() * 8) }); }
         }
       }
       step(dust, dt, (p, f) => { p.vx *= 0.96; p.vy *= 0.96; const q = toS(p); draw(SP.dust, q.x, q.y, p.sz * view.s * (1 + f * 1.5), (1 - f) * 0.75); });
-      ctx.globalAlpha = 1; ctx.fillStyle = "#2f2720";
-      step(bits, dt, (p) => { const q = toS(p); ctx.fillRect(q.x, q.y, Math.max(1.5, p.sz * view.s), Math.max(1.5, p.sz * view.s)); });
+      // เศษหินเล็กกระเด็น (3 มิติจิ๋ว)
+      step(bits, dt, (p, f) => { const q = toS(p); p.rx += dt * 9; p.ry += dt * 7; drawRock3D(p.gg, q.x, q.y, Math.max(1.5, p.sz * view.s), p.rx, p.ry, 0, 1 - f * 0.3); });
+      ctx.globalAlpha = 1;
     },
   };
 }

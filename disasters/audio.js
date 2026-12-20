@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive } from "./shared.js?v=1.0.0";
+import { STATE, alive } from "./shared.js?v=1.1.0";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · ปุ่มเล็กมุมขวาบน: แตะเพื่อเปิดเสียง / ปิดเสียง
 document.body.innerHTML = `<button id="b" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,18,26,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font:600 12.5px 'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;justify-content:center">🔇 แตะเพื่อเปิดเสียง</button>`;
