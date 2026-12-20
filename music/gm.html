@@ -36,38 +36,16 @@
     .msg { min-height: 18px; font-size: 12px; color: #ffcf7a; }
     .chk { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
     .chk input { width: 18px; height: 18px; accent-color: #c06bff; }
-      .keep { margin: 0 0 8px; color: #ffcf8a; }
-  #smBox { display: grid; gap: 6px; margin: 0 0 4px; }
-    .smbar { box-sizing: border-box; height: 46px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border: 1px solid #5a5376; border-radius: 23px; background: #1b1826ee; }
-    .smbar.need { background: #3a2a10; border-color: #ffb84a; animation: smpulse 1.6s infinite; cursor: pointer; }
-    @keyframes smpulse { 50% { box-shadow: 0 0 0 3px #ffb84a55; } }
-    .smic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: #2c2440; font-size: 18px; }
-    .smmid { flex: 1; min-width: 0; }
-    .smt { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .smt small { color: #a49fb8; }
-    #smTap { display: none; box-sizing: border-box; padding: 8px; border: 1px solid #ffb84a; border-radius: 12px; background: #1b1826f2; }
-    #smTap.on { display: block; }
-    #smTap p { margin: 0 0 6px; font-size: 12.5px; color: #ffe2a8; text-align: center; }
-    #smDecks { display: flex; gap: 6px; justify-content: center; }
-    .deck { position: relative; width: 160px; height: 100px; border-radius: 8px; overflow: hidden; background: #000; flex: none; }
-    .deck iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    .deck.hidden { position: fixed; left: 0; top: 0; width: 220px; height: 220px; opacity: 0.01; pointer-events: none; z-index: -1; }
   </style>
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./listen.js?v=1.6.2"></script>
-  <script type="module" src="./gm.js?v=1.6.2"></script>
+  <script type="module" src="./gm.js?v=1.7.0"></script>
 </head>
 <body>
   <header><h1>🎵 Scene Music</h1><p class="sub">GM เลือกเพลง ทุกคนในห้องได้ยินพร้อมกัน</p></header>
-  <div id="smBox">
-    <div class="smbar need" id="smBar"><span class="smic">🎵</span><div class="smmid"><div class="smt" id="smTitle">แตะเพื่อเปิดเพลงประกอบ</div></div></div>
-    <div id="smTap"><p>▶ แตะที่คลิปนี้ 1 ครั้งเพื่อเปิดเสียง YouTube</p><div id="smDecks"></div></div>
-  </div>
-  <p class="note keep">⚠️ เปิดแผงนี้ค้างไว้เพลงถึงจะเล่น · ปิดแผง = เพลงหยุด (ในเครื่องนี้)</p>
   <div id="player" class="hide">
-    <div class="panel"><b>เฉพาะ GM ที่เปลี่ยนเพลงได้</b><span class="note">GM คุมเสียงเพลงของทุกคนคนเดียว ผู้เล่นปรับเองไม่ได้ · แตะแถบเพลงด้านบน 1 ครั้งเพื่อเปิดเสียง แล้วเปิดแผงนี้ค้างไว้</span></div>
+    <div class="panel"><b>เฉพาะ GM ที่เปลี่ยนเพลงได้</b><span class="note">GM คุมเสียงเพลงของทุกคนคนเดียว (เปิด/ปิด และความดัง ที่แท็บกำลังเล่น) ผู้เล่นปรับเองไม่ได้ · ครั้งแรกทุกคนต้องแตะแถบเพลงกลางจอด้านบน 1 ครั้ง แล้วแถบจะซ่อนตัวเอง</span></div>
     <div class="sec">กำลังเล่น</div><div class="list" id="pnow"></div>
   </div>
   <div id="gm" class="hide">
@@ -89,6 +67,11 @@
         <label class="chk"><input type="checkbox" id="sOn" checked /> 🔊 เปิดเสียงเพลงให้ทุกคน</label>
         <label>ความดังของทุกคน <b id="sVolV">80</b>%</label>
         <input id="sVol" type="range" min="0" max="100" step="5" value="80" />
+      </div>
+      <div class="panel">
+        <label>แถบเพลงบนจอของคุณ: <b id="barSt">กำลังตรวจ…</b></label>
+        <div class="btns"><button class="btn" id="reBar" type="button">📻 เปิดแถบเพลงใหม่</button><button class="btn" id="reAll" type="button">📣 ให้ทุกคนเปิดแถบใหม่</button></div>
+        <span class="note">แถบเพลงโผล่กลางจอด้านบนเฉพาะตอนต้องแตะเปิดเสียง (ทุกคน รวม GM แตะ 1 ครั้ง) แตะแล้วแถบซ่อนเอง</span>
       </div>
       <p class="note">ปุ่มเพลงด่วนจะสุ่มเพลงในหมวดนั้นจากคลัง แล้วเฟดแทนเพลงเดิม ยกเว้นหมวดเสียงบรรยากาศที่จะเล่นซ้อนเพิ่มขึ้นไป</p>
     </section>
