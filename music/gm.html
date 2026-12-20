@@ -20,7 +20,7 @@
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./gm.js?v=2.0.1"></script>
+  <script type="module" src="./gm.js?v=2.0.2"></script>
 </head>
 <body>
   <header><h1>🎵 Scene Music</h1><p class="sub">GM เปิดเพลงในแท็บไหนก็ได้ ทุกคนในห้องได้ยินพร้อมกัน</p></header>
@@ -40,9 +40,8 @@
       <input id="sVol" type="range" min="0" max="100" step="5" value="80" />
     </div>
     <div class="panel">
-      <label>แถบฟังเพลงบนจอของคุณ: <b id="barSt">กำลังตรวจ…</b></label>
-      <div class="btns"><button class="btn" id="reBar" type="button">📻 เปิดแถบใหม่</button><button class="btn" id="reAll" type="button">📣 ให้ทุกคนเปิดแถบใหม่</button></div>
-      <span class="note">แถบโผล่เฉพาะตอนมีการถ่ายทอดและยังไม่ได้แตะเปิดเสียง · ใช้ปุ่มนี้ถ้าผู้เล่นบอกว่าไม่เห็นแถบ</span>
+      <div class="btns"><button class="btn" id="reAll" type="button">📣 ให้ผู้เล่นเปิดแถบฟังเพลงใหม่</button></div>
+      <span class="note">ตอนถ่ายทอด ผู้เล่นจะเห็นแถบ "แตะเพื่อเปิดเพลงประกอบ" · กดปุ่มนี้ถ้าผู้เล่นบอกว่าไม่เห็นแถบ · GM ไม่มีแถบ (ได้ยินจากแท็บตัวเอง)</span>
     </div>
   </div>
 </body>

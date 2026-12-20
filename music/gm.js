@@ -1,6 +1,6 @@
 // แผง Scene Music: GM ถ่ายทอดเสียงจากแท็บ + คุมเปิด/ปิดและความดังของทุกคน · ผู้เล่นเห็นแค่คำอธิบาย
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, emptyState } from "./shared.js?v=2.0.1";
+import { STATE, emptyState } from "./shared.js?v=2.0.2";
 
 const $ = (id) => document.getElementById(id);
 let state = emptyState();
@@ -26,23 +26,8 @@ OBR.onReady(async () => {
   OBR.room.onMetadataChange(apply);
 });
 
-// ---------- สถานะแถบเพลงบนเครื่องนี้ ----------
-{
-  const mk = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
-  const hb = mk("th.scene-music/hb"), st = mk("th.scene-music/status"), cmd = mk("th.scene-music/cmd");
-  let beat = 0, info = null, err = "";
-  if (hb) hb.onmessage = (e) => { beat = Date.now(); info = e.data; };
-  if (st) st.onmessage = (e) => { err = (e.data && e.data.err) || ""; };
-  const show = () => {
-    const el = $("barSt"); if (!el) return;
-    if (Date.now() - beat > 3000) el.textContent = err ? `❌ เปิดไม่ได้ (${err})` : "❌ ไม่พบแถบเพลง";
-    else if (info && info.locked) el.textContent = "✅ พร้อม (GM ไม่ต้องแตะ ได้ยินจากแท็บตัวเอง)";
-    else el.textContent = "✅ พร้อม";
-  };
-  setInterval(show, 1000); setTimeout(() => cmd && cmd.postMessage("status"), 300);
-  $("reBar").addEventListener("click", () => { cmd && cmd.postMessage("open"); });
-  $("reAll").addEventListener("click", () => { OBR.broadcast.sendMessage("th.scene-music/reopen", 1, { destination: "ALL" }).catch(() => { cmd && cmd.postMessage("open"); }); });
-}
+// ---------- ให้ผู้เล่นเปิดแถบใหม่ ----------
+$("reAll").addEventListener("click", () => { OBR.broadcast.sendMessage("th.scene-music/reopen", 1, { destination: "REMOTE" }).catch(() => {}); });
 
 // ---------- ถ่ายทอดเสียงจากแท็บ ----------
 // เปิดหน้าต่าง relay (หน้าปกติ นอก Owlbear จึงจับเสียงแท็บได้) แล้วเชื่อม relay ↔ background ของ GM ด้วย MessagePort

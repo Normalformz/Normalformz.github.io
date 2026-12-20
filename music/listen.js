@@ -1,7 +1,7 @@
 // แถบฟังเสียง (ทุกคน): รับเสียงสดจากแท็บของ GM ผ่าน WebRTC · โผล่เฉพาะตอนต้องแตะเปิดเสียง (เบราว์เซอร์บังคับ) แล้วซ่อนตัว
 // GM คุมเปิด/ปิดและความดังของทุกคน (state.on / state.vol) · GM เองไม่รับ (ได้ยินแท็บตัวเองอยู่แล้ว)
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState, RTC, ICE, iceDone, plainSdp } from "./shared.js?v=2.0.1";
+import { STATE, LISTEN_POP, emptyState, RTC, ICE, iceDone, plainSdp } from "./shared.js?v=2.0.2";
 
 const $ = (id) => document.getElementById(id);
 const BAR_W = 300, BAR_H = 46;
