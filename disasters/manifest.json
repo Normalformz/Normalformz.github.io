@@ -1,6 +1,6 @@
 {
   "name": "Disasters",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "manifest_version": 1,
   "author": "One Shot DnD",
   "description": "ภัยพิบัติแบบภาพและเสียง: ไฟไหม้ แผ่นดินไหว ลมแรง/พายุ น้ำท่วม ถ้ำถล่มหินตก ทั้งแผนที่หรือในโซนที่วาด ทุกคนเห็นพร้อมกัน",
@@ -8,9 +8,9 @@
   "action": {
     "title": "Disasters",
     "icon": "/disasters/icon.svg",
-    "popover": "/disasters/panel.html?v=1.6.1",
+    "popover": "/disasters/panel.html?v=1.6.2",
     "width": 340,
     "height": 520
   },
-  "background_url": "/disasters/background.html?v=1.6.1"
+  "background_url": "/disasters/background.html?v=1.6.2"
 }
