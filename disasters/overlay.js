@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.1";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -642,58 +642,73 @@ function sandSys(e) {
     },
   };
 }
-// =============== 🌋 ภูเขาไฟระเบิด ===============
-// ปล่องกลางโซน (ทั้งแผนที่ = กลางจอ): แอ่งลาวาเรืองแสงเต้น · ระเบิดเป็นระยะ (สั่นจอ + แสงวาบ) พ่นก้อนลาวาเป็นวิถีโค้งมีหางไฟ ตกแล้วกระเซ็นเป็นสะเก็ด
-// · ลำควันเถ้าดำพวยพุ่งขึ้นแล้วแผ่ตามลม · เถ้าถ่านโปรยทั่วพื้นที่ · ท้องฟ้าแดงหม่น
+// =============== 🌋 ภูเขาไฟระเบิด (เศษลาวาตกลงพื้น) ===============
+// ก้อนลาวาร้อนตกลงมาจากฟ้าทั่วพื้นที่: เงาบนพื้นโตขึ้นก่อนตก · ก้อนลาวาเรืองแสงมีหางไฟ+ควัน ตกลงเฉียงเล็กน้อย
+// กระแทก → สะเก็ดลาวากระเซ็น + แสงวาบ + สั่นจอเบา ๆ (ก้อนใหญ่) · ทิ้งแอ่งลาวาเรืองแสงที่ค่อย ๆ เย็นเป็นหินดำแล้วจางหาย
+// · เถ้าถ่านโปรย · ท้องฟ้าแดงหม่น
 function volcanoSys(e) {
-  const bombs = [], plume = [], ash = [], sparks = [];
-  let nextBlast = 0.6, flash = 0;
-  const vent = () => { if (e.zone) { const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)); return { x: b.x0 + b.w / 2, y: b.y0 + b.h / 2, r: Math.min(b.w, b.h) * 0.45 }; } const p = toW({ x: W / 2, y: H / 2 }); return { x: p.x, y: p.y, r: Math.min(W, H) * 0.45 / view.s }; };
+  const falling = [], pools = [], sparks = [], smoke = [], ash = [];
   return {
     tick(dt, now) {
-      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000, v = vent(), vs = toS(v);
-      nextBlast -= dt; flash = Math.max(0, flash - dt * 2.5);
-      if (nextBlast <= 0 && k > 0.2) {
-        nextBlast = rand(2.2, 4.5) / (0.6 + 0.4 * L); flash = 1; shake(3 + 3 * L);
-        for (let i = 0; i < 6 + 6 * L; i++) { const a = rand(0, TAU), dist = rand(0.25, 1) * v.r; bombs.push({ x0: v.x, y0: v.y, x1: v.x + Math.cos(a) * dist, y1: v.y + Math.sin(a) * dist * 0.8, life: 0, ttl: rand(0.9, 1.7), h: rand(2, 4.5) * dpi, sz: rand(0.12, 0.3) * dpi, tr: [] }); }
-        for (let i = 0; i < 14; i++) plume.push({ x: v.x + rand(-0.3, 0.3) * dpi, y: v.y, vy: -rand(1.2, 2.4) * dpi, vx: rand(-0.3, 0.3) * dpi, life: 0, ttl: rand(3, 5), sz: rand(0.8, 1.6) * dpi });
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
+      // ก้อนลาวาใหม่
+      for (let n = (0.8 + 1.1 * L) * k * dt; n > 0; n--) {
+        if (Math.random() > n) break;
+        const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) });
+        if (p) falling.push({ x: p.x, y: p.y, life: 0, ttl: rand(1.1, 1.8), r: rand(0.12, 0.3 + 0.08 * L) * dpi, h: rand(5, 8) * dpi, dx: rand(-1.2, 1.2) * dpi, tr: [] });
       }
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
-      // ท้องฟ้าแดงหม่น + แสงวาบตอนระเบิด
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = (0.12 + 0.06 * L) * k; ctx.fillStyle = "#2a0e06"; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "lighter";
-      const gr = c * (2.2 + L) * (1 + 0.5 * flash) * (0.92 + 0.08 * Math.sin(t * 5));
-      draw(SP.glowO, vs.x, vs.y, gr * 2.2, (0.55 + 0.4 * flash) * k);
-      // แอ่งลาวา
-      draw(SP.flame, vs.x, vs.y, c * (1.1 + 0.15 * Math.sin(t * 3.1)), 0.9 * k);
-      for (let i = 0; i < 4; i++) draw(SP.flameRed, vs.x + Math.sin(t * 1.7 + i * 2) * c * 0.35, vs.y + Math.cos(t * 1.3 + i) * c * 0.2, c * 0.8, 0.6 * k);
-      ctx.globalCompositeOperation = "source-over";
-      // ลำควันเถ้า (ต่อเนื่อง + ตอนระเบิด)
-      for (let n = (3 + 2 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; plume.push({ x: v.x + rand(-0.25, 0.25) * dpi, y: v.y, vy: -rand(0.6, 1.2) * dpi, vx: rand(-0.15, 0.15) * dpi, life: 0, ttl: rand(4, 6), sz: rand(0.6, 1.1) * dpi }); }
-      step(plume, dt, (p, f) => { p.x += (p.vx + 0.35 * dpi * f) * dt; p.y += p.vy * dt * (1 - f * 0.6); const q = toS(p); draw(SP.smoke, q.x, q.y, p.sz * view.s * (1 + f * 3), Math.sin(Math.PI * Math.min(1, f * 1.4)) * 0.85 * k); });
-      // ก้อนลาวาพุ่ง (วิถีโค้ง: ความสูงแสดงเป็นการยกขึ้นบนจอ)
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = bombs.length - 1; i >= 0; i--) {
-        const b = bombs[i]; b.life += dt; const u = Math.min(1, b.life / b.ttl);
-        const x = b.x0 + (b.x1 - b.x0) * u, y = b.y0 + (b.y1 - b.y0) * u, z = 4 * b.h * u * (1 - u);
-        const q = toS({ x, y }); const sy = q.y - z * view.s;
-        b.tr.push({ x: q.x, y: sy }); if (b.tr.length > 10) b.tr.shift();
-        b.tr.forEach((p, j) => draw(SP.flame, p.x, p.y, b.sz * view.s * (0.4 + j / 14), (j / b.tr.length) * 0.55 * k));
-        draw(SP.ember, q.x, sy, b.sz * view.s * 2.2, k);
-        if (u >= 1) { bombs.splice(i, 1); for (let j = 0; j < 8; j++) { const a = rand(0, TAU), s = rand(0.4, 1.2) * dpi; sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, life: 0, ttl: rand(0.4, 0.9), sz: rand(0.05, 0.1) * dpi }); } ash.push({ x, y, life: 0, ttl: 2.5, sz: b.sz * 2.5, pool: 1 }); }
+      ctx.globalAlpha = (0.1 + 0.06 * L) * k; ctx.fillStyle = "#2a0e06"; ctx.fillRect(0, 0, W, H);
+      // แอ่งลาวาที่ตกแล้ว: ร้อนส้ม → แดงคล้ำ → หินดำ → จาง
+      for (let i = pools.length - 1; i >= 0; i--) {
+        const p = pools[i]; p.life += dt; const f = p.life / p.ttl; if (f >= 1) { pools.splice(i, 1); continue; }
+        const q = toS(p), r = p.r * view.s, cool = Math.min(1, f * 1.6), fade = f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.75 * fade * k; ctx.fillStyle = "#1c1410";
+        ctx.beginPath(); for (let j = 0; j < 9; j++) { const a = (j / 9) * TAU, rr = r * (0.75 + 0.35 * p.sh[j]); j ? ctx.lineTo(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr * 0.7) : ctx.moveTo(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr * 0.7); } ctx.closePath(); ctx.fill();
+        ctx.globalCompositeOperation = "lighter";
+        const hot = (1 - cool) * fade * k;
+        if (hot > 0.01) { draw(SP.flame, q.x, q.y, r * 1.6, hot * (0.85 + 0.15 * Math.sin(t * 6 + p.ph))); draw(SP.glowO, q.x, q.y, r * 4, hot * 0.6); }
+        else if (cool < 1.01 && fade > 0) draw(SP.flameRed, q.x, q.y, r * 1.1, (0.35 * (1 - (f - 0.6) / 0.4)) * fade * k);   // ขอบยังแดงระอุ
+        if (Math.random() < hot * dt * 3) smoke.push({ x: p.x + rand(-0.5, 0.5) * p.r, y: p.y, life: 0, ttl: rand(1.5, 2.5), sz: rand(0.3, 0.6) * dpi });
       }
-      step(sparks, dt, (p, f) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; const q = toS(p); draw(SP.ember, q.x, q.y, p.sz * view.s * 2, (1 - f) * k); });
-      // จุดลาวาที่ตกค้าง (เรืองแล้วดับ)
-      for (let i = ash.length - 1; i >= 0; i--) { const p = ash[i]; if (!p.pool) continue; p.life += dt; if (p.life > p.ttl) { ash.splice(i, 1); continue; } const q = toS(p); draw(SP.flameRed, q.x, q.y, p.sz * view.s, (1 - p.life / p.ttl) * 0.7 * k); }
+      // ควันจากแอ่ง/หางก้อน
       ctx.globalCompositeOperation = "source-over";
+      step(smoke, dt, (p, f) => { p.y -= 0.6 * dpi * dt; p.x += 0.15 * dpi * dt; const q = toS(p); draw(SP.smoke, q.x, q.y, p.sz * view.s * (1 + f * 2), Math.sin(Math.PI * f) * 0.6 * k); });
+      // ก้อนที่กำลังตก
+      for (let i = falling.length - 1; i >= 0; i--) {
+        const b = falling[i]; b.life += dt; const u = Math.min(1, b.life / b.ttl), q = toS(b);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.45 * u * k; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(q.x, q.y, b.r * view.s * (0.4 + 0.8 * u), b.r * view.s * 0.55 * (0.4 + 0.8 * u), 0, 0, TAU); ctx.fill();
+        const z = (1 - u * u) * b.h * view.s, ox = (1 - u) * b.dx * view.s, x = q.x - ox, y = q.y - z;
+        b.tr.push({ x, y }); if (b.tr.length > 12) b.tr.shift();
+        if (Math.random() < dt * 8) smoke.push({ x: (x - view.x) / view.s, y: (y - view.y) / view.s, life: 0, ttl: 1.2, sz: b.r * 1.6 });
+        ctx.globalCompositeOperation = "lighter";
+        b.tr.forEach((p, j) => draw(SP.flame, p.x, p.y, b.r * view.s * (0.6 + j / 10), (j / b.tr.length) * 0.5 * k));
+        draw(SP.glowO, x, y, b.r * view.s * 5, 0.35 * k);
+        // ตัวก้อน: แกนหินดำมีรอยแตกเรือง
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = k;
+        const rr = b.r * view.s; ctx.fillStyle = "#3a1608"; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = "lighter"; draw(SP.flame, x, y, rr * 1.9, 0.9 * k); draw(SP.ember, x - rr * 0.25, y - rr * 0.25, rr * 1.2, k);
+        if (u >= 1) {
+          falling.splice(i, 1);
+          if (b.r > 0.25 * dpi) shake(1.5 + 2 * (b.r / dpi) * L);
+          for (let j = 0; j < 10 + 4 * L; j++) { const a = rand(0, TAU), s = rand(0.6, 1.8) * dpi; sparks.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6 - 0.8 * dpi, g: 3 * dpi, life: 0, ttl: rand(0.45, 0.9), sz: rand(0.04, 0.09) * dpi }); }
+          pools.push({ x: b.x, y: b.y, r: b.r * rand(1.6, 2.3), life: 0, ttl: rand(9, 14), ph: rand(0, TAU), sh: Array.from({ length: 9 }, () => Math.random()) });
+          if (pools.length > 140) pools.shift();
+          sparks.push({ x: b.x, y: b.y, vx: 0, vy: 0, g: 0, life: 0, ttl: 0.25, sz: b.r * 5, flash: 1 });
+        }
+      }
+      ctx.globalCompositeOperation = "lighter";
+      step(sparks, dt, (p, f) => { if (p.flash) { const q = toS(p); draw(SP.glowO, q.x, q.y, p.sz * view.s, (1 - f) * k); return; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; const q = toS(p); draw(SP.ember, q.x, q.y, p.sz * view.s * 2.2, (1 - f) * k); });
       // เถ้าถ่านโปรย
-      for (let n = (20 + 25 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) ash.push({ x: p.x, y: p.y - 1.5 * dpi, life: 0, ttl: rand(2, 4), sz: rand(0.03, 0.07) * dpi, ph: rand(0, TAU), hot: Math.random() < 0.25 }); }
-      for (let i = ash.length - 1; i >= 0; i--) { const p = ash[i]; if (p.pool) continue; p.life += dt; if (p.life > p.ttl) { ash[i] = ash[ash.length - 1]; ash.pop(); continue; } p.y += 0.5 * dpi * dt; p.x += Math.sin(t * 1.5 + p.ph) * 0.2 * dpi * dt; const q = toS(p), f = p.life / p.ttl;
+      ctx.globalCompositeOperation = "source-over";
+      for (let n = (15 + 20 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) ash.push({ x: p.x, y: p.y - 1.5 * dpi, life: 0, ttl: rand(2, 4), sz: rand(0.03, 0.07) * dpi, ph: rand(0, TAU), hot: Math.random() < 0.25 }); }
+      step(ash, dt, (p, f) => { p.y += 0.5 * dpi * dt; p.x += Math.sin(t * 1.5 + p.ph) * 0.2 * dpi * dt; const q = toS(p);
         if (p.hot) { ctx.globalCompositeOperation = "lighter"; draw(SP.ember, q.x, q.y, p.sz * view.s * 3, Math.sin(Math.PI * f) * k); ctx.globalCompositeOperation = "source-over"; }
-        else { ctx.globalAlpha = Math.sin(Math.PI * f) * 0.7 * k; ctx.fillStyle = "#2b2622"; ctx.fillRect(q.x, q.y, Math.max(1.5, p.sz * view.s), Math.max(1.5, p.sz * view.s)); } }
-      if (flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = flash * 0.25 * k; ctx.fillStyle = "#ff7a2a"; ctx.fillRect(0, 0, W, H); }
+        else { ctx.globalAlpha = Math.sin(Math.PI * f) * 0.7 * k; ctx.fillStyle = "#2b2622"; ctx.fillRect(q.x, q.y, Math.max(1.5, p.sz * view.s), Math.max(1.5, p.sz * view.s)); } });
       ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     },
   };

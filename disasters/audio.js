@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.0";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.1";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -70,11 +70,10 @@ function make(e) {
     every(() => { const o = ac.createOscillator(), gg = gain(0), t = ac.currentTime; o.type = "triangle"; o.frequency.setValueAtTime(160 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(70, t + 2.4); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.12 * L, t + 0.6); gg.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 2.7); }, 6000, 12000); // เสียงครวญ
     out.gain.value = 0.16 + 0.06 * L;
   } else if (e.type === "volcano") {
-    const s = add(src()), lp = add(filt("lowpass", 110, 0.8)), g = add(gain(1.2)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.4, 0.4));        // ครืนลึก
-    const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.25)); h.connect(bp); bp.connect(hg); hg.connect(out);                                   // ลาวาฉ่า
-    every(() => { thump(0.6 + 0.2 * L); burst("lowpass", 90, 2.2, 1.2 * L); burst("bandpass", 600, 0.6, 0.5); }, 2500, 4500);                                          // ระเบิด
-    every(() => burst("highpass", 2500 + Math.random() * 2500, 0.04, 0.2 * L), 80, 300);                                                                                // ปะทุเปรี๊ยะ
-    out.gain.value = 0.3 + 0.1 * L;
+    const s = add(src()), lp = add(filt("lowpass", 120, 0.8)), g = add(gain(0.9)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.3, 0.3));          // ครืนต่ำ
+    const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.22)); h.connect(bp); bp.connect(hg); hg.connect(out);                                 // ลาวาฉ่า
+    every(() => { thump(0.3 + 0.15 * L); burst("bandpass", 900 + Math.random() * 900, 0.5, 0.35 * L, 1.2); burst("highpass", 3000, 0.25, 0.2 * L); }, 600 / L, 1800 / L); // ก้อนลาวากระแทก + ฉ่า
+    out.gain.value = 0.28 + 0.08 * L;
   } else if (e.type === "rocks") {
     const s = add(src()), lp = add(filt("lowpass", 160)), g = add(gain(0.6)); s.connect(lp); lp.connect(g); g.connect(out);
     every(() => { thump(0.4 + 0.2 * L); burst("bandpass", 700 + Math.random() * 1500, 0.35, 0.35 * L, 1.5); }, 500 / L, 1600 / L);
