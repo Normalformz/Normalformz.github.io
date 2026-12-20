@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.7.1";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.7.2";
 
 const $ = (id) => document.getElementById(id);
 const BAR_H = 46, TAP_H = 136, BAR_W = 300;
@@ -44,7 +44,7 @@ function initDecks() {
           else if (e.data === S.PAUSED || e.data === S.CUED || e.data === -1) { d.playing = false; }
           if (e.data === S.ENDED && d.owner && d.owner.t.loop !== false && !d.owner.t.src.list) { d.yt.seekTo(0, true); d.yt.playVideo(); }
         },
-        onError: (e) => { if (d.owner) { d.owner.err = e.data === 101 || e.data === 150 ? "เจ้าของคลิปไม่อนุญาตให้ฝัง" : e.data === 100 ? "ไม่พบคลิป" : "เล่นคลิปนี้ไม่ได้"; render(); } },
+        onError: (e) => { if (d.owner) { d.owner.err = e.data === 101 || e.data === 150 || e.data === 153 ? "คลิปนี้ห้ามเล่นนอก YouTube · ลองคลิปอื่น" : e.data === 100 ? "ไม่พบคลิป" : "เล่นคลิปนี้ไม่ได้"; render(); } },
       },
     });
   }))));
