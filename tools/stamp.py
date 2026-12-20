@@ -9,6 +9,7 @@ if "action" in m and "popover" in m["action"]: m["action"]["popover"] = q(m["act
 for f in d.glob("*.html"):
     t = f.read_text()
     t = re.sub(r'(<script type="module" src="\./[\w-]+\.js)(\?v=[0-9.]+)?"', lambda mm: f'{mm.group(1)}?v={v}"', t)
+    t = re.sub(r'(src="\./[\w-]+\.html\?embed=1)(&v=[0-9.]+)?"', lambda mm: f'{mm.group(1)}&v={v}"', t)
     f.write_text(t)
 for f in d.glob("*.js"):
     t = f.read_text()

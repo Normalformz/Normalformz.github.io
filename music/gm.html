@@ -36,16 +36,20 @@
     .msg { min-height: 18px; font-size: 12px; color: #ffcf7a; }
     .chk { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
     .chk input { width: 18px; height: 18px; accent-color: #c06bff; }
+    #lf { display: block; width: 100%; height: 46px; border: 0; background: transparent; margin: 0 0 4px; }
+    .keep { margin: 0 0 8px; color: #ffcf8a; }
   </style>
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./gm.js?v=1.5.0"></script>
+  <script type="module" src="./gm.js?v=1.6.0"></script>
 </head>
 <body>
   <header><h1>🎵 Scene Music</h1><p class="sub">GM เลือกเพลง ทุกคนในห้องได้ยินพร้อมกัน</p></header>
+  <iframe id="lf" src="./listen.html?embed=1&v=1.6.0" allow="autoplay; encrypted-media" title="ตัวเล่นเพลง"></iframe>
+  <p class="note keep">⚠️ เปิดแผงนี้ค้างไว้เพลงถึงจะเล่น · ปิดแผง = เพลงหยุด (ในเครื่องนี้)</p>
   <div id="player" class="hide">
-    <div class="panel"><b>เฉพาะ GM ที่เปลี่ยนเพลงได้</b><span class="note">GM คุมเสียงเพลงของทุกคนคนเดียว (เปิด/ปิด และความดัง ที่แท็บกำลังเล่น) ผู้เล่นปรับเองไม่ได้ · ครั้งแรกทุกคนต้องแตะแถบเพลงกลางจอด้านบน 1 ครั้ง แล้วแถบจะซ่อนตัวเอง</span></div>
+    <div class="panel"><b>เฉพาะ GM ที่เปลี่ยนเพลงได้</b><span class="note">GM คุมเสียงเพลงของทุกคนคนเดียว ผู้เล่นปรับเองไม่ได้ · แตะแถบเพลงด้านบน 1 ครั้งเพื่อเปิดเสียง แล้วเปิดแผงนี้ค้างไว้</span></div>
     <div class="sec">กำลังเล่น</div><div class="list" id="pnow"></div>
   </div>
   <div id="gm" class="hide">
@@ -67,11 +71,6 @@
         <label class="chk"><input type="checkbox" id="sOn" checked /> 🔊 เปิดเสียงเพลงให้ทุกคน</label>
         <label>ความดังของทุกคน <b id="sVolV">80</b>%</label>
         <input id="sVol" type="range" min="0" max="100" step="5" value="80" />
-      </div>
-      <div class="panel">
-        <label>แถบเพลงบนจอของคุณ: <b id="barSt">กำลังตรวจ…</b></label>
-        <div class="btns"><button class="btn" id="reBar" type="button">📻 เปิดแถบเพลงใหม่</button><button class="btn" id="reAll" type="button">📣 ให้ทุกคนเปิดแถบใหม่</button></div>
-        <span class="note">แถบเพลงโผล่กลางจอด้านบนเฉพาะตอนต้องแตะเปิดเสียง (ทุกคน รวม GM แตะ 1 ครั้ง) แตะแล้วแถบซ่อนเอง</span>
       </div>
       <p class="note">ปุ่มเพลงด่วนจะสุ่มเพลงในหมวดนั้นจากคลัง แล้วเฟดแทนเพลงเดิม ยกเว้นหมวดเสียงบรรยากาศที่จะเล่นซ้อนเพิ่มขึ้นไป</p>
     </section>
