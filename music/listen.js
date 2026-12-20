@@ -2,14 +2,12 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.4.0";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.5.0";
 
 const $ = (id) => document.getElementById(id);
-const VOL_KEY = "th.scene-music/vol", MUTE_KEY = "th.scene-music/mute";
 const BAR_H = 46, TAP_H = 136, BAR_W = 300;
-let unlocked = false, muted = false, master = 0.7, state = emptyState(), obrReady = false;
-try { master = +(localStorage.getItem(VOL_KEY) ?? 70) / 100; muted = localStorage.getItem(MUTE_KEY) === "1"; } catch { /* ignore */ }
-$("vol").value = Math.round(master * 100);
+// GM คุมเสียงของทุกคนคนเดียว: state.on (เปิด/ปิด) และ state.vol (0–1) · ผู้เล่นปรับเองไม่ได้
+let unlocked = false, muted = false, master = 0.8, state = emptyState(), obrReady = false;
 const pos = (t) => Math.max(0, (Date.now() - (t.startedAt || Date.now())) / 1000);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -135,56 +133,55 @@ setInterval(() => {
 }, 50);
 
 // ---------- หน้าตา ----------
-let shownTap = false;
+// แถบแสดงเฉพาะตอนต้องให้ผู้เล่นทำอะไร (แตะเปิดเสียง / แตะคลิป / มีปัญหา) นอกนั้นย่อเหลือ 1×1 ซ่อนไว้
+let shownSize = "";
 function layout() {
   const need = decks.filter((d) => d.needTap && d.owner);
   decks.forEach((d) => d.box.classList.toggle("hidden", !need.includes(d)));
   const on = need.length > 0;
   $("tap").classList.toggle("on", on);
-  if (on !== shownTap && obrReady) {
-    shownTap = on;
-    OBR.popover.setHeight(LISTEN_POP, on ? BAR_H + TAP_H : BAR_H).catch(() => {});
-    OBR.popover.setWidth(LISTEN_POP, on ? Math.max(BAR_W, need.length * 156 + 18) : BAR_W).catch(() => {});
-  }
+  const err = [...players.values()].some((p) => p.err && !p.leaving);
+  const show = !unlocked || on || (err && !muted);
+  document.body.classList.toggle("off", !show);
+  const w = !show ? 1 : on ? Math.max(BAR_W, need.length * 156 + 18) : BAR_W, h = !show ? 1 : on ? BAR_H + TAP_H : BAR_H;
+  const key = w + "x" + h;
+  if (key !== shownSize && obrReady) { shownSize = key; OBR.popover.setHeight(LISTEN_POP, h).catch(() => {}); OBR.popover.setWidth(LISTEN_POP, w).catch(() => {}); }
   render();
 }
 function render() {
   $("bar").classList.toggle("need", !unlocked);
-  $("btn").textContent = !unlocked ? "🎵" : muted ? "🔇" : "🔊";
   const err = [...players.values()].find((p) => p.err && !p.leaving);
-  const live = state.tracks;
   $("title").innerHTML = !unlocked ? "แตะเพื่อเปิดเพลงประกอบ"
     : err ? `⚠️ ${esc(err.t.title || "")} <small>${err.err}</small>`
     : decks.some((d) => d.needTap && d.owner) ? "แตะที่คลิป YouTube ด้านล่าง"
-    : live.length ? live.map((t) => esc(t.title || "เพลง")).join(" · ") + (muted ? " <small>(ปิดเสียง)</small>" : "")
-    : "<small>ยังไม่มีเพลง</small>";
+    : "เปิดเสียงแล้ว";
 }
 
 function unlock() {
   if (unlocked) return;
   unlocked = true;
-  for (const p of players.values()) p.play();
-  render();
+  if (!muted) for (const p of players.values()) p.play();
+  layout();
 }
 $("bar").addEventListener("click", (e) => { if (!unlocked) { unlock(); e.stopPropagation(); } });
-$("btn").addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (!unlocked) return unlock();
-  muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch { /* ignore */ }
-  for (const p of players.values()) { if (!muted) p.play(); else if (p.deck && p.deck.owner === p) setTimeout(() => muted && p.deck.yt.pauseVideo(), (state.fade || 2.5) * 1000); }
-  if (muted) decks.forEach((d) => (d.needTap = false)), layout();
-  render();
-});
-$("vol").addEventListener("click", (e) => e.stopPropagation());
-$("vol").addEventListener("input", () => { master = $("vol").value / 100; try { localStorage.setItem(VOL_KEY, $("vol").value); } catch { /* ignore */ } if (!unlocked) unlock(); });
+// GM เปิด/ปิดเสียงของทุกคน
+function applyMaster() {
+  const was = muted;
+  muted = state.on === false;
+  master = Math.min(1, Math.max(0, state.vol ?? 0.8));
+  if (was === muted) return;
+  if (!muted) { if (unlocked) for (const p of players.values()) p.play(); }
+  else { for (const p of players.values()) if (p.deck && p.deck.owner === p) setTimeout(() => muted && p.deck.yt.pauseVideo(), (state.fade || 2.5) * 1000); decks.forEach((d) => (d.needTap = false)); }
+  layout();
+}
 
 // บอก background ว่าแถบเพลงยังเปิดอยู่ (ถ้าเงียบไป background จะเปิดใหม่ให้)
 const hb = (() => { try { return new BroadcastChannel("th.scene-music/hb"); } catch { return null; } })();
 setInterval(() => { try { hb && hb.postMessage({ locked: !unlocked, tap: decks.some((d) => d.needTap && d.owner), playing: state.tracks.length }); } catch { /* ignore */ } }, 1000);
 OBR.onReady(async () => {
   obrReady = true;
-  const apply = (m) => { state = m[STATE] || emptyState(); sync(); };
+  const apply = (m) => { state = m[STATE] || emptyState(); applyMaster(); sync(); layout(); };
   apply(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(apply);
 });
-render();
+layout();

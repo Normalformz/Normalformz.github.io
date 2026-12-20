@@ -12,8 +12,10 @@
     .bar.need { background: #3a2a10; border-color: #ffb84a; animation: pulse 1.6s infinite; cursor: pointer; }
     @keyframes pulse { 50% { box-shadow: 0 0 0 3px #ffb84a55; } }
     button { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #5a5376; background: #2c2440; color: inherit; font-size: 18px; cursor: pointer; }
+    .ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: #2c2440; font-size: 18px; }
+    body.off { visibility: hidden; }
     .mid { flex: 1; min-width: 0; display: grid; gap: 0; }
-    .t { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .t small { color: #a49fb8; }
     input[type=range] { width: 100%; margin: 0; accent-color: #c06bff; height: 14px; }
     /* ตัวเล่น YouTube: ปกติซ่อนไว้ด้านหลัง · ถ้าเบราว์เซอร์บล็อกเสียง จะโชว์ให้แตะที่คลิปโดยตรง */
@@ -29,14 +31,13 @@
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./listen.js?v=1.4.0"></script>
+  <script type="module" src="./listen.js?v=1.5.0"></script>
 </head>
 <body>
   <div class="bar need" id="bar">
-    <button id="btn" type="button" title="เปิด/ปิดเพลง">🎵</button>
+    <span class="ic">🎵</span>
     <div class="mid">
       <div class="t" id="title">แตะเพื่อเปิดเพลงประกอบ</div>
-      <input id="vol" type="range" min="0" max="100" value="70" title="ระดับเสียงของฉัน" />
     </div>
   </div>
   <div id="tap"><p>▶ แตะที่คลิปนี้ 1 ครั้งเพื่อเปิดเสียง YouTube</p><div id="decks"></div></div>

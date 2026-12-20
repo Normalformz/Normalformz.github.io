@@ -1,6 +1,6 @@
 // หน้าต่างควบคุมของ GM: คลังเพลง ปุ่มเพลงด่วน เพลงที่กำลังเล่น และเพลย์ลิสต์ประจำซีน
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.4.0";
+import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.5.0";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -57,9 +57,13 @@ function renderNow() {
     row.querySelector("[data-act=vol]").addEventListener("change", (e) => setState((st) => { const x = st.tracks.find((y) => y.key === key); if (x) x.vol = e.target.value / 100; }));
   });
   $("fade").value = state.fade || 2.5; $("fadeV").textContent = state.fade || 2.5;
+  $("sOn").checked = state.on !== false; if (document.activeElement !== $("sVol")) { const v = Math.round((state.vol ?? 0.8) * 100); $("sVol").value = v; $("sVolV").textContent = v; }
 }
 $("fade").addEventListener("input", () => ($("fadeV").textContent = $("fade").value));
 $("fade").addEventListener("change", () => setState((st) => { st.fade = +$("fade").value; }));
+$("sOn").addEventListener("change", () => setState((st) => { st.on = $("sOn").checked; }));
+$("sVol").addEventListener("input", () => ($("sVolV").textContent = $("sVol").value));
+$("sVol").addEventListener("change", () => setState((st) => { st.vol = $("sVol").value / 100; }));
 $("stopAll").addEventListener("click", () => setState((st) => { st.tracks = []; }));
 
 // ---------- คลังเพลง ----------
