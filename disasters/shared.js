@@ -18,7 +18,7 @@ export const TYPES = {
   cloud: { name: "เมฆ",         icon: "☁️", dur: 0 },
   sand:  { name: "พายุทราย",    icon: "🏜️", dur: 0 },
   fog:   { name: "หมอก",        icon: "🌫️", dur: 0 },
-  miasma:{ name: "ไอชั่วร้าย",    icon: "☠️", dur: 0 },
+  miasma:{ name: "ไอสีม่วง",     icon: "🟣", dur: 0 },
   volcano:{ name: "ภูเขาไฟระเบิด", icon: "🌋", dur: 0 },
 };
 export const uid = () => Math.random().toString(36).slice(2, 10);

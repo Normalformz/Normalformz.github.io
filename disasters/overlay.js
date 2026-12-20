@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.3";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.6.4";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -30,6 +30,7 @@ const SP = {
   sand: sprite([[0, "rgba(214,170,105,0.75)"], [0.55, "rgba(196,150,90,0.35)"], [1, "rgba(180,135,80,0)"]], 128),
   vapor: sprite([[0, "rgba(255,255,255,0.5)"], [0.35, "rgba(255,255,255,0.3)"], [0.7, "rgba(255,255,255,0.09)"], [1, "rgba(255,255,255,0)"]], 128),
   fog: sprite([[0, "rgba(222,228,234,0.42)"], [0.5, "rgba(214,220,228,0.22)"], [1, "rgba(210,216,224,0)"]], 128),
+  purp: sprite([[0, "rgba(176,110,230,0.5)"], [0.5, "rgba(150,90,210,0.24)"], [1, "rgba(130,70,190,0)"]], 128),
   mias: sprite([[0, "rgba(70,24,92,0.55)"], [0.5, "rgba(48,16,64,0.28)"], [1, "rgba(30,8,40,0)"]], 128),
   miasG: sprite([[0, "rgba(170,255,120,0.75)"], [0.4, "rgba(110,220,90,0.35)"], [1, "rgba(60,160,60,0)"]], 64),
   miasP: sprite([[0, "rgba(220,140,255,0.6)"], [0.45, "rgba(150,70,210,0.28)"], [1, "rgba(90,30,140,0)"]], 64),
@@ -108,6 +109,62 @@ function step(arr, dt, fn) {
     fn(p, p.life / p.ttl);
   }
   if (arr.length > 2500) arr.splice(0, arr.length - 2500);
+}
+// =============== 🏜️ พายุทราย ===============
+// ม่านทรายสีส้มน้ำตาลกลืนทัศนวิสัย เป็นระลอกลมกระโชก · กลุ่มฝุ่นทรายม้วนตัวพัดผ่าน 2 ระยะ (ใกล้เร็วใหญ่/ไกลช้า)
+// เส้นทรายวิ่งตามลม · เม็ดทรายกระดอนเรี่ยพื้น · ทิศจาก e.dir (เปลี่ยนสดได้)
+function sandSys(e) {
+  const walls = [], streaks = [], grains = [];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s, t = now / 1000;
+      const gust = 0.75 + 0.25 * Math.sin(t * 0.9) + 0.15 * Math.sin(t * 2.7 + 1);
+      const wind = (1.6 + 1.1 * L) * c * gust;
+      ctx.save();
+      if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      // ม่านทราย (ไล่ระดับตามทิศลม: ฝั่งต้นลมทึบกว่า)
+      ctx.globalCompositeOperation = "source-over";
+      const g = ctx.createLinearGradient(W / 2 - ca * W * 0.6, H / 2 - sa * H * 0.6, W / 2 + ca * W * 0.6, H / 2 + sa * H * 0.6);
+      const base = (0.16 + 0.12 * L) * k * gust;
+      g.addColorStop(0, `rgba(196,140,72,${base * 1.35})`); g.addColorStop(1, `rgba(176,122,62,${base * 0.8})`);
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // กลุ่มฝุ่นทรายม้วนตัว
+      for (let n = (3 + 3 * L) * k * dt; n > 0; n--) {
+        if (Math.random() > n) break;
+        const d = Math.random() < 0.5 ? rand(0.4, 0.65) : rand(0.8, 1);
+        const along = Math.max(W, H) * 0.7, perp = rand(-Math.max(W, H) * 0.7, Math.max(W, H) * 0.7);
+        walls.push({ x: W / 2 - ca * along - sa * perp, y: H / 2 - sa * along + ca * perp, d, life: 0, ttl: rand(3, 5), sz: rand(220, 420) * (0.6 + 0.6 * d), rot: rand(0, TAU), vr: rand(-0.6, 0.6) });
+      }
+      for (const w of walls.sort((p, q) => p.d - q.d)) {
+        w.life += dt; w.x += ca * wind * w.d * dt; w.y += sa * wind * w.d * dt; w.rot += w.vr * dt;
+        const f = w.life / w.ttl;
+        draw(SP.sand, w.x, w.y, w.sz, Math.sin(Math.PI * Math.min(1, f)) * (0.35 + 0.35 * w.d) * k, w.rot);
+      }
+      for (let i = walls.length - 1; i >= 0; i--) if (walls[i].life > walls[i].ttl) walls.splice(i, 1);
+      // เส้นทรายวิ่ง
+      for (let n = (60 + 90 * L) * k * dt * gust; n > 0; n--) {
+        if (Math.random() > n) break;
+        streaks.push({ x: rand(-W * 0.2, W * 1.2), y: rand(-H * 0.2, H * 1.2), d: rand(0.35, 1), life: 0, ttl: rand(0.25, 0.6), len: rand(30, 90) });
+      }
+      ctx.lineCap = "round";
+      for (let i = streaks.length - 1; i >= 0; i--) {
+        const p = streaks[i]; p.life += dt; if (p.life > p.ttl) { streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; }
+        const v = wind * 2.2 * p.d; p.x += ca * v * dt; p.y += sa * v * dt;
+        ctx.globalAlpha = Math.sin(Math.PI * p.life / p.ttl) * (0.25 + 0.45 * p.d) * k; ctx.strokeStyle = p.d > 0.7 ? "#f0d3a0" : "#caa06a"; ctx.lineWidth = 0.6 + 1.4 * p.d;
+        const l = p.len * p.d; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - ca * l, p.y - sa * l); ctx.stroke();
+      }
+      // เม็ดทรายกระดอนเรี่ยพื้น (มีเงา)
+      for (let n = (40 + 40 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; grains.push({ x: rand(-50, W + 50), y: rand(0, H), z: 0, vz: rand(0.5, 1.4), life: 0, ttl: rand(0.5, 1.1), d: rand(0.5, 1) }); }
+      ctx.fillStyle = "#e3bd82";
+      for (let i = grains.length - 1; i >= 0; i--) {
+        const p = grains[i]; p.life += dt; if (p.life > p.ttl) { grains[i] = grains[grains.length - 1]; grains.pop(); continue; }
+        p.x += ca * wind * 1.5 * p.d * dt; p.y += sa * wind * 1.5 * p.d * dt; p.z += p.vz * dt; p.vz -= 4 * dt; if (p.z < 0) { p.z = 0; p.vz = Math.abs(p.vz) * 0.5; }
+        const sz = 1 + 1.6 * p.d;
+        ctx.globalAlpha = 0.6 * k; ctx.fillRect(p.x, p.y - p.z * 0.55 * c * 0.5, sz, sz);
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
 }
 // =============== 🌋 แผ่นดินไหว (พื้นสั่นอย่างเดียว ไม่มีรอยร้าว) ===============
 function quakeSys(e) {
@@ -568,102 +625,27 @@ function fogSys(e) {
     },
   };
 }
-// =============== ☠️ ไอชั่วร้าย ===============
-// หมอกม่วงดำคืบคลานเรี่ยพื้น เต้นเป็นจังหวะ + เส้นควันเขียวเรืองแสงม้วนตัวลอยขึ้น + ประกายม่วง · ทั้งแผนที่มีขอบจอมืดเหมือนพลังมืดบีบเข้ามา
+// =============== 🟣 ไอสีม่วง ===============
+// ไอหมอกสีม่วงนุ่ม ๆ ลอยเอื่อยเรี่ยพื้น หายใจเข้าออกช้า ๆ + ละอองม่วงจาง ๆ ลอยขึ้นเล็กน้อย (ไม่มืด ไม่มีขอบจอดำ)
 function miasmaSys(e) {
-  const R = rng(e.seed + 13), blobs = [], wisps = [];
+  const R = rng(e.seed + 13), blobs = [], motes = [];
   return {
     tick(dt, now) {
       const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
-      const pulse = 0.8 + 0.2 * Math.sin(t * 1.3) + 0.08 * Math.sin(t * 3.7);
-      while (blobs.length < 10 + 6 * L) blobs.push({ x: R() * W, y: R() * H, w: 3 + R() * 5, h: 1.6 + R() * 2.4, ph: R() * TAU, vx: (R() - 0.5) * 0.3, vy: (R() - 0.5) * 0.2, r: (R() - 0.5) * 0.8 });
+      while (blobs.length < 8 + 6 * L) blobs.push({ x: R() * W, y: R() * H, w: 3 + R() * 5, h: 1.6 + R() * 2.4, ph: R() * TAU, vx: (R() - 0.5) * 0.25, vy: (R() - 0.5) * 0.15, r: (R() - 0.5) * 0.8 });
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = (0.12 + 0.08 * L) * k * pulse; ctx.fillStyle = "#1a0a24"; ctx.fillRect(0, 0, W, H);
       for (const b of blobs) {
-        b.x += b.vx * c * dt + Math.sin(t * 0.5 + b.ph) * 0.2 * c * dt; b.y += b.vy * c * dt;
+        b.x += b.vx * c * dt + Math.sin(t * 0.4 + b.ph) * 0.15 * c * dt; b.y += b.vy * c * dt;
         const w = b.w * c, h = b.h * c;
         if (b.x < -w) b.x += W + 2 * w; if (b.x > W + w) b.x -= W + 2 * w; if (b.y < -w) b.y += H + 2 * w; if (b.y > H + w) b.y -= H + 2 * w;
-        const br = 1 + 0.12 * Math.sin(t * 0.9 + b.ph);
-        ell(SP.mias, b.x, b.y, w * br, h * br, b.r, (0.55 + 0.15 * L) * k * pulse);
+        const br = 1 + 0.1 * Math.sin(t * 0.6 + b.ph);
+        ell(SP.purp, b.x, b.y, w * br, h * br, b.r, (0.35 + 0.12 * L) * k * (0.75 + 0.25 * Math.sin(t * 0.5 + b.ph)));
       }
-      // เส้นควันเรืองแสงลอยขึ้น
-      ctx.globalCompositeOperation = "lighter";
-      for (let n = (5 + 6 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) wisps.push({ x: p.x, y: p.y, life: 0, ttl: rand(2.2, 4), ph: rand(0, TAU), g: Math.random() < 0.65, sz: rand(0.18, 0.4) * dpi, rise: rand(0.5, 1.1) * dpi }); }
-      step(wisps, dt, (p, f) => {
-        const q = toS(p), up = p.rise * f * view.s, fa = Math.sin(Math.PI * f) * (0.5 + 0.2 * L) * k;
-        for (let i = 0; i < 10; i++) {                       // ม้วนเป็นเกลียว (หางต่อเนื่อง)
-          const u = f - i * 0.025; if (u < 0) break;
-          const x = q.x + Math.sin(p.ph + u * 9) * 0.25 * c * (0.4 + u), y = q.y - p.rise * u * view.s;
-          draw(p.g ? SP.miasG : SP.miasP, x, y, p.sz * view.s * (0.5 + u * 1.8), fa * (1 - i * 0.09) * 0.7);
-        }
-        void up;
-      });
-      ctx.restore();
-      if (!e.zone) {                                         // ขอบจอมืดบีบเข้ามา
-        ctx.globalCompositeOperation = "source-over";
-        const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
-        g.addColorStop(0, "rgba(20,0,30,0)"); g.addColorStop(1, `rgba(20,0,30,${(0.35 + 0.15 * L) * k * pulse})`);
-        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-    },
-  };
-}
-// =============== 🏜️ พายุทราย ===============
-// ม่านทรายสีส้มน้ำตาลกลืนทัศนวิสัย เป็นระลอกลมกระโชก · กลุ่มฝุ่นทรายม้วนตัวพัดผ่าน 2 ระยะ (ใกล้เร็วใหญ่/ไกลช้า)
-// เส้นทรายวิ่งตามลม · เม็ดทรายกระดอนเรี่ยพื้น · ทิศจาก e.dir (เปลี่ยนสดได้)
-function sandSys(e) {
-  const walls = [], streaks = [], grains = [];
-  return {
-    tick(dt, now) {
-      const k = env(e, now), L = e.level, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s, t = now / 1000;
-      const gust = 0.75 + 0.25 * Math.sin(t * 0.9) + 0.15 * Math.sin(t * 2.7 + 1);
-      const wind = (1.6 + 1.1 * L) * c * gust;
-      ctx.save();
-      if (e.zone) { zonePath(e.zone); ctx.clip(); }
-      // ม่านทราย (ไล่ระดับตามทิศลม: ฝั่งต้นลมทึบกว่า)
-      ctx.globalCompositeOperation = "source-over";
-      const g = ctx.createLinearGradient(W / 2 - ca * W * 0.6, H / 2 - sa * H * 0.6, W / 2 + ca * W * 0.6, H / 2 + sa * H * 0.6);
-      const base = (0.16 + 0.12 * L) * k * gust;
-      g.addColorStop(0, `rgba(196,140,72,${base * 1.35})`); g.addColorStop(1, `rgba(176,122,62,${base * 0.8})`);
-      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // กลุ่มฝุ่นทรายม้วนตัว
-      for (let n = (3 + 3 * L) * k * dt; n > 0; n--) {
-        if (Math.random() > n) break;
-        const d = Math.random() < 0.5 ? rand(0.4, 0.65) : rand(0.8, 1);
-        const along = Math.max(W, H) * 0.7, perp = rand(-Math.max(W, H) * 0.7, Math.max(W, H) * 0.7);
-        walls.push({ x: W / 2 - ca * along - sa * perp, y: H / 2 - sa * along + ca * perp, d, life: 0, ttl: rand(3, 5), sz: rand(220, 420) * (0.6 + 0.6 * d), rot: rand(0, TAU), vr: rand(-0.6, 0.6) });
-      }
-      for (const w of walls.sort((p, q) => p.d - q.d)) {
-        w.life += dt; w.x += ca * wind * w.d * dt; w.y += sa * wind * w.d * dt; w.rot += w.vr * dt;
-        const f = w.life / w.ttl;
-        draw(SP.sand, w.x, w.y, w.sz, Math.sin(Math.PI * Math.min(1, f)) * (0.35 + 0.35 * w.d) * k, w.rot);
-      }
-      for (let i = walls.length - 1; i >= 0; i--) if (walls[i].life > walls[i].ttl) walls.splice(i, 1);
-      // เส้นทรายวิ่ง
-      for (let n = (60 + 90 * L) * k * dt * gust; n > 0; n--) {
-        if (Math.random() > n) break;
-        streaks.push({ x: rand(-W * 0.2, W * 1.2), y: rand(-H * 0.2, H * 1.2), d: rand(0.35, 1), life: 0, ttl: rand(0.25, 0.6), len: rand(30, 90) });
-      }
-      ctx.lineCap = "round";
-      for (let i = streaks.length - 1; i >= 0; i--) {
-        const p = streaks[i]; p.life += dt; if (p.life > p.ttl) { streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; }
-        const v = wind * 2.2 * p.d; p.x += ca * v * dt; p.y += sa * v * dt;
-        ctx.globalAlpha = Math.sin(Math.PI * p.life / p.ttl) * (0.25 + 0.45 * p.d) * k; ctx.strokeStyle = p.d > 0.7 ? "#f0d3a0" : "#caa06a"; ctx.lineWidth = 0.6 + 1.4 * p.d;
-        const l = p.len * p.d; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - ca * l, p.y - sa * l); ctx.stroke();
-      }
-      // เม็ดทรายกระดอนเรี่ยพื้น (มีเงา)
-      for (let n = (40 + 40 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; grains.push({ x: rand(-50, W + 50), y: rand(0, H), z: 0, vz: rand(0.5, 1.4), life: 0, ttl: rand(0.5, 1.1), d: rand(0.5, 1) }); }
-      ctx.fillStyle = "#e3bd82";
-      for (let i = grains.length - 1; i >= 0; i--) {
-        const p = grains[i]; p.life += dt; if (p.life > p.ttl) { grains[i] = grains[grains.length - 1]; grains.pop(); continue; }
-        p.x += ca * wind * 1.5 * p.d * dt; p.y += sa * wind * 1.5 * p.d * dt; p.z += p.vz * dt; p.vz -= 4 * dt; if (p.z < 0) { p.z = 0; p.vz = Math.abs(p.vz) * 0.5; }
-        const sz = 1 + 1.6 * p.d;
-        ctx.globalAlpha = 0.6 * k; ctx.fillRect(p.x, p.y - p.z * 0.55 * c * 0.5, sz, sz);
-      }
-      ctx.restore(); ctx.globalAlpha = 1;
+      for (let n = (3 + 3 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) motes.push({ x: p.x, y: p.y, life: 0, ttl: rand(2.5, 4.5), sz: rand(0.4, 0.9) * dpi, ph: rand(0, TAU) }); }
+      step(motes, dt, (p, f) => { p.y -= 0.25 * dpi * dt; p.x += Math.sin(t + p.ph) * 0.1 * dpi * dt; const q = toS(p); draw(SP.purp, q.x, q.y, p.sz * view.s * (1 + f), Math.sin(Math.PI * f) * 0.35 * k); });
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     },
   };
 }

@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.3";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.6.4";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -65,10 +65,8 @@ function make(e) {
     const s = add(src()), lp = add(filt("lowpass", 260, 0.5)), g = add(gain(0.8)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.06, 0.3)); // ลมนิ่ง ๆ อื้ออึง
     out.gain.value = 0.06 + 0.04 * L;
   } else if (e.type === "miasma") {
-    for (const f of [55, 58.3, 82.4]) { const o = add(ac.createOscillator()); o.type = "sawtooth"; o.frequency.value = f; const lp = add(filt("lowpass", 180, 1)), g = add(gain(0.18)); o.connect(lp); lp.connect(g); g.connect(out); o.start(); add(lfo(lp.frequency, 0.07 + Math.random() * 0.05, 70)); } // เสียงหึ่งต่ำน่าขนลุก
-    const s = add(src()), b = add(filt("bandpass", 1400, 3)), g = add(gain(0.4)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.13, 700)); add(lfo(g.gain, 0.21, 0.3)); // เสียงกระซิบ
-    every(() => { const o = ac.createOscillator(), gg = gain(0), t = ac.currentTime; o.type = "triangle"; o.frequency.setValueAtTime(160 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(70, t + 2.4); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.12 * L, t + 0.6); gg.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 2.7); }, 6000, 12000); // เสียงครวญ
-    out.gain.value = 0.16 + 0.06 * L;
+    const s = add(src()), b = add(filt("bandpass", 500, 0.6)), g = add(gain(0.6)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.07, 150)); add(lfo(g.gain, 0.09, 0.3)); // ลมเอื่อย ๆ
+    out.gain.value = 0.06 + 0.03 * L;
   } else if (e.type === "volcano") {
     const s = add(src()), lp = add(filt("lowpass", 120, 0.8)), g = add(gain(0.9)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.3, 0.3));          // ครืนต่ำ
     const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.22)); h.connect(bp); bp.connect(hg); hg.connect(out);                                 // ลาวาฉ่า
