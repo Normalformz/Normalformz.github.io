@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, TOOL, MODES, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.1.0";
+import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.2.0";
 const $ = (id) => document.getElementById(id);
 let P = { type: "fire", level: 2, dir: 0, dur: {} };
 try { P = { ...P, ...JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") }; if (typeof P.dur !== "object") P.dur = {}; } catch { /* ignore */ }
@@ -47,7 +47,14 @@ OBR.onReady(async () => {
     OBR.notification.show(b.dataset.zone === "poly" ? "คลิกต่อจุดรอบพื้นที่ · ดับเบิลคลิกหรือ Enter = เริ่ม" : b.dataset.zone === "rect" ? "ลากจากมุมถึงมุม" : "ลากจากจุดกลางออกไป", "INFO");
   }));
   $("stopAll").addEventListener("click", () => setList(OBR, []));
-  const read = (m) => { list = ((m[STATE] || {}).list) || []; renderList(); };
+  // เสียงของทุกคน (GM คุมคนเดียว)
+  let snd = { on: true, vol: 0.8 };
+  const sndUI = () => { $("sndOn").checked = snd.on !== false; $("vol").value = Math.round((snd.vol === undefined ? 0.8 : snd.vol) * 100); $("volVal").textContent = $("vol").value + "%"; $("vol").disabled = snd.on === false; };
+  const putSnd = (v) => { snd = { ...snd, ...v }; OBR.scene.setMetadata({ [SOUND]: snd }); sndUI(); };
+  $("sndOn").addEventListener("change", (e) => putSnd({ on: e.target.checked }));
+  $("vol").addEventListener("input", (e) => { $("volVal").textContent = e.target.value + "%"; });
+  $("vol").addEventListener("change", (e) => putSnd({ vol: +e.target.value / 100 }));
+  const read = (m) => { list = ((m[STATE] || {}).list) || []; snd = m[SOUND] || { on: true, vol: 0.8 }; sndUI(); renderList(); };
   try { read(await OBR.scene.getMetadata()); } catch { /* ignore */ }
   OBR.scene.onMetadataChange(read);
   setInterval(renderList, 1000);

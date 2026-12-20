@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.1.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.2.0";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ

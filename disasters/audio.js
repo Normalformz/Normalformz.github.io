@@ -1,10 +1,11 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive } from "./shared.js?v=1.1.0";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.2.0";
 
-// เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · ปุ่มเล็กมุมขวาบน: แตะเพื่อเปิดเสียง / ปิดเสียง
+// เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
+// ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
 document.body.innerHTML = `<button id="b" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,18,26,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font:600 12.5px 'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;justify-content:center">🔇 แตะเพื่อเปิดเสียง</button>`;
 const btn = document.getElementById("b");
-let ac = null, master = null, noiseBuf = null, muted = false, effects = [];
+let ac = null, master = null, noiseBuf = null, effects = [], snd = { on: true, vol: 0.8 }, small = false;
 const chans = new Map(); // effect id → { stop(), level }
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -66,18 +67,24 @@ function sync() {
   for (const [id, ch] of [...chans]) if (!live.some((e) => e.id === id)) { ch.stop(); chans.delete(id); }
   for (const e of live) if (!chans.has(e.id)) chans.set(e.id, make(e));
 }
-function label() { btn.textContent = !ac || ac.state !== "running" ? "🔇 แตะเพื่อเปิดเสียง" : muted ? "🔇 ปิดเสียงภัยพิบัติอยู่" : "🔊 เสียงภัยพิบัติ"; }
+const level = () => (snd.on === false ? 0 : Math.max(0, Math.min(1, snd.vol === undefined ? 0.8 : +snd.vol)));
+function applyVol() { if (master) master.gain.setTargetAtTime(level(), ac.currentTime, 0.15); }
+// ต้องให้ผู้ใช้แตะครั้งแรกถ้าเบราว์เซอร์บล็อก · เปิดได้แล้ว (หรือ GM ปิดเสียง) → ย่อปุ่มให้หายไป
+function label() {
+  const need = (!ac || ac.state !== "running") && snd.on !== false;
+  btn.textContent = "🔇 แตะเพื่อเปิดเสียง";
+  btn.style.visibility = need ? "visible" : "hidden";
+  if (need === small) { small = !need; OBR.popover.setWidth(AUDIO, need ? 168 : 1).catch(() => {}); OBR.popover.setHeight(AUDIO, need ? 40 : 1).catch(() => {}); }
+}
 btn.addEventListener("click", async () => {
-  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(1); master.connect(ac.destination); }
-  if (ac.state !== "running") { await ac.resume(); muted = false; }
-  else muted = !muted;
-  master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.1);
-  sync(); label();
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(level()); master.connect(ac.destination); }
+  if (ac.state !== "running") await ac.resume();
+  applyVol(); sync(); label();
 });
 OBR.onReady(async () => {
   // ลองเปิดเสียงเองก่อน (บางเบราว์เซอร์อนุญาต)
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(1); master.connect(ac.destination); await ac.resume(); } catch { /* ignore */ }
-  const read = (m) => { effects = ((m[STATE] || {}).list) || []; sync(); };
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = gain(level()); master.connect(ac.destination); await ac.resume(); } catch { /* ignore */ }
+  const read = (m) => { effects = ((m[STATE] || {}).list) || []; snd = m[SOUND] || { on: true, vol: 0.8 }; applyVol(); sync(); label(); };
   try { read(await OBR.scene.getMetadata()); } catch { /* ignore */ }
   OBR.scene.onMetadataChange(read);
   setInterval(() => { sync(); label(); }, 1000);

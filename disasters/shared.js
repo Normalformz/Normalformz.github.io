@@ -33,3 +33,4 @@ export function bbox(pts) {
   for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
+export const SOUND = `${ID}/sound`;      // scene metadata: { on: true|false, vol: 0–1 } ควบคุมเสียงของทุกคน (GM เท่านั้น)
