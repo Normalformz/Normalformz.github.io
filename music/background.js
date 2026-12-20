@@ -1,6 +1,6 @@
 // เปิดแถบฟังเพลงเล็กๆ กลางขอบบนของจอให้ทุกคน และให้ GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js?v=1.8.0";
+import { STATE, SCENE, LISTEN_POP, emptyState, uid } from "./shared.js?v=1.8.1";
 
 let lastBeat = 0, openedAt = 0, info = { locked: true, tap: false }, lastErr = "";
 const ch = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
