@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.5.1";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -269,23 +269,23 @@ function floodSys(e) {
   const glints = [], debris = [], rip = [], streaks = [];
   return {
     tick(dt, now) {
-      const k = env(e, now), L = e.level, t = now / 1000, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s;
+      const k = env(e, now), L = e.level, t = ((now - e.t0) / 1000) % 3600, a = (e.dir * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), c = dpi * view.s;
       const rise = Math.min(1, (now - e.t0) / 2500);                          // น้ำเอ่อขึ้น 2.5 วิแรก
       const flow = (0.25 + 0.25 * L) * dpi;                                   // ความเร็วน้ำ (พิกัดฉาก/วิ)
       if (!causticPat) causticPat = ctx.createPattern(CAUSTIC, "repeat");
       ctx.save();
       if (e.zone) { zonePath(e.zone); ctx.clip(); }
       // ตัวน้ำ: ขุ่นอมเขียวน้ำตาล ไล่สีตามความลึก (ตรงกลางเข้มกว่า)
-      const deep = (0.42 + 0.1 * L) * k * rise;
+      const deep = (0.13 + 0.05 * L) * k * rise;
       let cx = W / 2, cy = H / 2, rr = Math.max(W, H) * 0.7;
       if (e.zone) { const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)); const p = toS({ x: b.x0 + b.w / 2, y: b.y0 + b.h / 2 }); cx = p.x; cy = p.y; rr = Math.max(b.w, b.h) * view.s * 0.6; }
       const body = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
-      body.addColorStop(0, `rgba(36,62,60,${deep * 1.15})`); body.addColorStop(0.7, `rgba(58,84,74,${deep})`); body.addColorStop(1, `rgba(92,104,80,${deep * 0.85})`);
+      body.addColorStop(0, `rgba(40,96,104,${deep * 1.3})`); body.addColorStop(0.7, `rgba(62,112,110,${deep})`); body.addColorStop(1, `rgba(96,120,96,${deep * 0.8})`);
       ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.fillStyle = body; ctx.fillRect(0, 0, W, H);
       // caustics 2 ชั้น (ติดกับแผนที่ ไหลตามทิศ)
       ctx.globalCompositeOperation = "lighter";
-      for (const [scale, speed, al, rot] of [[1.0, 1, 0.3, 0], [1.7, 0.6, 0.2, 0.7]]) {
-        const ox = ca * flow * speed * t, oy = sa * flow * speed * t;
+      for (const [scale, speed, al, rot] of [[2.2, 1, 0.09, 0], [3.6, 0.6, 0.06, 0.7]]) {
+        const per = 2 * scale * dpi, ox = (ca * flow * speed * t) % per, oy = (sa * flow * speed * t) % per;   // วนในขนาดลาย กันตัวเลขใหญ่จนลายแตกเป็นเส้น
         const m = new DOMMatrix().translate(view.x, view.y).scale(view.s).translate(ox, oy).rotate((rot * 180) / Math.PI).scale((scale * dpi) / 128);
         causticPat.setTransform(m);
         ctx.globalAlpha = al * k * rise * (0.85 + 0.15 * Math.sin(t * 1.7 + scale)); ctx.fillStyle = causticPat; ctx.fillRect(0, 0, W, H);
