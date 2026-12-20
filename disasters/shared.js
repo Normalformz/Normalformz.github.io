@@ -21,6 +21,7 @@ export const TYPES = {
   miasma:{ name: "ไอสีม่วง",     icon: "🟣", dur: 0 },
   volcano:{ name: "ภูเขาไฟระเบิด", icon: "🌋", dur: 0 },
   heat:  { name: "ไอร้อน",       icon: "♨️", dur: 0 },
+  firefly:{ name: "หิ่งห้อย",     icon: "✨", dur: 0 },
 };
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export async function getList(OBR) { const m = await OBR.scene.getMetadata(); return ((m[STATE] || {}).list || []).slice(); }

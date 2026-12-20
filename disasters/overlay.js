@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.7.1";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.8.0";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -30,6 +30,7 @@ const SP = {
   sand: sprite([[0, "rgba(214,170,105,0.75)"], [0.55, "rgba(196,150,90,0.35)"], [1, "rgba(180,135,80,0)"]], 128),
   vapor: sprite([[0, "rgba(255,255,255,0.5)"], [0.35, "rgba(255,255,255,0.3)"], [0.7, "rgba(255,255,255,0.09)"], [1, "rgba(255,255,255,0)"]], 128),
   fog: sprite([[0, "rgba(222,228,234,0.42)"], [0.5, "rgba(214,220,228,0.22)"], [1, "rgba(210,216,224,0)"]], 128),
+  ffly: sprite([[0, "rgba(255,255,220,1)"], [0.12, "rgba(230,255,140,0.9)"], [0.35, "rgba(190,240,90,0.35)"], [1, "rgba(150,220,60,0)"]], 64),
   heat: sprite([[0, "rgba(255,226,190,0.32)"], [0.5, "rgba(255,200,150,0.14)"], [1, "rgba(255,180,120,0)"]], 128),
   purp: sprite([[0, "rgba(176,110,230,0.5)"], [0.5, "rgba(150,90,210,0.24)"], [1, "rgba(130,70,190,0)"]], 128),
   mias: sprite([[0, "rgba(70,24,92,0.55)"], [0.5, "rgba(48,16,64,0.28)"], [1, "rgba(30,8,40,0)"]], 128),
@@ -649,6 +650,46 @@ function heatSys(e) {
     },
   };
 }
+// =============== ✨ หิ่งห้อย ===============
+// แสงเหลืองอมเขียวนุ่ม ๆ ลอยวนเป็นเส้นโค้งช้า ๆ กระพริบติด-ดับคนละจังหวะ มีหางแสงจาง ๆ และแสงสะท้อนบนพื้น
+// พื้นหลังหรี่ลงเล็กน้อยให้แสงเด่น · ระดับสูงขึ้น = หิ่งห้อยมากขึ้น
+function fireflySys(e) {
+  const R = rng(e.seed + 33), flies = [];
+  const spawn = () => { const p = e.zone ? randIn(e.zone) : toW({ x: R() * W, y: R() * H }); return p && { x: p.x, y: p.y, z: 0.2 + R() * 0.9, a: R() * TAU, sp: (0.15 + R() * 0.25), turn: (R() - 0.5) * 1.2, ph: R() * TAU, per: 2.5 + R() * 3.5, on: 0.35 + R() * 0.3, sz: 0.85 + R() * 0.5, tr: [] }; };
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
+      const want = Math.round((e.zone ? 10 : 24) * L);
+      while (flies.length < want) { const f = spawn(); if (!f) break; flies.push(f); }
+      if (flies.length > want) flies.length = want;
+      ctx.save();
+      if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.12 + 0.04 * L) * k; ctx.fillStyle = "#0b1420"; ctx.fillRect(0, 0, W, H);   // หรี่ให้แสงเด่น
+      ctx.globalCompositeOperation = "lighter";
+      for (const f of flies) {
+        // เดินเป็นเส้นโค้ง เปลี่ยนทิศเนียน ๆ
+        f.turn += (Math.random() - 0.5) * 1.5 * dt; f.turn = Math.max(-1.2, Math.min(1.2, f.turn));
+        f.a += f.turn * dt;
+        f.x += Math.cos(f.a) * f.sp * dpi * dt; f.y += Math.sin(f.a) * f.sp * dpi * dt;
+        f.z += Math.sin(t * 0.7 + f.ph) * 0.15 * dt;
+        if (e.zone && !inPoly(f, e.zone.pts)) { f.a += Math.PI * 0.8; f.x -= Math.cos(f.a) * 0.05 * dpi; }
+        if (!e.zone) { const q0 = toS(f); if (q0.x < -40 || q0.x > W + 40 || q0.y < -40 || q0.y > H + 40) { const n = spawn(); if (n) Object.assign(f, n); } }
+        // กระพริบ: ติดค่อย ๆ สว่าง แล้วค่อย ๆ ดับ
+        const ph = ((t + f.ph * f.per / TAU) % f.per) / f.per;
+        const lit = ph < f.on ? Math.sin(Math.PI * ph / f.on) : 0;
+        const glow = (0.15 + 0.85 * lit) * k;
+        const q = toS(f), lift = f.z * 0.6 * c, sx = q.x, sy = q.y - lift, s = f.sz * 0.14 * c;
+        f.tr.push({ x: sx, y: sy }); if (f.tr.length > 6) f.tr.shift();
+        f.tr.forEach((p, j) => draw(SP.ffly, p.x, p.y, s * 2.2, glow * (j / f.tr.length) * 0.18));
+        draw(SP.ffly, sx, q.y + s * 0.4, s * 6 * (0.6 + 0.4 * lit), glow * 0.12);   // แสงตกกระทบพื้น
+        draw(SP.ffly, sx, sy, s * 7, glow * 0.35);                                   // รัศมี
+        draw(SP.ffly, sx, sy, s * 2.2, glow);                                        // ตัวแสง
+      }
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  };
+}
 // =============== 🟣 ไอสีม่วง ===============
 // ไอหมอกสีม่วงนุ่ม ๆ ลอยเอื่อยเรี่ยพื้น หายใจเข้าออกช้า ๆ + ละอองม่วงจาง ๆ ลอยขึ้นเล็กน้อย (ไม่มืด ไม่มีขอบจอดำ)
 function miasmaSys(e) {
@@ -789,7 +830,7 @@ function volcanoSys(e) {
     },
   };
 }
-const MAKERS = { fire: fireSys, quake: quakeSys, storm: stormSys, flood: floodSys, rocks: rocksSys, cloud: cloudSys, sand: sandSys, fog: fogSys, miasma: miasmaSys, volcano: volcanoSys, heat: heatSys };
+const MAKERS = { fire: fireSys, quake: quakeSys, storm: stormSys, flood: floodSys, rocks: rocksSys, cloud: cloudSys, sand: sandSys, fog: fogSys, miasma: miasmaSys, volcano: volcanoSys, heat: heatSys, firefly: fireflySys };
 // ---------- วงรอบวาด ----------
 let last = performance.now(), gm = false;
 // กันเบราว์เซอร์ค้าง: วาดไม่เกิน 30 เฟรม/วิ · ถ้าเฟรมก่อนใช้เวลานาน เว้นจังหวะให้เบราว์เซอร์ได้หายใจ (หน้า Owlbear ยังกดได้)
@@ -804,7 +845,7 @@ function frame(now) {
   const live = effects.filter((e) => alive(e, wall));
   for (const id of [...sysById.keys()]) if (!live.some((e) => e.id === id)) sysById.delete(id);
   // ลำดับวาด: น้ำ → แผ่นดินไหว → หินตก → ไฟ → พายุ (พายุอยู่บนสุด)
-  const order = { flood: 0, quake: 1, rocks: 2, miasma: 3, volcano: 3.5, heat: 3.8, fire: 4, sand: 5, storm: 6, fog: 7, cloud: 8 };
+  const order = { flood: 0, quake: 1, rocks: 2, miasma: 3, volcano: 3.5, heat: 3.8, firefly: 9, fire: 4, sand: 5, storm: 6, fog: 7, cloud: 8 };
   for (const e of live.sort((a, b) => order[a.type] - order[b.type])) {
     let s = sysById.get(e.id);
     if (!s) { const mk = MAKERS[e.type]; if (!mk) continue; const ref = { ...e }; s = mk(ref); s.ref = ref; sysById.set(e.id, s); }

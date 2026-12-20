@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.7.1";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.8.0";
 
 // เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
@@ -72,6 +72,10 @@ function make(e) {
     const o = add(ac.createOscillator()); o.type = "sine"; o.frequency.value = 4200; const og = add(gain(0)); o.connect(og); og.connect(out); o.start();       // เสียงจักจั่นแผ่ว ๆ
     add(lfo(og.gain, 18, 0.012)); add(lfo(o.frequency, 0.3, 300));
     out.gain.value = 0.07 + 0.03 * L;
+  } else if (e.type === "firefly") {
+    const s = add(src()), lp = add(filt("lowpass", 400, 0.5)), g = add(gain(0.35)); s.connect(lp); lp.connect(g); g.connect(out);      // ลมกลางคืนเบา ๆ
+    every(() => { const t = ac.currentTime, f = 4000 + Math.random() * 900; for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), gg = gain(0), st = t + i * 0.09; o.type = "sine"; o.frequency.value = f; gg.gain.setValueAtTime(0, st); gg.gain.linearRampToValueAtTime(0.05, st + 0.02); gg.gain.linearRampToValueAtTime(0, st + 0.06); o.connect(gg); gg.connect(out); o.start(st); o.stop(st + 0.08); } }, 700, 1800);   // จิ้งหรีด
+    out.gain.value = 0.08 + 0.02 * L;
   } else if (e.type === "volcano") {
     const s = add(src()), lp = add(filt("lowpass", 120, 0.8)), g = add(gain(0.9)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.3, 0.3));          // ครืนต่ำ
     const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.22)); h.connect(bp); bp.connect(hg); hg.connect(out);                                 // ลาวาฉ่า
