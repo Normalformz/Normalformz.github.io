@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.3.0";
 
 const $ = (id) => document.getElementById(id);
 const VOL_KEY = "th.scene-music/vol", MUTE_KEY = "th.scene-music/mute";
@@ -36,12 +36,12 @@ function initDecks() {
   ytInit = loadYT().then((YT) => Promise.all(decks.map((d) => new Promise((res) => {
     d.yt = new YT.Player(d.host, {
       width: 220, height: 220,
-      playerVars: { autoplay: 0, controls: 1, disablekb: 1, playsinline: 1, rel: 0, origin: location.origin },
+      playerVars: { autoplay: 0, controls: 1, disablekb: 1, playsinline: 1, rel: 0, mute: 0, origin: location.origin },
       events: {
         onReady: () => { d.ready = true; res(); },
         onStateChange: (e) => {
           const S = YT.PlayerState;
-          if (e.data === S.PLAYING) { d.playing = true; if (d.needTap) { d.needTap = false; layout(); } if (d.owner) d.owner.err = ""; render(); }
+          if (e.data === S.PLAYING) { d.playing = true; try { if (d.yt.isMuted()) d.yt.unMute(); } catch { /* ignore */ } if (d.owner) d.owner.err = ""; clearTimeout(d.timer); d.timer = setTimeout(() => checkDeck(d, 0), 600); render(); }
           else if (e.data === S.PAUSED || e.data === S.CUED || e.data === -1) { d.playing = false; }
           if (e.data === S.ENDED && d.owner && d.owner.t.loop !== false && !d.owner.t.src.list) { d.yt.seekTo(0, true); d.yt.playVideo(); }
         },
@@ -54,7 +54,20 @@ function initDecks() {
 // ตรวจว่าเล่นได้จริงไหม ถ้าไม่ขึ้น PLAYING ภายใน 2.5 วินาที = เบราว์เซอร์บล็อก → ขอให้แตะที่คลิป
 function watchDeck(d) {
   clearTimeout(d.timer);
-  d.timer = setTimeout(() => { if (d.owner && unlocked && !muted && !d.playing && !d.owner.err) { d.needTap = true; layout(); } }, 2500);
+  d.timer = setTimeout(() => checkDeck(d, 0), 1200);
+}
+// YouTube มักเล่นแบบปิดเสียงเองเมื่อเบราว์เซอร์บล็อกเสียง (ขึ้นว่ากำลังเล่น แต่เงียบ) → สั่ง unMute แล้วตรวจซ้ำ ถ้ายังเงียบ/ไม่เล่น ขอให้แตะที่คลิป
+function checkDeck(d, n) {
+  if (!d.owner || !unlocked || muted || d.owner.err) return;
+  let isM = false, st = -1;
+  try { isM = d.yt.isMuted(); st = d.yt.getPlayerState(); } catch { /* ignore */ }
+  if (isM) { try { d.yt.unMute(); } catch { /* ignore */ } }
+  if (st !== 1 && st !== 3) { try { d.yt.playVideo(); } catch { /* ignore */ } }
+  const bad = isM || (st !== 1 && st !== 3);
+  if (!bad) { if (d.needTap) { d.needTap = false; layout(); } return; }
+  if (n < 2) { d.timer = setTimeout(() => checkDeck(d, n + 1), 900); return; }
+  if (!d.needTap) { d.needTap = true; layout(); }
+  d.timer = setTimeout(() => checkDeck(d, n + 1), 1500);                 // ตรวจต่อจนกว่าจะมีเสียงจริง
 }
 function deckLoad(d, p) {
   const t = p.t;
@@ -165,6 +178,9 @@ $("btn").addEventListener("click", (e) => {
 $("vol").addEventListener("click", (e) => e.stopPropagation());
 $("vol").addEventListener("input", () => { master = $("vol").value / 100; try { localStorage.setItem(VOL_KEY, $("vol").value); } catch { /* ignore */ } if (!unlocked) unlock(); });
 
+// บอก background ว่าแถบเพลงยังเปิดอยู่ (ถ้าเงียบไป background จะเปิดใหม่ให้)
+const hb = (() => { try { return new BroadcastChannel("th.scene-music/hb"); } catch { return null; } })();
+setInterval(() => { try { hb && hb.postMessage(1); } catch { /* ignore */ } }, 1000);
 OBR.onReady(async () => {
   obrReady = true;
   const apply = (m) => { state = m[STATE] || emptyState(); sync(); };
