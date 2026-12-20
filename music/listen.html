@@ -22,16 +22,18 @@
     #tap { display: none; box-sizing: border-box; padding: 8px; border: 1px solid #ffb84a; border-radius: 12px; background: #1b1826f2; }
     #tap.on { display: block; }
     #tap p { margin: 0 0 6px; font-size: 12.5px; color: #ffe2a8; text-align: center; }
-    #decks { justify-content: center; }
-    #decks { display: flex; gap: 6px; }
-    .deck { position: relative; width: 150px; height: 96px; border-radius: 8px; overflow: hidden; background: #000; flex: none; }
+    #tap .slot { height: 100px; }
+    /* ตัวเล่น YouTube อยู่นอก #tap เสมอ (ถ้าอยู่ใน display:none ตัวเล่นจะโหลดขนาด 0 แล้วจอดำ แตะไม่ได้)
+       ปกติซ่อนแบบโปร่งใสขนาด 220×220 · ตอนต้องแตะ ย้ายมาวางทับช่องใน #tap ด้วย CSS (ไม่ย้าย DOM เพราะ iframe จะโหลดใหม่) */
+    .deck { position: fixed; top: 82px; width: 160px; height: 100px; border-radius: 8px; overflow: hidden; background: #000; z-index: 5; }
+    .deck.d0 { left: calc(50% - 80px); } .deck.d0.pair { left: calc(50% - 164px); } .deck.d1 { left: calc(50% + 4px); }
     .deck iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    .deck.hidden { position: fixed; left: 0; top: 0; width: 220px; height: 220px; opacity: 0.01; pointer-events: none; z-index: -1; }
+    .deck.hidden { left: 0; top: 0; width: 220px; height: 220px; opacity: 0.01; pointer-events: none; z-index: -1; }
   </style>
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./listen.js?v=1.7.0"></script>
+  <script type="module" src="./listen.js?v=1.7.1"></script>
 </head>
 <body>
   <div class="bar need" id="bar">
@@ -40,6 +42,7 @@
       <div class="t" id="title">แตะเพื่อเปิดเพลงประกอบ</div>
     </div>
   </div>
-  <div id="tap"><p>▶ แตะที่คลิปนี้ 1 ครั้งเพื่อเปิดเสียง YouTube</p><div id="decks"></div></div>
+  <div id="tap"><p>▶ แตะที่คลิปนี้ 1 ครั้งเพื่อเปิดเสียง YouTube</p><div class="slot"></div></div>
+  <div id="decks"></div>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // หน้าต่างควบคุมของ GM: คลังเพลง ปุ่มเพลงด่วน เพลงที่กำลังเล่น และเพลย์ลิสต์ประจำซีน
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.7.0";
+import { STATE, LIB, SCENE, CATS, catOf, parseSource, uid, emptyState } from "./shared.js?v=1.7.1";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

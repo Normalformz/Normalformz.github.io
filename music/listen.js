@@ -2,7 +2,7 @@
 // YouTube: ใช้ตัวเล่นถาวร 2 ตัว (deck) เปลี่ยนคลิปด้วย loadVideoById เพื่อให้ "การแตะ" ครั้งแรกในตัวเล่นยังใช้ได้ตลอด
 // ถ้าเบราว์เซอร์บล็อกเสียงในคลิป หน้าต่างจะขยายให้แตะที่คลิปโดยตรง 1 ครั้ง
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.7.0";
+import { STATE, LISTEN_POP, emptyState } from "./shared.js?v=1.7.1";
 
 const $ = (id) => document.getElementById(id);
 const BAR_H = 46, TAP_H = 136, BAR_W = 300;
@@ -23,8 +23,9 @@ function loadYT() {
 }
 
 // ---------- deck YouTube (ใช้ซ้ำ) ----------
+window.__sm = { get decks() { return decks; }, get players() { return players; } };   // ไว้ตรวจตอนทดสอบ
 const decks = [0, 1].map((i) => {
-  const box = document.createElement("div"); box.className = "deck hidden"; $("decks").appendChild(box);
+  const box = document.createElement("div"); box.className = `deck d${i} hidden`; $("decks").appendChild(box);
   const host = document.createElement("div"); box.appendChild(host);
   return { i, box, host, yt: null, ready: false, owner: null, playing: false, needTap: false, timer: 0, wantKey: null };
 });
@@ -138,6 +139,7 @@ let shownSize = "";
 function layout() {
   const need = decks.filter((d) => d.needTap && d.owner);
   decks.forEach((d) => d.box.classList.toggle("hidden", !need.includes(d)));
+  decks[0].box.classList.toggle("pair", need.length > 1);
   const on = need.length > 0;
   $("tap").classList.toggle("on", on);
   const err = [...players.values()].some((p) => p.err && !p.leaving);
