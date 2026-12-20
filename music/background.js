@@ -1,6 +1,6 @@
-// เปิดแถบฟังเพลงเล็กๆ กลางขอบบนของจอให้ทุกคน และให้ GM เปลี่ยนเพลงอัตโนมัติเมื่อเปิดซีนที่ผูกเพลย์ลิสต์ไว้
+// เปิดแถบฟังเสียงเล็ก ๆ ให้ทุกคน (แตะเปิดเสียง) + เป็นตัวกลางถ่ายทอดเสียงสดจากแท็บของ GM
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SCENE, LISTEN_POP, RTC, emptyState, uid } from "./shared.js?v=1.9.0";
+import { STATE, LISTEN_POP, RTC, emptyState } from "./shared.js?v=2.0.0";
 
 let lastBeat = 0, openedAt = 0, info = { locked: true, tap: false }, lastErr = "";
 const ch = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };
@@ -26,24 +26,6 @@ async function openListener() {
   report();
 }
 if (cmdCh) cmdCh.onmessage = (e) => { if (e.data === "open") openListener(); else if (e.data === "status") report(); };
-
-let lastScene = null;
-async function onSceneReady(ready) {
-  if (!ready) return;
-  if ((await OBR.player.getRole()) !== "GM") return;
-  const meta = await OBR.scene.getMetadata();
-  const pl = meta[SCENE];
-  if (!pl || !pl.auto || !Array.isArray(pl.tracks) || !pl.tracks.length) return;
-  const sig = JSON.stringify(pl.tracks.map((t) => t.src));
-  if (sig === lastScene) return;
-  lastScene = sig;
-  const room = await OBR.room.getMetadata();
-  const st = room[STATE] || emptyState();
-  const now = Date.now();
-  st.tracks = pl.tracks.map((t) => ({ ...t, key: uid(), startedAt: now }));
-  st.rev = (st.rev || 0) + 1;
-  await OBR.room.setMetadata({ [STATE]: st });
-}
 
 // ถ้าแถบเพลงถูกปิด/หายไป (ไม่มีสัญญาณเกิน 5 วิ) เปิดใหม่ให้อัตโนมัติ
 let ready = false;
@@ -85,9 +67,7 @@ OBR.onReady(async () => {
   ready = true;
   isGMbg = (await OBR.player.getRole().catch(() => "")) === "GM";
   OBR.broadcast.onMessage(RTC, (ev) => { const m = ev.data || {}; if (relayPort && liveSid && m.sid === liveSid && (m.t === "join" || m.t === "answer")) relayPort.postMessage(m); });
-  if (isGMbg) { const st = (await OBR.room.getMetadata())[STATE]; if (st && st.live) setLive(null).catch(() => {}); }   // ของค้างจากรอบก่อน
+  if (isGMbg) { const st = (await OBR.room.getMetadata())[STATE]; if (st && (st.live || (st.tracks && st.tracks.length))) { const n = { ...st, tracks: [] }; delete n.live; n.rev = (n.rev || 0) + 1; OBR.room.setMetadata({ [STATE]: n }).catch(() => {}); } }   // ของค้างจากรอบก่อน   // ของค้างจากรอบก่อน
   openListener();
   OBR.broadcast.onMessage("th.scene-music/reopen", () => openListener());
-  OBR.scene.onReadyChange(onSceneReady);
-  onSceneReady(await OBR.scene.isReady().catch(() => false));
 });

@@ -1,5 +1,5 @@
 // หน้าต่างจับเสียงแท็บของ GM (เปิดจากแผง Scene Music บนคอม) · ไม่ได้อยู่ใน Owlbear จึงคุยผ่าน MessagePort ที่แผงส่งมา ไปยัง background ของ GM
-import { ICE, iceDone, plainSdp } from "./shared.js?v=1.9.0";
+import { ICE, iceDone, plainSdp } from "./shared.js?v=2.0.0";
 const $ = (id) => document.getElementById(id);
 let port = null, stream = null, track = null, sid = null, lastPong = 0;
 const peers = new Map();   // connectionId ผู้เล่น → RTCPeerConnection
