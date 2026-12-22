@@ -1,16 +1,16 @@
 {
-  "name": "Disasters",
-  "version": "1.8.0",
+  "name": "Environment · สภาพแวดล้อม",
+  "version": "2.0.0",
   "manifest_version": 1,
   "author": "One Shot DnD",
-  "description": "ภัยพิบัติแบบภาพและเสียง: ไฟไหม้ แผ่นดินไหว ลมแรง/พายุ น้ำท่วม ถ้ำถล่มหินตก ทั้งแผนที่หรือในโซนที่วาด ทุกคนเห็นพร้อมกัน",
+  "description": "สภาพแวดล้อมแบบภาพและเสียง ทุกคนเห็นพร้อมกัน: ไฟ แผ่นดินไหว พายุ น้ำท่วม หินตก เมฆ พายุทราย หมอก ไอสีม่วง ภูเขาไฟ ไอร้อน หิ่งห้อย หิมะ ลูกเห็บ ดาวตก ทอร์นาโด แก๊สพิษ ฝนเลือด แสงเหนือ ซากุระ ใบไม้ร่วง · ทั้งแผนที่หรือวาดโซน · GM คุมเสียง",
   "icon": "/disasters/icon.svg",
   "action": {
-    "title": "Disasters",
+    "title": "สภาพแวดล้อม",
     "icon": "/disasters/icon.svg",
-    "popover": "/disasters/panel.html?v=1.8.0",
+    "popover": "/disasters/panel.html?v=2.0.0",
     "width": 340,
     "height": 520
   },
-  "background_url": "/disasters/background.html?v=1.8.0"
+  "background_url": "/disasters/background.html?v=2.0.0"
 }

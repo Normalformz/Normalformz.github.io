@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=1.8.0";
+import { STATE, alive, rng, inPoly, bbox } from "./shared.js?v=2.0.0";
 
 // หน้าต่างเต็มจอโปร่งใส วาดภัยพิบัติด้วย canvas 2D · ของในโซนอยู่ในพิกัดฉาก (ติดแผนที่เวลาเลื่อน/ซูม)
 // ของทั้งแผนที่ (ฝน ลม สะเก็ด ฯลฯ) อยู่ในพิกัดจอ
@@ -31,6 +31,10 @@ const SP = {
   vapor: sprite([[0, "rgba(255,255,255,0.5)"], [0.35, "rgba(255,255,255,0.3)"], [0.7, "rgba(255,255,255,0.09)"], [1, "rgba(255,255,255,0)"]], 128),
   fog: sprite([[0, "rgba(222,228,234,0.42)"], [0.5, "rgba(214,220,228,0.22)"], [1, "rgba(210,216,224,0)"]], 128),
   ffly: sprite([[0, "rgba(255,255,220,1)"], [0.12, "rgba(230,255,140,0.9)"], [0.35, "rgba(190,240,90,0.35)"], [1, "rgba(150,220,60,0)"]], 64),
+  snow: sprite([[0, "rgba(255,255,255,1)"], [0.4, "rgba(240,246,255,0.7)"], [1, "rgba(230,240,255,0)"]], 32),
+  ice: sprite([[0, "rgba(255,255,255,1)"], [0.35, "rgba(220,240,255,0.9)"], [1, "rgba(200,230,255,0)"]], 32),
+  gas: sprite([[0, "rgba(120,200,60,0.5)"], [0.5, "rgba(90,170,40,0.24)"], [1, "rgba(70,140,30,0)"]], 128),
+  blood: sprite([[0, "rgba(150,10,14,0.85)"], [0.6, "rgba(120,6,10,0.45)"], [1, "rgba(90,0,6,0)"]], 64),
   heat: sprite([[0, "rgba(255,226,190,0.32)"], [0.5, "rgba(255,200,150,0.14)"], [1, "rgba(255,180,120,0)"]], 128),
   purp: sprite([[0, "rgba(176,110,230,0.5)"], [0.5, "rgba(150,90,210,0.24)"], [1, "rgba(130,70,190,0)"]], 128),
   mias: sprite([[0, "rgba(70,24,92,0.55)"], [0.5, "rgba(48,16,64,0.28)"], [1, "rgba(30,8,40,0)"]], 128),
@@ -690,6 +694,257 @@ function fireflySys(e) {
     },
   };
 }
+// =============== ตัวช่วยของตกจากฟ้า (หิมะ/ลูกเห็บ/ฝนเลือด) ===============
+// อนุภาคเก็บตำแหน่งที่จะตกถึงพื้น (x,y ฉาก) + ความสูง h (ช่อง) · บนจอ = เลื่อนย้อนทิศลม × h แล้วยกขึ้น h × 0.55 ช่อง (มุมมองเอียง)
+function fallSpawn(e, n, make) { const out = []; for (; n > 0; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(-40, W + 40), y: rand(-40, H + 40) }); if (p) out.push(make(p)); } return out; }
+function fallPos(p, h, wx, wy) { const q = toS({ x: p.x - wx * h * dpi, y: p.y - wy * h * dpi }); return { x: q.x, y: q.y - h * 0.55 * dpi * view.s, gx: toS(p).x, gy: toS(p).y }; }
+
+// =============== ❄️ พายุหิมะ ===============
+function snowSys(e) {
+  const flakes = [], lying = [];
+  let cover = 0;
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000, a = (e.dir * Math.PI) / 180;
+      const wind = 0.4 + 0.5 * L, wx = Math.cos(a) * wind, wy = Math.sin(a) * wind;
+      cover = Math.min(0.06 + 0.05 * L, cover + dt * 0.004 * L);   // หิมะค่อย ๆ ปกคลุม
+      flakes.push(...fallSpawn(e, (60 + 90 * L) * k * dt, (p) => ({ x: p.x, y: p.y, h: rand(3, 6), vh: rand(0.8, 1.4), d: rand(0.4, 1), ph: rand(0, TAU) })));
+      if (flakes.length > 2500) flakes.splice(0, flakes.length - 2500);
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = cover * k; ctx.fillStyle = "#eef4fb"; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = (0.05 + 0.05 * L) * k; ctx.fillStyle = "#9fb4c8"; ctx.fillRect(0, 0, W, H);
+      for (let j = lying.length - 1; j >= 0; j--) { const s = lying[j]; s.life += dt; if (s.life > 4) { lying[j] = lying[lying.length - 1]; lying.pop(); continue; } const q = toS(s); draw(SP.snow, q.x, q.y, s.sz * view.s * 2, (1 - s.life / 4) * 0.6 * k); }
+      for (let j = flakes.length - 1; j >= 0; j--) {
+        const f = flakes[j]; f.h -= f.vh * dt;
+        if (f.h <= 0) { flakes[j] = flakes[flakes.length - 1]; flakes.pop(); if (lying.length < 300 && Math.random() < 0.3) lying.push({ x: f.x, y: f.y, life: 0, sz: 0.04 * dpi * f.d }); continue; }
+        const sw = Math.sin(t * 2 + f.ph) * 0.15;
+        const q = fallPos(f, f.h, wx + sw, wy);
+        draw(SP.snow, q.x, q.y, (0.05 + 0.08 * f.d) * c, (0.5 + 0.5 * f.d) * k);
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
+}
+// =============== 🧊 ลูกเห็บ ===============
+function hailSys(e) {
+  const stones = [], bits = [], lying = [];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, a = (e.dir * Math.PI) / 180, wx = Math.cos(a) * 0.3, wy = Math.sin(a) * 0.3;
+      stones.push(...fallSpawn(e, (12 + 20 * L) * k * dt, (p) => ({ x: p.x, y: p.y, h: rand(5, 8), vh: rand(9, 13), r: rand(0.04, 0.07 + 0.02 * L) * dpi })));
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.08 + 0.04 * L) * k; ctx.fillStyle = "#5c6878"; ctx.fillRect(0, 0, W, H);
+      for (let j = lying.length - 1; j >= 0; j--) { const s = lying[j]; s.life += dt; if (s.life > s.ttl) { lying[j] = lying[lying.length - 1]; lying.pop(); continue; } const q = toS(s), f = s.life / s.ttl; ctx.globalAlpha = (1 - f) * 0.9 * k; ctx.fillStyle = "#eef6ff"; ctx.beginPath(); ctx.arc(q.x, q.y, s.r * view.s * (1 - 0.4 * f), 0, TAU); ctx.fill(); }
+      for (let j = stones.length - 1; j >= 0; j--) {
+        const s = stones[j]; s.h -= s.vh * dt; const q = fallPos(s, Math.max(0, s.h), wx, wy);
+        if (s.h <= 0) {
+          stones[j] = stones[stones.length - 1]; stones.pop();
+          for (let b = 0; b < 3; b++) { const an = rand(0, TAU), v = rand(0.3, 0.9) * dpi; bits.push({ x: s.x, y: s.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v * 0.6, z: 0, vz: rand(0.6, 1.4) * dpi, r: s.r * rand(0.4, 0.7), life: 0, ttl: 0.7 }); }
+          if (lying.length < 250) lying.push({ x: s.x + rand(-0.2, 0.2) * dpi, y: s.y + rand(-0.15, 0.15) * dpi, r: s.r * 0.8, life: 0, ttl: rand(3, 6) });
+          continue;
+        }
+        ctx.globalAlpha = 0.25 * k; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(q.gx, q.gy, s.r * view.s, s.r * view.s * 0.5, 0, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = "#dfeaff"; ctx.lineWidth = s.r * view.s * 0.8; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + wx * 0.5 * c, q.y - 0.5 * c); ctx.stroke();
+        draw(SP.ice, q.x, q.y, s.r * view.s * 2.6, k);
+      }
+      for (let j = bits.length - 1; j >= 0; j--) { const b = bits[j]; b.life += dt; b.vz -= 6 * dpi * dt; b.z = Math.max(0, b.z + b.vz * dt); b.x += b.vx * dt; b.y += b.vy * dt; if (b.life > b.ttl) { bits[j] = bits[bits.length - 1]; bits.pop(); continue; } const q = toS(b); draw(SP.ice, q.x, q.y - b.z * view.s * 0.55, b.r * view.s * 2.4, (1 - b.life / b.ttl) * k); }
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
+}
+// =============== 🩸 ฝนเลือด ===============
+function bloodSys(e) {
+  const drops = [], splash = [], pools = [];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, a = (e.dir * Math.PI) / 180, wind = 0.25 + 0.2 * L, wx = Math.cos(a) * wind, wy = Math.sin(a) * wind;
+      drops.push(...fallSpawn(e, (80 + 90 * L) * k * dt, (p) => ({ x: p.x, y: p.y, h: rand(4, 7), vh: rand(10, 14), d: rand(0.5, 1) })));
+      if (drops.length > 2000) drops.splice(0, drops.length - 2000);
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.1 + 0.06 * L) * k; ctx.fillStyle = "#3a0408"; ctx.fillRect(0, 0, W, H);
+      for (let j = pools.length - 1; j >= 0; j--) { const p = pools[j]; p.life += dt; const f = p.life / p.ttl; if (f >= 1) { pools.splice(j, 1); continue; } const q = toS(p), g = Math.min(1, p.life * 2); ell(SP.blood, q.x, q.y, p.r * view.s * (0.6 + 0.4 * g) * 2, p.r * view.s * (0.6 + 0.4 * g) * 1.3, p.rot, (1 - Math.max(0, f - 0.7) / 0.3) * 0.8 * k); }
+      ctx.lineCap = "round";
+      for (let j = drops.length - 1; j >= 0; j--) {
+        const d = drops[j]; d.h -= d.vh * dt;
+        if (d.h <= 0) { drops[j] = drops[drops.length - 1]; drops.pop(); if (Math.random() < 0.35) splash.push({ x: d.x, y: d.y, life: 0, ttl: 0.35 }); if (Math.random() < 0.025 && pools.length < 90) pools.push({ x: d.x, y: d.y, r: rand(0.15, 0.45) * dpi, rot: rand(0, TAU), life: 0, ttl: rand(10, 16) }); continue; }
+        const q = fallPos(d, d.h, wx, wy), q2 = fallPos(d, d.h + 0.6, wx, wy);
+        ctx.globalAlpha = (0.35 + 0.4 * d.d) * k; ctx.strokeStyle = "#b3121c"; ctx.lineWidth = 0.6 + 1.2 * d.d;
+        ctx.beginPath(); ctx.moveTo(q2.x, q2.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+      step(splash, dt, (p, f) => { const q = toS(p); ctx.globalAlpha = (1 - f) * 0.7 * k; ctx.strokeStyle = "#c0141f"; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(q.x, q.y, (0.03 + 0.12 * f) * c, (0.015 + 0.06 * f) * c, 0, 0, TAU); ctx.stroke(); });
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
+}
+// =============== ☄️ ฝนดาวตก ===============
+function meteorSys(e) {
+  const rocks = [], burns = [], sparks = [], rings = [];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s;
+      for (let n = (0.4 + 0.5 * L) * k * dt; n > 0 && rocks.length < 10; n--) { if (Math.random() > n) break; const p = e.zone ? randIn(e.zone) : toW({ x: rand(0, W), y: rand(0, H) }); if (p) rocks.push({ x: p.x, y: p.y, life: 0, ttl: rand(0.9, 1.4), dx: rand(-1, 1), r: rand(0.12, 0.25) * dpi * (0.8 + 0.2 * L), tr: [] }); }
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.1 + 0.05 * L) * k; ctx.fillStyle = "#120a20"; ctx.fillRect(0, 0, W, H);
+      for (let j = burns.length - 1; j >= 0; j--) { const b = burns[j]; b.life += dt; const f = b.life / b.ttl; if (f >= 1) { burns.splice(j, 1); continue; } const q = toS(b); ctx.globalCompositeOperation = "source-over"; draw(SP.shade, q.x, q.y, b.r * view.s * 4, (1 - Math.max(0, f - 0.6) / 0.4) * 0.8 * k); ctx.globalCompositeOperation = "lighter"; draw(SP.flameRed, q.x, q.y, b.r * view.s * 3, Math.max(0, 1 - f * 2) * k); }
+      ctx.globalCompositeOperation = "lighter";
+      for (let j = rocks.length - 1; j >= 0; j--) {
+        const m = rocks[j]; m.life += dt; const u = Math.min(1, m.life / m.ttl), g = toS(m);
+        const x = g.x + (1 - u) * (5 + m.dx * 3) * c, y = g.y - (1 - u) * 7 * c, rr = m.r * view.s;
+        m.tr.push({ x, y }); if (m.tr.length > 18) m.tr.shift();
+        m.tr.forEach((p, i) => { const f = i / m.tr.length; draw(SP.flame, p.x, p.y, rr * (1 + 2.5 * f), f * 0.55 * k); draw(SP.smoke, p.x, p.y, rr * 3 * (1 - f) + rr, 0); });
+        draw(SP.glowO, x, y, rr * 10, 0.5 * k); draw(SP.ember, x, y, rr * 3, k);
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.3 * u * k; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(g.x, g.y, rr * (2 - u), rr * (1 - 0.5 * u), 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = "lighter";
+        if (u >= 1) {
+          rocks.splice(j, 1); shake(2 + 2 * L);
+          burns.push({ x: m.x, y: m.y, r: m.r * 2.5, life: 0, ttl: rand(8, 12) }); if (burns.length > 30) burns.shift();
+          rings.push({ x: m.x, y: m.y, r: m.r * 10, life: 0, ttl: 0.6 });
+          sparks.push({ x: m.x, y: m.y, life: 0, ttl: 0.35, flash: 1, sz: m.r * 12 });
+          for (let s = 0; s < 18; s++) { const an = rand(0, TAU), v = rand(0.8, 2.5) * dpi; sparks.push({ x: m.x, y: m.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v * 0.6, life: 0, ttl: rand(0.5, 1.1), sz: rand(0.05, 0.1) * dpi }); }
+        }
+      }
+      step(sparks, dt, (p, f) => { const q = toS(p); if (p.flash) { draw(SP.glowO, q.x, q.y, p.sz * view.s, (1 - f) * 1.3 * k); return; } p.vx *= 0.95; p.vy *= 0.95; draw(SP.ember, q.x, q.y, p.sz * view.s * 2.4, (1 - f) * k); });
+      ctx.globalCompositeOperation = "source-over";
+      step(rings, dt, (p, f) => { const q = toS(p), r = p.r * view.s * f; ctx.globalAlpha = (1 - f) * 0.6 * k; ctx.strokeStyle = "#ffd9a0"; ctx.lineWidth = 3 * (1 - f) + 1; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * 0.6, 0, 0, TAU); ctx.stroke(); });
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  };
+}
+// =============== 🌪️ ทอร์นาโด ===============
+function tornadoSys(e) {
+  const debris = [], dust = [];
+  let pos = null, tgt = null;
+  const pick = () => e.zone ? randIn(e.zone) : toW({ x: rand(W * 0.25, W * 0.75), y: rand(H * 0.55, H * 0.85) });
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
+      if (!pos) { pos = pick() || toW({ x: W / 2, y: H / 2 }); tgt = pick() || pos; }
+      const dx = tgt.x - pos.x, dy = tgt.y - pos.y, dd = Math.hypot(dx, dy), sp = (0.5 + 0.3 * L) * dpi * dt;
+      if (dd < sp * 2) tgt = pick() || pos; else { pos.x += (dx / dd) * sp; pos.y += (dy / dd) * sp; }
+      const g = toS(pos), hgt = (5 + 1.5 * L) * c, base = (0.35 + 0.1 * L) * c, top = (2 + 0.6 * L) * c;
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.1 + 0.06 * L) * k; ctx.fillStyle = "#2a2e36"; ctx.fillRect(0, 0, W, H);
+      ell(SP.shade, g.x, g.y, base * 6, base * 3, 0, 0.6 * k);
+      // ฝุ่นวนที่ฐาน
+      for (let n = (25 + 15 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; dust.push({ an: rand(0, TAU), r: rand(0.5, 1.5), life: 0, ttl: rand(0.8, 1.6), sz: rand(0.4, 0.9) }); }
+      step(dust, dt, (p, f) => { p.an += 4 * dt; const rr = base * (1.5 + p.r * (1 + f * 2)); draw(SP.dust, g.x + Math.cos(p.an) * rr, g.y + Math.sin(p.an) * rr * 0.45, p.sz * c * (1 + f), Math.sin(Math.PI * f) * 0.6 * k); });
+      // กรวยลม: วงรีซ้อนกันหมุน กว้างขึ้นด้านบน
+      const N = 34;
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1), w = base + (top - base) * u * u, y = g.y - u * hgt, sway = Math.sin(t * 1.3 + u * 2.5) * 0.4 * c * u;
+        const ph = t * 6 + u * 4;
+        ell(SP.smoke, g.x + sway - Math.cos(ph) * w * 0.2, y + w * 0.05, w * 2.4, w * 0.8, 0, (0.5 + 0.2 * (1 - u)) * k);
+        ell(SP.dust, g.x + sway + Math.cos(ph) * w * 0.25, y, w * 2.2, w * 0.7, 0, (0.55 + 0.25 * (1 - u)) * k);
+        ell(SP.fog, g.x + sway + Math.sin(ph) * w * 0.4, y - w * 0.1, w * 1.2, w * 0.35, 0, 0.25 * k);   // ขอบลมหมุน
+      }
+      // เศษซากหมุนรอบ
+      for (let n = (5 + 4 * L) * k * dt; n > 0; n--) { if (Math.random() > n) break; debris.push({ an: rand(0, TAU), u: rand(0, 0.3), vu: rand(0.15, 0.35), life: 0, ttl: rand(2, 4), sz: rand(0.06, 0.14) * dpi, col: Math.random() < 0.5 ? "#4a3a28" : "#6b5a3a", spin: rand(0, TAU) }); }
+      for (let j = debris.length - 1; j >= 0; j--) {
+        const p = debris[j]; p.life += dt; p.u += p.vu * dt; p.an += (7 - 3 * p.u) * dt; p.spin += 8 * dt;
+        if (p.life > p.ttl || p.u > 1) { debris[j] = debris[debris.length - 1]; debris.pop(); continue; }
+        const w = base + (top - base) * p.u * p.u, x = g.x + Math.cos(p.an) * w * 1.1, y = g.y - p.u * hgt + Math.sin(p.an) * w * 0.35, s = p.sz * view.s;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.spin); ctx.globalAlpha = k; ctx.fillStyle = p.col; ctx.fillRect(-s, -s * 0.4, s * 2, s * 0.8); ctx.restore();
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
+}
+// =============== ☣️ แก๊สพิษเขียว ===============
+function gasSys(e) {
+  const R = rng(e.seed + 51), blobs = [], bub = [];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000;
+      while (blobs.length < 9 + 6 * L) blobs.push({ x: R() * W, y: R() * H, w: 3 + R() * 5, h: 1.4 + R() * 2.2, ph: R() * TAU, vx: (R() - 0.5) * 0.2, vy: (R() - 0.5) * 0.12, r: (R() - 0.5) * 0.6 });
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.05 + 0.04 * L) * k; ctx.fillStyle = "#3d5a12"; ctx.fillRect(0, 0, W, H);
+      for (const b of blobs) {
+        b.x += b.vx * c * dt + Math.sin(t * 0.4 + b.ph) * 0.12 * c * dt; b.y += b.vy * c * dt;
+        const w = b.w * c, h = b.h * c;
+        if (b.x < -w) b.x += W + 2 * w; if (b.x > W + w) b.x -= W + 2 * w; if (b.y < -w) b.y += H + 2 * w; if (b.y > H + w) b.y -= H + 2 * w;
+        const br = 1 + 0.1 * Math.sin(t * 0.7 + b.ph);
+        ell(SP.gas, b.x, b.y, w * br, h * br, b.r, (0.45 + 0.12 * L) * k);
+      }
+      // ฟองผุดจากพื้นแล้วแตก
+      bub.push(...fallSpawn(e, (4 + 4 * L) * k * dt, (p) => ({ x: p.x, y: p.y, life: 0, ttl: rand(0.8, 1.6), r: rand(0.06, 0.16) * dpi })));
+      step(bub, dt, (p, f) => {
+        const q = toS(p), r = p.r * view.s * (f < 0.8 ? f / 0.8 : 1);
+        if (f < 0.85) { ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.6 * k; ctx.strokeStyle = "#b8f06a"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, q.y - r, r, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = "lighter"; draw(SP.miasG, q.x - r * 0.3, q.y - r * 1.3, r * 0.9, 0.5 * k); }
+        else { const g = (f - 0.85) / 0.15; ctx.globalCompositeOperation = "lighter"; draw(SP.miasG, q.x, q.y - r, r * (2 + 3 * g), (1 - g) * 0.6 * k); }
+      });
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  };
+}
+// =============== 🌌 แสงเหนือ ===============
+// ม่านแสงเขียว/ฟ้า/ม่วงพลิ้วเป็นคลื่น หลายชั้น ไล่จากขอบล่างของม่านขึ้นไปจาง · ฉากมืดลงเหมือนกลางคืน + ดาวระยิบ
+function auroraSys(e) {
+  const R = rng(e.seed + 61), stars = Array.from({ length: 70 }, () => ({ x: R(), y: R(), s: 0.5 + R() * 1.2, ph: R() * TAU }));
+  const bands = [{ hue: [80, 255, 160], y: 0.25, amp: 0.08, f: 1.3, sp: 0.25 }, { hue: [90, 220, 255], y: 0.38, amp: 0.06, f: 1.9, sp: -0.18 }, { hue: [190, 110, 255], y: 0.18, amp: 0.05, f: 2.4, sp: 0.15 }];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, t = (now - e.t0) / 1000;
+      let X = 0, Y = 0, BW = W, BH = H;
+      if (e.zone) { const b = e.zone.bb || (e.zone.bb = bbox(e.zone.pts)); const p = toS({ x: b.x0, y: b.y0 }); X = p.x; Y = p.y; BW = b.w * view.s; BH = b.h * view.s; }
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = (0.2 + 0.08 * L) * k; ctx.fillStyle = "#06101e"; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "lighter";
+      for (const s of stars) { ctx.globalAlpha = (0.3 + 0.3 * Math.sin(t * 2 + s.ph)) * k; ctx.fillStyle = "#dfe8ff"; ctx.fillRect(X + s.x * BW, Y + s.y * BH, s.s, s.s); }
+      const cols = 70, colW = BW / cols;
+      for (const [bi, b] of bands.entries()) {
+        if (bi >= L + 1 && bi > 0 && L < 2) continue;
+        for (let i = 0; i < cols; i++) {
+          const u = i / cols, x = X + u * BW;
+          const yb = Y + BH * (b.y + b.amp * Math.sin(u * b.f * TAU + t * b.sp * 4) + 0.03 * Math.sin(u * 13 + t * 1.7));
+          const hgt = BH * (0.18 + 0.12 * Math.sin(u * 7 + t * 0.9 + bi));
+          const inten = (0.5 + 0.5 * Math.sin(u * 5 - t * 1.2 + bi * 2)) * (0.22 + 0.08 * L) * k;
+          const gr = ctx.createLinearGradient(0, yb, 0, yb - hgt);
+          const [r, g, bl] = b.hue;
+          gr.addColorStop(0, `rgba(${r},${g},${bl},${inten})`); gr.addColorStop(0.25, `rgba(${r},${g},${bl},${inten * 0.6})`); gr.addColorStop(1, `rgba(${r},${g},${bl},0)`);
+          ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(x, yb - hgt, colW + 1, hgt + 3);
+        }
+      }
+      ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  };
+}
+// =============== 🌸 ซากุระร่วง / 🍂 ใบไม้ร่วง ===============
+function petalSys(e, kind) {
+  const ps = [];
+  const pal = kind === "sakura" ? ["#ffc6d9", "#ffb3cb", "#ffd9e6", "#f7a6c1"] : ["#d9822b", "#c0452a", "#e3b23c", "#a8542a", "#8c6b2a"];
+  return {
+    tick(dt, now) {
+      const k = env(e, now), L = e.level, c = dpi * view.s, t = (now - e.t0) / 1000, a = (e.dir * Math.PI) / 180, wind = 0.35 + 0.25 * L, wx = Math.cos(a) * wind, wy = Math.sin(a) * wind;
+      ps.push(...fallSpawn(e, (5 + 7 * L) * k * dt, (p) => ({ x: p.x, y: p.y, h: rand(3, 6), vh: rand(0.35, 0.6), ph: rand(0, TAU), rot: rand(0, TAU), vr: rand(-2, 2), flip: rand(2, 4), col: pal[Math.floor(Math.random() * pal.length)], sz: rand(0.8, 1.3), rest: 0 })));
+      ctx.save(); if (e.zone) { zonePath(e.zone); ctx.clip(); }
+      ctx.globalCompositeOperation = "source-over";
+      for (let j = ps.length - 1; j >= 0; j--) {
+        const p = ps[j];
+        if (p.h > 0) { p.h -= p.vh * dt; p.rot += p.vr * dt; } else { p.rest += dt; if (p.rest > 6) { ps[j] = ps[ps.length - 1]; ps.pop(); continue; } }
+        const h = Math.max(0, p.h), sw = Math.sin(t * 1.5 + p.ph) * 0.5;
+        const q = fallPos(p, h, wx + sw * 0.4, wy + Math.cos(t * 1.3 + p.ph) * 0.2);
+        const s = (kind === "sakura" ? 0.09 : 0.13) * c * p.sz, fl = h > 0 ? Math.cos(t * p.flip + p.ph) : 0.6;
+        const fade = p.h > 0 ? 1 : 1 - p.rest / 6;
+        if (h > 0.2) { ctx.globalAlpha = 0.07 * k * Math.max(0, 1 - h / 6); ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(q.gx, q.gy, s * 0.6, s * 0.3, 0, 0, TAU); ctx.fill(); }
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(p.rot); ctx.scale(1, Math.max(0.15, Math.abs(fl)));
+        ctx.globalAlpha = fade * 0.95 * k; ctx.fillStyle = p.col;
+        ctx.beginPath();
+        if (kind === "sakura") { ctx.moveTo(0, -s); ctx.bezierCurveTo(s * 0.9, -s * 0.6, s * 0.7, s * 0.7, 0, s); ctx.bezierCurveTo(-s * 0.7, s * 0.7, -s * 0.9, -s * 0.6, 0, -s); ctx.moveTo(0, -s); ctx.lineTo(-s * 0.15, -s * 0.75); ctx.lineTo(s * 0.15, -s * 0.75); }
+        else { ctx.moveTo(0, -s); ctx.quadraticCurveTo(s * 0.8, -s * 0.1, 0, s); ctx.quadraticCurveTo(-s * 0.8, -s * 0.1, 0, -s); }
+        ctx.fill();
+        if (kind !== "sakura") { ctx.globalAlpha = fade * 0.5 * k; ctx.strokeStyle = "#5a3418"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s * 1.15); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    },
+  };
+}
 // =============== 🟣 ไอสีม่วง ===============
 // ไอหมอกสีม่วงนุ่ม ๆ ลอยเอื่อยเรี่ยพื้น หายใจเข้าออกช้า ๆ + ละอองม่วงจาง ๆ ลอยขึ้นเล็กน้อย (ไม่มืด ไม่มีขอบจอดำ)
 function miasmaSys(e) {
@@ -830,7 +1085,7 @@ function volcanoSys(e) {
     },
   };
 }
-const MAKERS = { fire: fireSys, quake: quakeSys, storm: stormSys, flood: floodSys, rocks: rocksSys, cloud: cloudSys, sand: sandSys, fog: fogSys, miasma: miasmaSys, volcano: volcanoSys, heat: heatSys, firefly: fireflySys };
+const MAKERS = { fire: fireSys, quake: quakeSys, storm: stormSys, flood: floodSys, rocks: rocksSys, cloud: cloudSys, sand: sandSys, fog: fogSys, miasma: miasmaSys, volcano: volcanoSys, heat: heatSys, firefly: fireflySys, snow: snowSys, hail: hailSys, blood: bloodSys, meteor: meteorSys, tornado: tornadoSys, gas: gasSys, aurora: auroraSys, sakura: (e) => petalSys(e, "sakura"), leaves: (e) => petalSys(e, "leaves") };
 // ---------- วงรอบวาด ----------
 let last = performance.now(), gm = false;
 // กันเบราว์เซอร์ค้าง: วาดไม่เกิน 30 เฟรม/วิ · ถ้าเฟรมก่อนใช้เวลานาน เว้นจังหวะให้เบราว์เซอร์ได้หายใจ (หน้า Owlbear ยังกดได้)
@@ -845,7 +1100,7 @@ function frame(now) {
   const live = effects.filter((e) => alive(e, wall));
   for (const id of [...sysById.keys()]) if (!live.some((e) => e.id === id)) sysById.delete(id);
   // ลำดับวาด: น้ำ → แผ่นดินไหว → หินตก → ไฟ → พายุ (พายุอยู่บนสุด)
-  const order = { flood: 0, quake: 1, rocks: 2, miasma: 3, volcano: 3.5, heat: 3.8, firefly: 9, fire: 4, sand: 5, storm: 6, fog: 7, cloud: 8 };
+  const order = { flood: 0, quake: 1, rocks: 2, miasma: 3, volcano: 3.5, heat: 3.8, firefly: 9, aurora: 0.5, gas: 3.2, blood: 6.5, hail: 6.6, snow: 6.7, meteor: 6.8, tornado: 6.9, sakura: 8.5, leaves: 8.5, fire: 4, sand: 5, storm: 6, fog: 7, cloud: 8 };
   for (const e of live.sort((a, b) => order[a.type] - order[b.type])) {
     let s = sysById.get(e.id);
     if (!s) { const mk = MAKERS[e.type]; if (!mk) continue; const ref = { ...e }; s = mk(ref); s.ref = ref; sysById.set(e.id, s); }

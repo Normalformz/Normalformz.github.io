@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=1.8.0";
+import { STATE, SOUND, TOOL, MODES, PENDING_KEY, TYPES, FLOWS, uid, getList, setList, alive } from "./shared.js?v=2.0.0";
 const $ = (id) => document.getElementById(id);
 let P = { type: "fire", level: 2, dir: 0, dur: {} };
 try { P = { ...P, ...JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") }; if (typeof P.dur !== "object") P.dur = {}; } catch { /* ignore */ }
@@ -35,7 +35,7 @@ function renderList() {
     const t = TYPES[e.type] || { icon: "?", name: e.type }, flows = FLOWS.has(e.type);
     return `<div class="item"><b>${t.icon}</b><div>${t.name}<div class="meta">${e.zone ? "ในโซน" : "ทั้งแผนที่"} · ${["", "เบา", "กลาง", "รุนแรง"][e.level]} · <span id="left-${e.id}">${left(e)}</span></div></div><button class="ico" data-stop="${e.id}" type="button" title="หยุด">⏹</button>
       ${flows ? `<div class="live" data-id="${e.id}"><span class="lab">${e.type === "flood" ? "ทิศน้ำ" : "ทิศลม"}</span>${compassHTML(e.dir, "data-ld")}<input type="range" min="0" max="355" step="5" value="${e.dir}" /><span class="deg"><span class="arrow" style="transform:rotate(${e.dir}deg)">➜</span> ${e.dir}°</span></div>` : ""}</div>`;
-  }).join("") : `<div class="empty">ยังไม่มีภัยพิบัติ</div>`;
+  }).join("") : `<div class="empty">ยังไม่มีเอฟเฟกต์</div>`;
   $("list").querySelectorAll("[data-stop]").forEach((b) => b.addEventListener("click", async () => { const l = await getList(OBR); await setList(OBR, l.filter((e) => e.id !== b.dataset.stop && alive(e))); }));
   $("list").querySelectorAll(".live").forEach((row) => {
     const id = row.dataset.id, rg = row.querySelector("input"), deg = row.querySelector(".deg");

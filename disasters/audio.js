@@ -1,7 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=1.8.0";
+import { STATE, SOUND, AUDIO, alive } from "./shared.js?v=2.0.0";
 
-// เสียงภัยพิบัติสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
+// เสียงสภาพแวดล้อมสังเคราะห์สด (ไม่ต้องใช้ไฟล์เสียง) · GM คุมเปิด/ปิดและความดังของทุกคนจากแผง
 // ปุ่มเล็กมุมขวาบนมีไว้แค่ "แตะเพื่อเปิดเสียง" ครั้งแรก (เบราว์เซอร์บังคับ) แล้วย่อหายไป
 document.body.innerHTML = `<button id="b" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0 12px;border-radius:18px;background:rgba(20,18,26,.86);border:1px solid rgba(255,255,255,.18);color:#fff;font:600 12.5px 'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;justify-content:center">🔇 แตะเพื่อเปิดเสียง</button>`;
 const btn = document.getElementById("b");
@@ -76,6 +76,35 @@ function make(e) {
     const s = add(src()), lp = add(filt("lowpass", 400, 0.5)), g = add(gain(0.35)); s.connect(lp); lp.connect(g); g.connect(out);      // ลมกลางคืนเบา ๆ
     every(() => { const t = ac.currentTime, f = 4000 + Math.random() * 900; for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), gg = gain(0), st = t + i * 0.09; o.type = "sine"; o.frequency.value = f; gg.gain.setValueAtTime(0, st); gg.gain.linearRampToValueAtTime(0.05, st + 0.02); gg.gain.linearRampToValueAtTime(0, st + 0.06); o.connect(gg); gg.connect(out); o.start(st); o.stop(st + 0.08); } }, 700, 1800);   // จิ้งหรีด
     out.gain.value = 0.08 + 0.02 * L;
+  } else if (e.type === "snow") {
+    const s = add(src()), b = add(filt("bandpass", 700, 1.2)), g = add(gain(0.8)); s.connect(b); b.connect(g); g.connect(out); add(lfo(b.frequency, 0.12, 400)); add(lfo(g.gain, 0.17, 0.5));   // ลมหิมะหวีดหวิว
+    out.gain.value = 0.1 + 0.06 * L;
+  } else if (e.type === "hail") {
+    const s = add(src()), hp = add(filt("highpass", 3000)), g = add(gain(0.25)); s.connect(hp); hp.connect(g); g.connect(out);
+    every(() => burst("bandpass", 2500 + Math.random() * 3500, 0.025, 0.35 * L, 3), 15, 90 / L);    // เม็ดน้ำแข็งกระทบ
+    out.gain.value = 0.16 + 0.06 * L;
+  } else if (e.type === "blood") {
+    const s = add(src()), b = add(filt("lowpass", 1400, 0.7)); s.connect(b); b.connect(out);         // ฝนหนัก ๆ
+    every(() => { const o = ac.createOscillator(), gg = gain(0), t = ac.currentTime; o.type = "sine"; o.frequency.setValueAtTime(70, t); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.12, t + 1.2); gg.gain.exponentialRampToValueAtTime(0.0001, t + 4); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 4.1); }, 5000, 9000);   // เสียงต่ำน่ากลัว
+    out.gain.value = 0.14 + 0.06 * L;
+  } else if (e.type === "meteor") {
+    const s = add(src()), lp = add(filt("lowpass", 150, 0.7)), g = add(gain(0.6)); s.connect(lp); lp.connect(g); g.connect(out);
+    every(() => { burst("bandpass", 1200, 1.1, 0.25 * L, 0.5); setTimeout(() => { if (ac) { thump(0.7 + 0.2 * L); burst("lowpass", 120, 1.6, 0.9 * L); } }, 1000); }, 1500, 3500);   // หวือ → ตูม
+    out.gain.value = 0.25 + 0.08 * L;
+  } else if (e.type === "tornado") {
+    const s = add(src()), lp = add(filt("lowpass", 260, 0.8)), g = add(gain(1)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.4, 0.35));      // คำราม
+    const s2 = add(src()), b = add(filt("bandpass", 900, 2)), g2 = add(gain(0.4)); s2.connect(b); b.connect(g2); g2.connect(out); add(lfo(b.frequency, 0.3, 500));   // ลมหวีด
+    out.gain.value = 0.22 + 0.08 * L;
+  } else if (e.type === "gas") {
+    const s = add(src()), lp = add(filt("lowpass", 300)), g = add(gain(0.4)); s.connect(lp); lp.connect(g); g.connect(out);
+    every(() => { const o = ac.createOscillator(), gg = gain(0), t = ac.currentTime; o.type = "sine"; o.frequency.setValueAtTime(180 + Math.random() * 200, t); o.frequency.exponentialRampToValueAtTime(600 + Math.random() * 400, t + 0.08); gg.gain.setValueAtTime(0.12, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.1); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 0.12); }, 120, 600 / L);   // ฟองผุด
+    out.gain.value = 0.12 + 0.04 * L;
+  } else if (e.type === "aurora") {
+    for (const f of [220, 277.2, 329.6, 440]) { const o = add(ac.createOscillator()); o.type = "sine"; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004); const g = add(gain(0.05)); o.connect(g); g.connect(out); o.start(); add(lfo(g.gain, 0.05 + Math.random() * 0.08, 0.04)); }   // เสียงฟุ้งลอย
+    out.gain.value = 0.06 + 0.02 * L;
+  } else if (e.type === "sakura" || e.type === "leaves") {
+    const s = add(src()), b = add(filt("bandpass", e.type === "leaves" ? 2200 : 900, 0.6)), g = add(gain(0.5)); s.connect(b); b.connect(g); g.connect(out); add(lfo(g.gain, 0.15, 0.4));   // ลมพัดใบไม้
+    out.gain.value = 0.06 + 0.03 * L;
   } else if (e.type === "volcano") {
     const s = add(src()), lp = add(filt("lowpass", 120, 0.8)), g = add(gain(0.9)); s.connect(lp); lp.connect(g); g.connect(out); add(lfo(g.gain, 0.3, 0.3));          // ครืนต่ำ
     const h = add(src()), bp = add(filt("bandpass", 1800, 0.7)), hg = add(gain(0.22)); h.connect(bp); bp.connect(hg); hg.connect(out);                                 // ลาวาฉ่า

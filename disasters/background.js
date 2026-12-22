@@ -1,5 +1,5 @@
 import OBR, { buildCurve } from "@owlbear-rodeo/sdk";
-import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=1.8.0";
+import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=2.0.0";
 
 let role = "PLAYER", myConn = "", party = [], dpi = 150, overlayOpen = false, audioOpen = false;
 function amHandler() {
@@ -56,7 +56,7 @@ const circlePts = (c, r) => Array.from({ length: 40 }, (_, i) => { const a = (i 
 const rectPts = (a, b) => [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
 async function setupTool() {
   const F = { activeTools: [TOOL] };
-  await OBR.tool.create({ id: TOOL, icons: [{ icon: "/disasters/icon.svg", label: "โซนภัยพิบัติ", filter: { roles: ["GM"] } }], defaultMode: MODES.poly });
+  await OBR.tool.create({ id: TOOL, icons: [{ icon: "/disasters/icon.svg", label: "โซนสภาพแวดล้อม", filter: { roles: ["GM"] } }], defaultMode: MODES.poly });
   await OBR.tool.createMode({
     id: MODES.poly, icons: [{ icon: "/disasters/poly.svg", label: "โซนหลายเหลี่ยม: คลิกต่อจุด · ดับเบิลคลิก/Enter = เริ่ม", filter: F }], cursors: [{ cursor: "crosshair" }],
     onToolClick(_c, ev) { if (!draft) { draft = { pts: [], pv: null }; OBR.notification.show("คลิกต่อจุดรอบพื้นที่ · ดับเบิลคลิกหรือ Enter = เริ่มภัยพิบัติ · Esc = ยกเลิก", "INFO"); } draft.pts.push(ev.pointerPosition); preview(draft.pts, true); return false; },

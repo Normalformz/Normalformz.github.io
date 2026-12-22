@@ -7,12 +7,12 @@ export const OVERLAY = `${ID}/overlay`;
 export const AUDIO = `${ID}/audio`;
 export const PENDING_KEY = "th-disasters-pending"; // localStorage (แผงกับ background อยู่ origin เดียวกัน)
 // ชนิดที่มีทิศ (ลม/น้ำไหล)
-export const FLOWS = new Set(["storm", "flood", "cloud", "sand", "fog"]);
+export const FLOWS = new Set(["storm", "flood", "cloud", "sand", "fog", "snow", "hail", "blood", "sakura", "leaves"]);
 // effect: { id, type, zone: null | { pts:[{x,y}] }, level 1–3, dir (องศา, 0 = ขวา), seed, t0 (ms), dur (วินาที, 0 = จนกว่าจะหยุด) }
 export const TYPES = {
   fire:  { name: "ไฟไหม้",      icon: "🔥", dur: 0 },
   quake: { name: "แผ่นดินไหว",   icon: "🫨", dur: 8 },
-  storm: { name: "ลมแรง / พายุ", icon: "🌪️", dur: 0 },
+  storm: { name: "ลมแรง / พายุ", icon: "⛈️", dur: 0 },
   flood: { name: "น้ำท่วม",      icon: "🌊", dur: 0 },
   rocks: { name: "ถ้ำถล่ม หินตก", icon: "🪨", dur: 8 },
   cloud: { name: "เมฆ",         icon: "☁️", dur: 0 },
@@ -22,6 +22,15 @@ export const TYPES = {
   volcano:{ name: "ภูเขาไฟระเบิด", icon: "🌋", dur: 0 },
   heat:  { name: "ไอร้อน",       icon: "♨️", dur: 0 },
   firefly:{ name: "หิ่งห้อย",     icon: "✨", dur: 0 },
+  snow:  { name: "พายุหิมะ",     icon: "❄️", dur: 0 },
+  hail:  { name: "ลูกเห็บ",       icon: "🧊", dur: 0 },
+  meteor:{ name: "ฝนดาวตก",      icon: "☄️", dur: 0 },
+  tornado:{ name: "ทอร์นาโด",    icon: "🌪️", dur: 0 },
+  gas:   { name: "แก๊สพิษ",       icon: "☣️", dur: 0 },
+  blood: { name: "ฝนเลือด",      icon: "🩸", dur: 0 },
+  aurora:{ name: "แสงเหนือ",     icon: "🌌", dur: 0 },
+  sakura:{ name: "ซากุระร่วง",    icon: "🌸", dur: 0 },
+  leaves:{ name: "ใบไม้ร่วง",     icon: "🍂", dur: 0 },
 };
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export async function getList(OBR) { const m = await OBR.scene.getMetadata(); return ((m[STATE] || {}).list || []).slice(); }
