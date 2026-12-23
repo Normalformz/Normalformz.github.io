@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.5.3";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.5.4";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -87,7 +87,7 @@ setInterval(async () => {
 // ---------- เครื่องมือวางแสง (GM) ----------
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
-  const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") !== "0";
+  const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") === "1";   // ค่าเริ่มต้น: ซ่อนจุด
   return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(1)
     .fillColor("#ffd27a").fillOpacity(show ? 0.9 : 0)   // จุดเล็ก ๆ เห็นแค่ GM (ซ่อน/แสดงได้จากแผง).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
 }
@@ -120,9 +120,10 @@ async function onScene(isReady) {
   const old = await OBR.scene.local.getItems((i) => i.name === "Flicker light" || i.name === "Flicker glow").catch(() => []);
   if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)).catch(() => {});
   built.clear();
-  if (role === "GM" && localStorage.getItem("th-lights-dots") !== "0") {   // ทำจุดแสงเก่า (ที่เคยโปร่งใส) ให้เห็นเป็นจุดเล็ก
-    const ms = await OBR.scene.items.getItems((i) => !!i.metadata[META] && i.style && i.style.fillOpacity < 0.5).catch(() => []);
-    if (ms.length) await OBR.scene.items.updateItems(ms.map((i) => i.id), (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = 0.9; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } }).catch(() => {});
+  if (role === "GM") {   // ทำทุกจุดให้ตรงกับปุ่ม 👁️ (ค่าเริ่มต้น = ซ่อน)
+    const show = localStorage.getItem("th-lights-dots") === "1", op = show ? 0.9 : 0;
+    const ms = await OBR.scene.items.getItems((i) => !!i.metadata[META] && i.style && (i.style.fillOpacity !== op || i.style.strokeOpacity !== 0)).catch(() => []);
+    if (ms.length) await OBR.scene.items.updateItems(ms.map((i) => i.id), (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = op; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } }).catch(() => {});
   }
   await gridInfo();
   sync();

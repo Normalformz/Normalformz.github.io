@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.3";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.4";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -85,7 +85,7 @@ OBR.onReady(async () => {
 
 // ซ่อน/แสดงจุดแสงทั้งหมด (จุดเป็น item ที่ซ่อนจากผู้เล่นอยู่แล้ว ปุ่มนี้แค่ทำให้ GM มองไม่เห็นด้วย)
 $("dots").addEventListener("click", async () => {
-  const show = localStorage.getItem("th-lights-dots") === "0";
+  const show = localStorage.getItem("th-lights-dots") !== "1";
   localStorage.setItem("th-lights-dots", show ? "1" : "0");
   const ids = (await OBR.scene.items.getItems((i) => !!i.metadata[META])).map((i) => i.id);
   if (ids.length) await OBR.scene.items.updateItems(ids, (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = show ? 0.9 : 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } });
