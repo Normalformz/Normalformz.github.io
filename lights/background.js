@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.6.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.6.1";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -18,7 +18,7 @@ async function gridInfo() {
 function makeLocal(m, cfg) {
   const px = Math.max(dpi * 0.05, cfg.ft * ftPx), items = [], rings = [];
   const light = buildLight().position(m.position)   // ไม่ attach กับจุดที่ซ่อน (แบบเดียวกับแสงของ Hawkhaven ที่ใช้ได้) · ย้ายจุด = สร้างใหม่
-    .attenuationRadius(px).sourceRadius(0).falloff(1).lightType(cfg.need ? "SECONDARY" : "PRIMARY").zIndex(Date.now() * 10)   /* ต้องสูงกว่า zIndex ของภาพแผนที่ (ค่าเริ่มต้นคือเวลาที่วาง) ไม่งั้นแสงอยู่ใต้ภาพ */.name("Flicker light").build();
+    .attenuationRadius(px).sourceRadius(0).falloff(1).lightType("PRIMARY")   /* ผู้เล่นทุกคนเห็นแสงเสมอ */.zIndex(Date.now() * 10)   /* ต้องสูงกว่า zIndex ของภาพแผนที่ (ค่าเริ่มต้นคือเวลาที่วาง) ไม่งั้นแสงอยู่ใต้ภาพ */.name("Flicker light").build();
   items.push(light);
   // v1.1.0: ไม่มีวงเรืองแสงสี เอาแค่แสงที่เปิดแผนที่
   if (false) RINGS.forEach((k, i) => {

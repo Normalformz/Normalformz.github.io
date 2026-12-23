@@ -37,7 +37,7 @@
   </style>
 </head>
 <body>
-  <header><h1>🔥 Flicker Lights <small>v1.6.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
+  <header><h1>🔥 Flicker Lights <small>v1.6.1</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
   <div id="gm" class="hide">
     <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
@@ -49,7 +49,7 @@
       <div class="row"><span>ความสว่าง</span><b><span id="brV">100</span>%</b></div>
       <input id="br" type="range" min="30" max="130" step="5" value="100" />
       <label class="chk hide"><input type="checkbox" id="glow" /> glow</label>
-      <label class="chk"><input type="checkbox" id="reveal" /> 👁️ ต้องให้ตัวละครมองเห็นก่อนแสงถึงจะติด</label>
+      <label class="chk hide"><input type="checkbox" id="reveal" /></label>
     </div>
     <div class="panel">
       <button class="btn pri" id="place" type="button">🖱️ วางแสง (คลิกบนแผนที่)</button>
@@ -63,6 +63,6 @@
     </div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.6.0"></script>
+  <script type="module" src="./panel.js?v=1.6.1"></script>
 </body>
 </html>
