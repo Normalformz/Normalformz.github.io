@@ -1,9 +1,10 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.3";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.5.0";
 
-let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
+const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
+let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
 const circle = (r) => { const n = 28, pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); } return pts; };
 const lighten = (hex, k) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = (v) => Math.round(v + (255 - v) * k); return "#" + ((m(r) << 16) | (m(g) << 8) | m(b)).toString(16).padStart(6, "0"); };
@@ -16,8 +17,8 @@ async function gridInfo() {
 }
 function makeLocal(m, cfg) {
   const px = Math.max(dpi * 0.05, cfg.ft * ftPx), items = [], rings = [];
-  const light = buildLight().position(m.position).attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"])
-    .attenuationRadius(px).sourceRadius(0).falloff(0.8).lightType(cfg.need ? "SECONDARY" : "PRIMARY").zIndex(1).name("Flicker light").build();
+  const light = buildLight().position(m.position)   // ไม่ attach กับจุดที่ซ่อน (แบบเดียวกับแสงของ Hawkhaven ที่ใช้ได้) · ย้ายจุด = สร้างใหม่
+    .attenuationRadius(px).sourceRadius(0).falloff(1).lightType(cfg.need ? "SECONDARY" : "PRIMARY").zIndex(1).name("Flicker light").build();
   items.push(light);
   // v1.1.0: ไม่มีวงเรืองแสงสี เอาแค่แสงที่เปิดแผนที่
   if (false) RINGS.forEach((k, i) => {
@@ -48,7 +49,7 @@ async function sync() {
     for (const m of marks) {
       const cfg = { ...defaults(m.metadata[META].style), ...m.metadata[META] }, sc = m.scale ? (Math.abs(m.scale.x) + Math.abs(m.scale.y)) / 2 : 1;
       cfg.ft = cfg.ft * sc;   // ระหว่างกำลังย่อ/ขยาย ให้แสงตามทันที
-      const sig = JSON.stringify(cfg) + "|" + ftPx;
+      const sig = JSON.stringify(cfg) + "|" + ftPx + "|" + Math.round(m.position.x) + "," + Math.round(m.position.y);
       const b = built.get(m.id);
       if (b && b.sig === sig) continue;
       if (b) del.push(b.light, ...b.rings);
@@ -57,7 +58,7 @@ async function sync() {
       built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px });
     }
     if (del.length) await OBR.scene.local.deleteItems(del).catch(() => {});
-    if (add.length) await OBR.scene.local.addItems(add).catch((e) => console.warn("lights add", e));
+    if (add.length) await OBR.scene.local.addItems(add).catch((e) => { console.warn("lights add", e); if (role === "GM" && !warned) { warned = true; OBR.notification.show("สร้างแสงไม่ได้: " + errText(e), "ERROR"); } });
   } finally { syncing = false; if (again) { again = false; sync(); } }
 }
 // ---------- กระพริบ: อัปเดตเฉพาะของในเครื่อง 10 ครั้ง/วิ ----------
@@ -84,7 +85,6 @@ setInterval(async () => {
 }, 100);
 
 // ---------- เครื่องมือวางแสง (GM) ----------
-const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
   const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") !== "0";
