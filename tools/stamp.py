@@ -18,3 +18,8 @@ for f in d.glob("*.js"):
     t = re.sub(r'const VERSION = "[0-9.]+";', f'const VERSION = "{v}";', t)
     f.write_text(t)
 print("stamped", d, v)
+# ลิงก์ติดตั้งแบบสั้น: สำเนา manifest ไว้ที่ราก (path ใน manifest เป็นแบบ /โฟลเดอร์/... จึงใช้ได้เหมือนเดิม)
+SHORT = {"lights": "light.json"}
+if d.name in SHORT:
+    (d.parent / SHORT[d.name]).write_text((d / "manifest.json").read_text())
+    print("short link /" + SHORT[d.name])
