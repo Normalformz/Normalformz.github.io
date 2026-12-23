@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.2";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.3";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -84,6 +84,7 @@ setInterval(async () => {
 }, 100);
 
 // ---------- เครื่องมือวางแสง (GM) ----------
+const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
   const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") !== "0";
@@ -99,7 +100,16 @@ async function setupTool() {
       try { cfg = pending(); } catch (e) { cfg = defaults(); }
       Promise.resolve().then(() => OBR.scene.items.addItems([marker(ev.pointerPosition, cfg)]))
         .then(() => OBR.notification.show(`วาง${(STYLES[cfg.style] || STYLES.torch).name}แล้ว`, "SUCCESS"))
-        .catch((e) => { console.error(e); OBR.notification.show("วางแสงไม่ได้: " + (e && e.message || e), "ERROR"); });
+        .catch((e) => {   // ลองอีกครั้งด้วยจุดแบบพื้นฐานที่สุด แล้วแสดงสาเหตุให้อ่านออก
+          console.error("lights place", e);
+          const why = errText(e);
+          const basic = buildCurve().points(circle(dpi * 0.12)).position(ev.pointerPosition).closed(true)
+            .fillColor("#ffd27a").fillOpacity(0.9).strokeColor("#ffd27a").strokeOpacity(1).strokeWidth(2)
+            .layer("PROP").visible(false).name("Flicker light point").metadata({ [META]: JSON.parse(JSON.stringify(cfg)) }).build();
+          return OBR.scene.items.addItems([basic])
+            .then(() => OBR.notification.show(`วาง${(STYLES[cfg.style] || STYLES.torch).name}แล้ว (แบบสำรอง)`, "SUCCESS"))
+            .catch((e2) => OBR.notification.show("วางแสงไม่ได้: " + why + " / " + errText(e2), "ERROR"));
+        });
       return false;
     },
   });
