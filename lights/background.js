@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.3.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.0";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -36,8 +36,6 @@ async function sync() {
   syncing = true;
   try {
     const marks = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
-    const solid = role === "GM" ? marks.filter((m) => m.style && (m.style.fillOpacity > 0 || m.style.strokeOpacity > 0)).map((m) => m.id) : [];
-    if (solid.length) OBR.scene.items.updateItems(solid, (l) => { for (const it of l) { it.style.fillOpacity = 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } }).catch(() => {});   // ทำจุดเก่าให้โปร่ง
     // GM ย่อ/ขยายจุดแสงด้วยที่จับของ Owlbear → เอาสเกลไปคูณรัศมี แล้วคืนสเกลเป็น 1 (แผงจะแสดง ft ถูกต้อง)
     const scaled = role === "GM" ? marks.filter((m) => m.scale && Math.abs(Math.abs(m.scale.x) - 1) > 0.01) : [];
     if (scaled.length) OBR.scene.items.updateItems(scaled.map((m) => m.id), (l) => { for (const it of l) {
@@ -88,9 +86,9 @@ setInterval(async () => {
 // ---------- เครื่องมือวางแสง (GM) ----------
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
-  const r = dpi * 0.22, st = STYLES[cfg.style] || STYLES.torch;
+  const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") !== "0";
   return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(0)
-    .fillColor(cfg.color).fillOpacity(0)   // v1.1.1: จุดแสงโปร่งใสหมด (ยังคลิกเลือก/ลากได้).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
+    .fillColor("#ffd27a").fillOpacity(show ? 0.9 : 0)   // จุดเล็ก ๆ เห็นแค่ GM (ซ่อน/แสดงได้จากแผง).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
 }
 async function setupTool() {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });
@@ -110,6 +108,10 @@ async function onScene(isReady) {
   const old = await OBR.scene.local.getItems((i) => i.name === "Flicker light" || i.name === "Flicker glow").catch(() => []);
   if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)).catch(() => {});
   built.clear();
+  if (role === "GM" && localStorage.getItem("th-lights-dots") !== "0") {   // ทำจุดแสงเก่า (ที่เคยโปร่งใส) ให้เห็นเป็นจุดเล็ก
+    const ms = await OBR.scene.items.getItems((i) => !!i.metadata[META] && i.style && i.style.fillOpacity < 0.5).catch(() => []);
+    if (ms.length) await OBR.scene.items.updateItems(ms.map((i) => i.id), (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = 0.9; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } }).catch(() => {});
+  }
   await gridInfo();
   sync();
 }
