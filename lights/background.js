@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.5.4";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.6.0";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -55,7 +55,7 @@ async function sync() {
       if (b) del.push(b.light, ...b.rings);
       const L = makeLocal(m, cfg);
       add.push(...L.items);
-      built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px });
+      built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px, pos: { x: m.position.x, y: m.position.y } });
     }
     if (del.length) await OBR.scene.local.deleteItems(del).catch(() => {});
     if (add.length) await OBR.scene.local.addItems(add).catch((e) => { console.warn("lights add", e); if (role === "GM" && !warned) { warned = true; OBR.notification.show("สร้างแสงไม่ได้: " + errText(e), "ERROR"); } });
@@ -63,7 +63,7 @@ async function sync() {
 }
 // ---------- กระพริบ: อัปเดตเฉพาะของในเครื่อง 10 ครั้ง/วิ ----------
 let ticking = false;
-setInterval(async () => {
+setInterval(async () => {   // 12 ครั้ง/วิ
   if (!ready || ticking || !built.size || document.visibilityState === "hidden") return;
   ticking = true;
   const t = Date.now() / 1000, vals = new Map(), ids = [];
@@ -76,13 +76,18 @@ setInterval(async () => {
     await OBR.scene.local.updateItems(ids, (list) => {
       for (const it of list) {
         const x = vals.get(it.id); if (!x) continue;
-        if (x.kind === "L") it.attenuationRadius = Math.max(1, x.b.px * lightK(x.b.cfg.style, x.v));
+        if (x.kind === "L") {
+          it.attenuationRadius = Math.max(1, x.b.px * lightK(x.b.cfg.style, x.v));
+          const wv = waver(x.b.cfg.style, t, x.b.seed);
+          it.falloff = wv.falloff;
+          if (x.b.pos) it.position = { x: x.b.pos.x + wv.dx * dpi, y: x.b.pos.y + wv.dy * dpi };
+        }
         else { const s = ringScale(x.b.cfg.style, x.v); it.scale = { x: s, y: s }; it.style.fillOpacity = ringAlpha(x.i, x.v); }
       }
     });
   } catch { /* ignore */ }
   ticking = false;
-}, 100);
+}, 80);
 
 // ---------- เครื่องมือวางแสง (GM) ----------
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }

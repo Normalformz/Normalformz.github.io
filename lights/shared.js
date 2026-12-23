@@ -42,6 +42,14 @@ export function flicker(style, t, s) {
 // ค่าความสว่าง → ขนาดแสงจริง / ขนาดและความเข้มของวงเรือง
 export const RINGS = Array.from({ length: 10 }, (_, i) => 1 - i * 0.09);                 // 1 → 0.19
 export const RING_A = RINGS.map((k, i) => 0.035 + 0.022 * i);                            // ข้างนอกจาง ข้างในเข้ม
-export const lightK = (style, v) => (style === "broken" ? v : 0.7 + 0.3 * v);
+export const lightK = (style, v) => (style === "broken" ? v : 0.3 + 0.7 * v);   // v1.6: กระพริบแรงขึ้น (รัศมีขยับ ~ 65–100%)
+// ขอบแสงฟุ้ง/คมสลับกัน + ต้นแสงส่ายเล็กน้อย (เปลวไฟพริ้ว) · คืน { falloff, dx, dy } (dx,dy เป็นสัดส่วนของ 1 ช่อง)
+export function waver(style, t, s) {
+  const w = (f, p) => Math.sin(t * f + s * p);
+  const amp = { torch: 0.09, candle: 0.05, broken: 0, magic: 0.06 }[style] ?? 0.06;
+  const dx = amp * (0.6 * w(5.3, 1.7) + 0.4 * w(11.9, 4.1)), dy = amp * (0.6 * w(4.7, 2.9) + 0.4 * w(13.1, 0.7));
+  const falloff = style === "broken" ? 0.6 : 1 + 0.6 * (0.5 + 0.5 * w(7.3, 3.3)) * (0.5 + 0.5 * w(2.1, 5.9));
+  return { falloff, dx, dy };
+}
 export const ringScale = (style, v) => (style === "broken" ? 0.92 + 0.08 * v : 0.85 + 0.17 * v);
 export const ringAlpha = (i, v) => Math.min(0.6, RING_A[i] * Math.pow(Math.max(0, v), 1.4) * 1.2);
