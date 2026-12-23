@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.1";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -94,10 +94,12 @@ async function setupTool() {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });
   await OBR.tool.createMode({
     id: MODE, icons: [{ icon: "/lights/icon.svg", label: "คลิกบนแผนที่เพื่อวางแสง (ค่าตามแผง Flicker Lights)", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "crosshair" }],
-    async onToolClick(_c, ev) {
-      const cfg = pending();
-      await OBR.scene.items.addItems([marker(ev.pointerPosition, cfg)]);
-      OBR.notification.show(`วาง${STYLES[cfg.style].name}แล้ว · ลากจุดเพื่อย้าย · กด Delete เพื่อลบ`, "SUCCESS");
+    onToolClick(_c, ev) {   // ต้องเป็นฟังก์ชันธรรมดา คืน false ทันที (แบบ Town Doors) · ถ้าพังให้ขึ้นข้อความ
+      let cfg;
+      try { cfg = pending(); } catch (e) { cfg = defaults(); }
+      Promise.resolve().then(() => OBR.scene.items.addItems([marker(ev.pointerPosition, cfg)]))
+        .then(() => OBR.notification.show(`วาง${(STYLES[cfg.style] || STYLES.torch).name}แล้ว`, "SUCCESS"))
+        .catch((e) => { console.error(e); OBR.notification.show("วางแสงไม่ได้: " + (e && e.message || e), "ERROR"); });
       return false;
     },
   });

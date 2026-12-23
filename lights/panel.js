@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.4.0";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.4.1";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -36,7 +36,8 @@ $("reveal").addEventListener("change", () => save({ need: $("reveal").checked })
 $("place").addEventListener("click", async () => {
   if (selected.length) { await OBR.player.deselect(); }
   try { localStorage.setItem(PENDING, JSON.stringify(cfg)); } catch { /* ignore */ }
-  await OBR.tool.activateTool(TOOL);
+  try { await OBR.tool.activateTool(TOOL); OBR.notification.show("คลิกบนแผนที่เพื่อวางแสง", "INFO"); }
+  catch (e) { OBR.notification.show("เปิดเครื่องมือวางแสงไม่ได้: " + (e && e.message || e) + " · ลองรีเฟรชหน้า", "ERROR"); }
 });
 $("delAll").addEventListener("click", async () => {
   const items = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
