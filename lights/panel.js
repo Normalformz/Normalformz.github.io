@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.6.3";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.7.0";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -12,7 +12,7 @@ function draw() {
   $("sw").innerHTML = SWATCH.map((c) => `<button data-c="${c}" style="background:${c}" class="${cfg.color.toLowerCase() === c ? "on" : ""}" type="button" title="${c}"></button>`).join("") + `<input type="color" id="pick" value="${cfg.color}" title="เลือกสีเอง" />`;
   $("ft").value = Math.min(120, cfg.ft); $("ftN").value = cfg.ft;
   $("br").value = Math.round((cfg.bright ?? 1) * 100); $("brV").textContent = $("br").value;
-  $("glow").checked = cfg.glow !== false; $("reveal").checked = !!cfg.need;
+  $("glow").checked = cfg.glow !== false; $("reveal").checked = cfg.sight !== false;
   $("mode").textContent = selected.length ? `กำลังแก้แสงที่เลือก ${selected.length} ดวง` : "กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง";
   $("mode").classList.toggle("sel", selected.length > 0);
 }
@@ -32,7 +32,7 @@ $("ft").addEventListener("change", () => save({ ft: +$("ft").value }));
 $("br").addEventListener("input", () => ($("brV").textContent = $("br").value));
 $("br").addEventListener("change", () => save({ bright: $("br").value / 100 }));
 $("glow").addEventListener("change", () => save({ glow: $("glow").checked }));
-$("reveal").addEventListener("change", () => save({ need: $("reveal").checked }));
+$("reveal").addEventListener("change", () => save({ sight: $("reveal").checked }));
 $("place").addEventListener("click", async () => {
   if (selected.length) { await OBR.player.deselect(); }
   try { localStorage.setItem(PENDING, JSON.stringify(cfg)); } catch { /* ignore */ }
