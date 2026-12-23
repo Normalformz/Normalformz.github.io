@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.2";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.3";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -56,6 +56,12 @@ $("list").addEventListener("click", async (e) => {
 });
 async function renderList() {
   const items = await OBR.scene.items.getItems((i) => !!i.metadata[META]).catch(() => []);
+  // ตรวจว่าเครื่องนี้สร้างแสงจริง (local) ไว้กี่ดวง + รัศมี เพื่อหาสาเหตุเวลาแสงไม่ขึ้น
+  try {
+    const ls = await OBR.scene.local.getItems((i) => i.name === "Flicker light");
+    const dpi = await OBR.scene.grid.getDpi();
+    $("diag").textContent = `ตรวจสอบ: จุด ${items.length} · แสงจริงในเครื่องนี้ ${ls.length} ดวง` + (ls[0] ? ` · รัศมี ${Math.round(ls[0].attenuationRadius)} px (1 ช่อง = ${Math.round(dpi)} px) · ${ls[0].lightType}` : "");
+  } catch (e) { $("diag").textContent = "ตรวจสอบไม่ได้: " + (e && e.message || e); }
   $("list").innerHTML = items.length ? items.map((it) => { const m = it.metadata[META], s = STYLES[m.style] || STYLES.torch; return `<div class="li"><span><span class="dot" style="background:${m.color}"></span>${s.icon} ${s.name} · ${m.ft} ft</span><span><button class="ico" data-sel="${it.id}" title="ไปที่แสงนี้" type="button">🎯</button> <button class="ico" data-del="${it.id}" title="ลบ" type="button">✕</button></span></div>`; }).join("") : `<p class="note">ยังไม่มีแสง · กด "วางแสง" แล้วคลิกบนแผนที่</p>`;
 }
 async function onSelection(ids) {
@@ -73,7 +79,7 @@ OBR.onReady(async () => {
   draw();
   onSelection(await OBR.player.getSelection());
   OBR.player.onChange((p) => onSelection(p.selection));
-  renderList();
+  renderList(); pReady = true;
   OBR.scene.items.onChange(() => renderList());
 });
 
@@ -85,3 +91,6 @@ $("dots").addEventListener("click", async () => {
   if (ids.length) await OBR.scene.items.updateItems(ids, (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = show ? 0.9 : 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } });
   OBR.notification.show(show ? "แสดงจุดแสงแล้ว" : "ซ่อนจุดแสงแล้ว (ยังคลิกตรงกลางแสงหรือกด 🎯 เพื่อเลือกได้)", "INFO");
 });
+
+let pReady = false;
+setInterval(() => { if (pReady && document.visibilityState !== "hidden") renderList().catch(() => {}); }, 3000);

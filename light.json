@@ -1,6 +1,6 @@
 {
   "name": "Flicker Lights · แสงไฟกระพริบ",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "manifest_version": 1,
   "author": "One Shot DnD",
   "description": "แสงไฟกระพริบ: คบเพลิง เทียน หลอดไฟเสีย แสงเวท",
@@ -8,9 +8,9 @@
   "action": {
     "title": "Flicker Lights",
     "icon": "/lights/icon.svg",
-    "popover": "/lights/panel.html?v=1.5.2",
+    "popover": "/lights/panel.html?v=1.5.3",
     "width": 340,
     "height": 560
   },
-  "background_url": "/lights/background.html?v=1.5.2"
+  "background_url": "/lights/background.html?v=1.5.3"
 }
