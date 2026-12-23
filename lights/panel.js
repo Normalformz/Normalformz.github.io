@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.4.1";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.4.2";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -78,6 +78,6 @@ $("dots").addEventListener("click", async () => {
   const show = localStorage.getItem("th-lights-dots") === "0";
   localStorage.setItem("th-lights-dots", show ? "1" : "0");
   const ids = (await OBR.scene.items.getItems((i) => !!i.metadata[META])).map((i) => i.id);
-  if (ids.length) await OBR.scene.items.updateItems(ids, (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = show ? 0.9 : 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } });
+  if (ids.length) await OBR.scene.items.updateItems(ids, (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = show ? 0.9 : 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } });
   OBR.notification.show(show ? "แสดงจุดแสงแล้ว" : "ซ่อนจุดแสงแล้ว (ยังคลิกตรงกลางแสงหรือกด 🎯 เพื่อเลือกได้)", "INFO");
 });

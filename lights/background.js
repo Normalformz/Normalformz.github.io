@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.1";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.4.2";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -22,7 +22,7 @@ function makeLocal(m, cfg) {
   // v1.1.0: ไม่มีวงเรืองแสงสี เอาแค่แสงที่เปิดแผนที่
   if (false) RINGS.forEach((k, i) => {
     const col = i >= 7 ? lighten(cfg.color, 0.25 + 0.12 * (i - 7)) : cfg.color;   // แกนกลางสว่างขึ้น
-    const it = buildCurve().points(circle(px * k)).position(m.position).closed(true).tension(0.4).strokeWidth(0).strokeOpacity(0)
+    const it = buildCurve().points(circle(px * k)).position(m.position).closed(true).tension(0.4).strokeWidth(1).strokeOpacity(0)
       .fillColor(col).fillOpacity(RING_A[i]).layer("PROP").zIndex(-1e6 + i).disableHit(true).locked(true)
       .attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"]).name("Flicker glow").build();
     items.push(it); rings.push(it.id);
@@ -87,7 +87,7 @@ setInterval(async () => {
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
   const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") !== "0";
-  return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(0)
+  return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(1)
     .fillColor("#ffd27a").fillOpacity(show ? 0.9 : 0)   // จุดเล็ก ๆ เห็นแค่ GM (ซ่อน/แสดงได้จากแผง).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
 }
 async function setupTool() {
@@ -112,7 +112,7 @@ async function onScene(isReady) {
   built.clear();
   if (role === "GM" && localStorage.getItem("th-lights-dots") !== "0") {   // ทำจุดแสงเก่า (ที่เคยโปร่งใส) ให้เห็นเป็นจุดเล็ก
     const ms = await OBR.scene.items.getItems((i) => !!i.metadata[META] && i.style && i.style.fillOpacity < 0.5).catch(() => []);
-    if (ms.length) await OBR.scene.items.updateItems(ms.map((i) => i.id), (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = 0.9; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } }).catch(() => {});
+    if (ms.length) await OBR.scene.items.updateItems(ms.map((i) => i.id), (l) => { for (const it of l) { it.style.fillColor = "#ffd27a"; it.style.fillOpacity = 0.9; it.style.strokeOpacity = 0; it.style.strokeWidth = 1; } }).catch(() => {});
   }
   await gridInfo();
   sync();
