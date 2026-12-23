@@ -37,7 +37,7 @@
   </style>
 </head>
 <body>
-  <header><h1>🔥 Flicker Lights <small>v1.5.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
+  <header><h1>🔥 Flicker Lights <small>v1.5.1</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
   <div id="gm" class="hide">
     <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
@@ -56,12 +56,12 @@
       <p class="note">คลิกเลือกจุดแสงบนแผนที่ (จุดเหลืองเล็ก ๆ เห็นแค่ GM · กด 👁️ เพื่อซ่อน/แสดง) แล้วปรับค่าด้านบนได้เลย · ลากเพื่อย้าย · ลากมุมกรอบเพื่อย่อ/ขยายแสง · กด Delete เพื่อลบ</p>
     </div>
     <div class="panel">
-      <div class="row"><b>แสงในฉากนี้</b><span><button class="ico" id="dots" title="ซ่อน/แสดงจุดแสง (เห็นแค่ GM)" type="button">👁️</button> <button class="ico" id="delAll" title="ลบแสงทั้งหมด" type="button">🗑️</button></span></div>
+      <div class="row"><b>แสงในฉากนี้ (🎯 = ไปที่แสง)</b><span><button class="ico" id="dots" title="ซ่อน/แสดงจุดแสง (เห็นแค่ GM)" type="button">👁️</button> <button class="ico" id="delAll" title="ลบแสงทั้งหมด" type="button">🗑️</button></span></div>
       <div class="list" id="list"></div>
       <p class="note">แสงจริงจะส่องเปิดหมอกเมื่อฉากเปิด Fog แบบ Dynamic Fog อยู่ · แสงเปิดหมอกรอบ ๆ ทันที (กำแพงบังได้)</p>
     </div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.5.0"></script>
+  <script type="module" src="./panel.js?v=1.5.1"></script>
 </body>
 </html>

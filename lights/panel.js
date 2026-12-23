@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.0";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.5.1";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -48,11 +48,15 @@ $("delAll").addEventListener("click", async () => {
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.del) await OBR.scene.items.deleteItems([b.dataset.del]);
-  if (b.dataset.sel) await OBR.player.select([b.dataset.sel]);
+  if (b.dataset.sel) {   // เลือก + เลื่อนจอไปที่แสงดวงนั้น
+    await OBR.player.select([b.dataset.sel]);
+    try { const bb = await OBR.scene.items.getItemBounds([b.dataset.sel]), pad = 600;
+      await OBR.viewport.animateToBounds({ ...bb, min: { x: bb.center.x - pad, y: bb.center.y - pad }, max: { x: bb.center.x + pad, y: bb.center.y + pad }, width: pad * 2, height: pad * 2 }); } catch (e) { console.warn(e); }
+  }
 });
 async function renderList() {
   const items = await OBR.scene.items.getItems((i) => !!i.metadata[META]).catch(() => []);
-  $("list").innerHTML = items.length ? items.map((it) => { const m = it.metadata[META], s = STYLES[m.style] || STYLES.torch; return `<div class="li"><span><span class="dot" style="background:${m.color}"></span>${s.icon} ${s.name} · ${m.ft} ft</span><span><button class="ico" data-sel="${it.id}" title="เลือก" type="button">🎯</button> <button class="ico" data-del="${it.id}" title="ลบ" type="button">✕</button></span></div>`; }).join("") : `<p class="note">ยังไม่มีแสง · กด "วางแสง" แล้วคลิกบนแผนที่</p>`;
+  $("list").innerHTML = items.length ? items.map((it) => { const m = it.metadata[META], s = STYLES[m.style] || STYLES.torch; return `<div class="li"><span><span class="dot" style="background:${m.color}"></span>${s.icon} ${s.name} · ${m.ft} ft</span><span><button class="ico" data-sel="${it.id}" title="ไปที่แสงนี้" type="button">🎯</button> <button class="ico" data-del="${it.id}" title="ลบ" type="button">✕</button></span></div>`; }).join("") : `<p class="note">ยังไม่มีแสง · กด "วางแสง" แล้วคลิกบนแผนที่</p>`;
 }
 async function onSelection(ids) {
   const items = ids && ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
