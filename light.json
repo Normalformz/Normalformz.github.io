@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "manifest_version": 1,
   "author": "One Shot DnD",
-  "description": "แสงไฟที่กระพริบไม่สม่ำเสมอ: คบเพลิง/กองไฟ เทียน หลอดไฟเสีย แสงเวทมนตร์ · ส่องเปิดหมอกแบบ Dynamic Fog (กำแพงบังได้) + วงเรืองแสงสี · วางตรงไหนก็ได้บนแผนที่",
+  "description": "แสงไฟกระพริบ: คบเพลิง เทียน หลอดไฟเสีย แสงเวท",
   "icon": "/lights/icon.svg",
   "action": {
     "title": "Flicker Lights",
