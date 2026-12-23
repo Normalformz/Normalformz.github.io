@@ -37,15 +37,15 @@
   </style>
 </head>
 <body>
-  <header><h1>🔥 Flicker Lights <small>v1.1.1</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
+  <header><h1>🔥 Flicker Lights <small>v1.2.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
   <div id="gm" class="hide">
     <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
     <div class="panel">
       <div class="styles" id="styles"></div>
       <div class="sw hide" id="sw"></div>
-      <div class="row"><span>รัศมีแสง</span><b><span id="ftV">20</span> ft</b></div>
-      <input id="ft" type="range" min="5" max="80" step="5" value="20" />
+      <div class="row"><span>รัศมีแสง</span><b><input id="ftN" type="number" min="1" max="500" step="0.5" value="20" style="width:64px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:2px 4px;font:inherit" /> ft</b></div>
+      <input id="ft" type="range" min="1" max="120" step="1" value="20" />
       <div class="row"><span>ความสว่าง</span><b><span id="brV">100</span>%</b></div>
       <input id="br" type="range" min="30" max="130" step="5" value="100" />
       <label class="chk hide"><input type="checkbox" id="glow" /> glow</label>
@@ -53,7 +53,7 @@
     </div>
     <div class="panel">
       <button class="btn pri" id="place" type="button">🖱️ วางแสง (คลิกบนแผนที่)</button>
-      <p class="note">คลิกเลือกจุดแสงบนแผนที่ (จุดโปร่งใส คลิกตรงกลางแสง หรือกด 🎯 ในรายการ) แล้วปรับค่าด้านบนได้เลย · ลากเพื่อย้าย · กด Delete เพื่อลบ</p>
+      <p class="note">คลิกเลือกจุดแสงบนแผนที่ (จุดโปร่งใส คลิกตรงกลางแสง หรือกด 🎯 ในรายการ) แล้วปรับค่าด้านบนได้เลย · ลากเพื่อย้าย · ลากมุมกรอบเพื่อย่อ/ขยายแสง · กด Delete เพื่อลบ</p>
     </div>
     <div class="panel">
       <div class="row"><b>แสงในฉากนี้</b><button class="ico" id="delAll" title="ลบแสงทั้งหมด" type="button">🗑️</button></div>
@@ -62,6 +62,6 @@
     </div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.1.1"></script>
+  <script type="module" src="./panel.js?v=1.2.0"></script>
 </body>
 </html>

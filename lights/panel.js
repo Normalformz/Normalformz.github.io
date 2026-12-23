@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.1.1";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.2.0";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -10,7 +10,7 @@ let selected = [];   // จุดแสงที่เลือกอยู่
 function draw() {
   $("styles").innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="st${cfg.style === k ? " on" : ""}" data-k="${k}" type="button"><span>${s.icon}</span>${s.name}</button>`).join("");
   $("sw").innerHTML = SWATCH.map((c) => `<button data-c="${c}" style="background:${c}" class="${cfg.color.toLowerCase() === c ? "on" : ""}" type="button" title="${c}"></button>`).join("") + `<input type="color" id="pick" value="${cfg.color}" title="เลือกสีเอง" />`;
-  $("ft").value = cfg.ft; $("ftV").textContent = cfg.ft;
+  $("ft").value = Math.min(120, cfg.ft); $("ftN").value = cfg.ft;
   $("br").value = Math.round((cfg.bright ?? 1) * 100); $("brV").textContent = $("br").value;
   $("glow").checked = cfg.glow !== false; $("reveal").checked = !!cfg.reveal;
   $("mode").textContent = selected.length ? `กำลังแก้แสงที่เลือก ${selected.length} ดวง` : "กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง";
@@ -26,7 +26,8 @@ async function save(patch) {
 $("styles").addEventListener("click", (e) => { const b = e.target.closest(".st"); if (!b) return; const s = STYLES[b.dataset.k]; save({ style: b.dataset.k, color: s.color, ft: s.ft }); });
 $("sw").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (b) save({ color: b.dataset.c }); });
 $("sw").addEventListener("change", (e) => { if (e.target.id === "pick") save({ color: e.target.value }); });
-$("ft").addEventListener("input", () => ($("ftV").textContent = $("ft").value));
+$("ft").addEventListener("input", () => ($("ftN").value = $("ft").value));
+$("ftN").addEventListener("change", () => { const v = Math.min(500, Math.max(1, +$("ftN").value || 1)); $("ftN").value = v; save({ ft: v }); });
 $("ft").addEventListener("change", () => save({ ft: +$("ft").value }));
 $("br").addEventListener("input", () => ($("brV").textContent = $("br").value));
 $("br").addEventListener("change", () => save({ bright: $("br").value / 100 }));

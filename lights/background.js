@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.1.1";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.2.0";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -15,7 +15,7 @@ async function gridInfo() {
   ftPx = dpi / mult;   // 1 ft (หรือ 1 หน่วยของกริด) = กี่พิกเซล
 }
 function makeLocal(m, cfg) {
-  const px = Math.max(dpi * 0.5, cfg.ft * ftPx), items = [], rings = [];
+  const px = Math.max(dpi * 0.05, cfg.ft * ftPx), items = [], rings = [];
   const light = buildLight().position(m.position).attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"])
     .attenuationRadius(px).sourceRadius(0).falloff(0.8).lightType(cfg.reveal ? "PRIMARY" : "SECONDARY").zIndex(0).name("Flicker light").build();
   items.push(light);
@@ -38,11 +38,19 @@ async function sync() {
     const marks = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
     const solid = role === "GM" ? marks.filter((m) => m.style && (m.style.fillOpacity > 0 || m.style.strokeOpacity > 0)).map((m) => m.id) : [];
     if (solid.length) OBR.scene.items.updateItems(solid, (l) => { for (const it of l) { it.style.fillOpacity = 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } }).catch(() => {});   // ทำจุดเก่าให้โปร่ง
+    // GM ย่อ/ขยายจุดแสงด้วยที่จับของ Owlbear → เอาสเกลไปคูณรัศมี แล้วคืนสเกลเป็น 1 (แผงจะแสดง ft ถูกต้อง)
+    const scaled = role === "GM" ? marks.filter((m) => m.scale && Math.abs(Math.abs(m.scale.x) - 1) > 0.01) : [];
+    if (scaled.length) OBR.scene.items.updateItems(scaled.map((m) => m.id), (l) => { for (const it of l) {
+      const k = (Math.abs(it.scale.x) + Math.abs(it.scale.y)) / 2, c = it.metadata[META];
+      it.metadata[META] = { ...c, ft: Math.min(500, Math.max(1, Math.round((c.ft || 20) * k * 2) / 2)) }; it.scale = { x: 1, y: 1 };
+    } }).catch(() => {});
     const want = new Map(marks.map((m) => [m.id, m]));
     const del = [], add = [];
     for (const [id, b] of built) if (!want.has(id)) { del.push(b.light, ...b.rings); built.delete(id); }
     for (const m of marks) {
-      const cfg = { ...defaults(m.metadata[META].style), ...m.metadata[META] }, sig = JSON.stringify(cfg) + "|" + ftPx;
+      const cfg = { ...defaults(m.metadata[META].style), ...m.metadata[META] }, sc = m.scale ? (Math.abs(m.scale.x) + Math.abs(m.scale.y)) / 2 : 1;
+      cfg.ft = cfg.ft * sc;   // ระหว่างกำลังย่อ/ขยาย ให้แสงตามทันที
+      const sig = JSON.stringify(cfg) + "|" + ftPx;
       const b = built.get(m.id);
       if (b && b.sig === sig) continue;
       if (b) del.push(b.light, ...b.rings);
