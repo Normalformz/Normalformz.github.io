@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.6.2";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.6.3";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -94,7 +94,8 @@ function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.ge
 function marker(pos, cfg) {
   const r = dpi * 0.1, st = STYLES[cfg.style] || STYLES.torch, show = localStorage.getItem("th-lights-dots") === "1";   // ค่าเริ่มต้น: ซ่อนจุด
   return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(1)
-    .fillColor("#ffd27a").fillOpacity(show ? 0.9 : 0)   // จุดเล็ก ๆ เห็นแค่ GM (ซ่อน/แสดงได้จากแผง).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
+    .fillColor("#ffd27a").fillOpacity(show ? 0.9 : 0)   /* จุดเล็ก ๆ เห็นแค่ GM (ซ่อน/แสดงได้จากแผง) */
+    .layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
 }
 async function setupTool() {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });
@@ -109,7 +110,7 @@ async function setupTool() {
           console.error("lights place", e);
           const why = errText(e);
           const basic = buildCurve().points(circle(dpi * 0.12)).position(ev.pointerPosition).closed(true)
-            .fillColor("#ffd27a").fillOpacity(0.9).strokeColor("#ffd27a").strokeOpacity(1).strokeWidth(2)
+            .fillColor("#ffd27a").fillOpacity(localStorage.getItem("th-lights-dots") === "1" ? 0.9 : 0).strokeColor("#ffd27a").strokeOpacity(0).strokeWidth(1)
             .layer("PROP").visible(false).name("Flicker light point").metadata({ [META]: JSON.parse(JSON.stringify(cfg)) }).build();
           return OBR.scene.items.addItems([basic])
             .then(() => OBR.notification.show(`วาง${(STYLES[cfg.style] || STYLES.torch).name}แล้ว (แบบสำรอง)`, "SUCCESS"))
