@@ -1,0 +1,112 @@
+// Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
+// แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
+import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.0.0";
+
+let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
+const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
+const circle = (r) => { const n = 28, pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); } return pts; };
+const lighten = (hex, k) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = (v) => Math.round(v + (255 - v) * k); return "#" + ((m(r) << 16) | (m(g) << 8) | m(b)).toString(16).padStart(6, "0"); };
+
+async function gridInfo() {
+  dpi = await OBR.scene.grid.getDpi().catch(() => 150);
+  const sc = await OBR.scene.grid.getScale().catch(() => null);
+  const mult = (sc && sc.parsed && sc.parsed.multiplier) || 5;
+  ftPx = dpi / mult;   // 1 ft (หรือ 1 หน่วยของกริด) = กี่พิกเซล
+}
+function makeLocal(m, cfg) {
+  const px = Math.max(dpi * 0.5, cfg.ft * ftPx), items = [], rings = [];
+  const light = buildLight().position(m.position).attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"])
+    .attenuationRadius(px).sourceRadius(0).falloff(0.8).lightType(cfg.reveal ? "PRIMARY" : "SECONDARY").zIndex(0).name("Flicker light").build();
+  items.push(light);
+  if (cfg.glow !== false) RINGS.forEach((k, i) => {
+    const col = i >= 7 ? lighten(cfg.color, 0.25 + 0.12 * (i - 7)) : cfg.color;   // แกนกลางสว่างขึ้น
+    const it = buildCurve().points(circle(px * k)).position(m.position).closed(true).tension(0.4).strokeWidth(0).strokeOpacity(0)
+      .fillColor(col).fillOpacity(RING_A[i]).layer("PROP").zIndex(-1e6 + i).disableHit(true).locked(true)
+      .attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"]).name("Flicker glow").build();
+    items.push(it); rings.push(it.id);
+  });
+  return { items, light: light.id, rings, px };
+}
+let syncing = false, again = false;
+async function sync() {
+  if (!ready) return;
+  if (syncing) { again = true; return; }
+  syncing = true;
+  try {
+    const marks = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
+    const want = new Map(marks.map((m) => [m.id, m]));
+    const del = [], add = [];
+    for (const [id, b] of built) if (!want.has(id)) { del.push(b.light, ...b.rings); built.delete(id); }
+    for (const m of marks) {
+      const cfg = { ...defaults(m.metadata[META].style), ...m.metadata[META] }, sig = JSON.stringify(cfg) + "|" + ftPx;
+      const b = built.get(m.id);
+      if (b && b.sig === sig) continue;
+      if (b) del.push(b.light, ...b.rings);
+      const L = makeLocal(m, cfg);
+      add.push(...L.items);
+      built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px });
+    }
+    if (del.length) await OBR.scene.local.deleteItems(del).catch(() => {});
+    if (add.length) await OBR.scene.local.addItems(add).catch((e) => console.warn("lights add", e));
+  } finally { syncing = false; if (again) { again = false; sync(); } }
+}
+// ---------- กระพริบ: อัปเดตเฉพาะของในเครื่อง 10 ครั้ง/วิ ----------
+let ticking = false;
+setInterval(async () => {
+  if (!ready || ticking || !built.size || document.visibilityState === "hidden") return;
+  ticking = true;
+  const t = Date.now() / 1000, vals = new Map(), ids = [];
+  for (const [, b] of built) {
+    const v = Math.max(0.02, flicker(b.cfg.style, t + b.seed, b.seed) * (b.cfg.bright ?? 1));
+    vals.set(b.light, { kind: "L", v, b }); ids.push(b.light);
+    b.rings.forEach((r, i) => { vals.set(r, { kind: "R", v, i, b }); ids.push(r); });
+  }
+  try {
+    await OBR.scene.local.updateItems(ids, (list) => {
+      for (const it of list) {
+        const x = vals.get(it.id); if (!x) continue;
+        if (x.kind === "L") it.attenuationRadius = Math.max(1, x.b.px * lightK(x.b.cfg.style, x.v));
+        else { const s = ringScale(x.b.cfg.style, x.v); it.scale = { x: s, y: s }; it.style.fillOpacity = ringAlpha(x.i, x.v); }
+      }
+    });
+  } catch { /* ignore */ }
+  ticking = false;
+}, 100);
+
+// ---------- เครื่องมือวางแสง (GM) ----------
+function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
+function marker(pos, cfg) {
+  const r = dpi * 0.22, st = STYLES[cfg.style] || STYLES.torch;
+  return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0.9).strokeWidth(Math.max(2, dpi * 0.03))
+    .fillColor(cfg.color).fillOpacity(0.85).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
+}
+async function setupTool() {
+  await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });
+  await OBR.tool.createMode({
+    id: MODE, icons: [{ icon: "/lights/icon.svg", label: "คลิกบนแผนที่เพื่อวางแสง (ค่าตามแผง Flicker Lights)", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "crosshair" }],
+    async onToolClick(_c, ev) {
+      const cfg = pending();
+      await OBR.scene.items.addItems([marker(ev.pointerPosition, cfg)]);
+      OBR.notification.show(`วาง${STYLES[cfg.style].name}แล้ว · ลากจุดเพื่อย้าย · กด Delete เพื่อลบ`, "SUCCESS");
+      return false;
+    },
+  });
+}
+async function onScene(isReady) {
+  ready = isReady;
+  if (!isReady) { built.clear(); return; }
+  const old = await OBR.scene.local.getItems((i) => i.name === "Flicker light" || i.name === "Flicker glow").catch(() => []);
+  if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)).catch(() => {});
+  built.clear();
+  await gridInfo();
+  sync();
+}
+OBR.onReady(async () => {
+  role = await OBR.player.getRole().catch(() => "PLAYER");
+  if (role === "GM") setupTool().catch((e) => console.warn("lights tool", e));
+  OBR.scene.items.onChange(() => sync());
+  OBR.scene.grid.onChange(async () => { await gridInfo(); sync(); });
+  OBR.scene.onReadyChange(onScene);
+  onScene(await OBR.scene.isReady());
+});

@@ -1,0 +1,72 @@
+// แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
+import OBR from "@owlbear-rodeo/sdk";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.0.0";
+
+const $ = (id) => document.getElementById(id);
+const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
+let cfg = (() => { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } })();
+let selected = [];   // จุดแสงที่เลือกอยู่
+
+function draw() {
+  $("styles").innerHTML = Object.entries(STYLES).map(([k, s]) => `<button class="st${cfg.style === k ? " on" : ""}" data-k="${k}" type="button"><span>${s.icon}</span>${s.name}</button>`).join("");
+  $("sw").innerHTML = SWATCH.map((c) => `<button data-c="${c}" style="background:${c}" class="${cfg.color.toLowerCase() === c ? "on" : ""}" type="button" title="${c}"></button>`).join("") + `<input type="color" id="pick" value="${cfg.color}" title="เลือกสีเอง" />`;
+  $("ft").value = cfg.ft; $("ftV").textContent = cfg.ft;
+  $("br").value = Math.round((cfg.bright ?? 1) * 100); $("brV").textContent = $("br").value;
+  $("glow").checked = cfg.glow !== false; $("reveal").checked = !!cfg.reveal;
+  $("mode").textContent = selected.length ? `กำลังแก้แสงที่เลือก ${selected.length} ดวง` : "กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง";
+  $("mode").classList.toggle("sel", selected.length > 0);
+}
+async function save(patch) {
+  cfg = { ...cfg, ...patch };
+  draw();
+  if (selected.length) {
+    await OBR.scene.items.updateItems(selected, (list) => { for (const it of list) { it.metadata[META] = { ...it.metadata[META], ...patch }; if (patch.color && it.style) it.style.fillColor = patch.color; if (patch.style) it.name = `${STYLES[patch.style].icon} ${STYLES[patch.style].name}`; } });
+  } else { try { localStorage.setItem(PENDING, JSON.stringify(cfg)); } catch { /* ignore */ } }
+}
+$("styles").addEventListener("click", (e) => { const b = e.target.closest(".st"); if (!b) return; const s = STYLES[b.dataset.k]; save({ style: b.dataset.k, color: s.color, ft: s.ft }); });
+$("sw").addEventListener("click", (e) => { const b = e.target.closest("button[data-c]"); if (b) save({ color: b.dataset.c }); });
+$("sw").addEventListener("change", (e) => { if (e.target.id === "pick") save({ color: e.target.value }); });
+$("ft").addEventListener("input", () => ($("ftV").textContent = $("ft").value));
+$("ft").addEventListener("change", () => save({ ft: +$("ft").value }));
+$("br").addEventListener("input", () => ($("brV").textContent = $("br").value));
+$("br").addEventListener("change", () => save({ bright: $("br").value / 100 }));
+$("glow").addEventListener("change", () => save({ glow: $("glow").checked }));
+$("reveal").addEventListener("change", () => save({ reveal: $("reveal").checked }));
+$("place").addEventListener("click", async () => {
+  if (selected.length) { await OBR.player.deselect(); }
+  try { localStorage.setItem(PENDING, JSON.stringify(cfg)); } catch { /* ignore */ }
+  await OBR.tool.activateTool(TOOL);
+});
+$("delAll").addEventListener("click", async () => {
+  const items = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
+  if (!items.length) return;
+  if (!confirm(`ลบแสงทั้งหมด ${items.length} ดวงในฉากนี้?`)) return;
+  await OBR.scene.items.deleteItems(items.map((i) => i.id));
+});
+$("list").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.del) await OBR.scene.items.deleteItems([b.dataset.del]);
+  if (b.dataset.sel) await OBR.player.select([b.dataset.sel]);
+});
+async function renderList() {
+  const items = await OBR.scene.items.getItems((i) => !!i.metadata[META]).catch(() => []);
+  $("list").innerHTML = items.length ? items.map((it) => { const m = it.metadata[META], s = STYLES[m.style] || STYLES.torch; return `<div class="li"><span><span class="dot" style="background:${m.color}"></span>${s.icon} ${s.name} · ${m.ft} ft</span><span><button class="ico" data-sel="${it.id}" title="เลือก" type="button">🎯</button> <button class="ico" data-del="${it.id}" title="ลบ" type="button">✕</button></span></div>`; }).join("") : `<p class="note">ยังไม่มีแสง · กด "วางแสง" แล้วคลิกบนแผนที่</p>`;
+}
+async function onSelection(ids) {
+  const items = ids && ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
+  const lights = items.filter((i) => i.metadata[META]);
+  selected = lights.map((i) => i.id);
+  if (lights.length) cfg = { ...defaults(lights[0].metadata[META].style), ...lights[0].metadata[META] };
+  else { try { cfg = { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { cfg = defaults(); } }
+  draw();
+}
+OBR.onReady(async () => {
+  const gm = (await OBR.player.getRole()) === "GM";
+  $(gm ? "gm" : "player").classList.remove("hide");
+  if (!gm) return;
+  draw();
+  onSelection(await OBR.player.getSelection());
+  OBR.player.onChange((p) => onSelection(p.selection));
+  renderList();
+  OBR.scene.items.onChange(() => renderList());
+});

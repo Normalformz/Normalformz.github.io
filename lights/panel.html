@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>Flicker Lights</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../ui.css" />
+  <style>
+    html, body { overflow-x: hidden; }
+    body { padding: 12px 12px 16px; }
+    header h1 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; }
+    header h1 small { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .styles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .st { min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+    .st span { font-size: 20px; }
+    .st.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #2a2140; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .row b { font-weight: 700; }
+    input[type=range] { width: 100%; }
+    .sw { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .sw button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ffffff33; cursor: pointer; padding: 0; }
+    .sw button.on { border-color: #fff; }
+    .sw input[type=color] { width: 30px; height: 28px; border: none; background: none; padding: 0; cursor: pointer; }
+    .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .btn { min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+    .btn.pri { background: #3a2a5a; border-color: var(--accent); }
+    .btn.warn { border-color: #ff6b6b66; }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 0; }
+    .mode { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: #15131c; border: 1px solid var(--line); }
+    .mode.sel { border-color: #6bdc8b; color: #b9f5c9; }
+    .list { display: grid; gap: 4px; max-height: 140px; overflow-y: auto; }
+    .li { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 3px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; background: #15131c; }
+    .li .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .ico { width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; }
+    .hide { display: none !important; }
+  </style>
+</head>
+<body>
+  <header><h1>🔥 Flicker Lights <small>v1.0.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดหมอก + เรืองแสง</p></header>
+  <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
+  <div id="gm" class="hide">
+    <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
+    <div class="panel">
+      <div class="styles" id="styles"></div>
+      <div class="sw" id="sw"></div>
+      <div class="row"><span>รัศมีแสง</span><b><span id="ftV">20</span> ft</b></div>
+      <input id="ft" type="range" min="5" max="80" step="5" value="20" />
+      <div class="row"><span>ความสว่าง</span><b><span id="brV">100</span>%</b></div>
+      <input id="br" type="range" min="30" max="130" step="5" value="100" />
+      <label class="chk"><input type="checkbox" id="glow" checked /> ✨ วงเรืองแสงสีบนแผนที่</label>
+      <label class="chk"><input type="checkbox" id="reveal" /> 👁️ ส่องเปิดหมอกเสมอ (ไม่ต้องมีตัวละครมองเห็นก่อน)</label>
+    </div>
+    <div class="panel">
+      <button class="btn pri" id="place" type="button">🖱️ วางแสง (คลิกบนแผนที่)</button>
+      <p class="note">คลิกเลือกจุดแสงบนแผนที่ (วงกลมเล็กโปร่ง ๆ ที่เห็นแค่ GM) แล้วปรับค่าด้านบนได้เลย · ลากเพื่อย้าย · กด Delete เพื่อลบ</p>
+    </div>
+    <div class="panel">
+      <div class="row"><b>แสงในฉากนี้</b><button class="ico" id="delAll" title="ลบแสงทั้งหมด" type="button">🗑️</button></div>
+      <div class="list" id="list"></div>
+      <p class="note">แสงจริงจะส่องเปิดหมอกเมื่อฉากเปิด Fog แบบ Dynamic Fog อยู่ · ปกติแสงไฟจะสว่างเมื่อตัวละครที่มีการมองเห็นเห็นจุดนั้นแล้ว</p>
+    </div>
+  </div>
+  <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
+  <script type="module" src="./panel.js?v=1.0.0"></script>
+</body>
+</html>
