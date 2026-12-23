@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.1.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.1.1";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -36,6 +36,8 @@ async function sync() {
   syncing = true;
   try {
     const marks = await OBR.scene.items.getItems((i) => !!i.metadata[META]);
+    const solid = role === "GM" ? marks.filter((m) => m.style && (m.style.fillOpacity > 0 || m.style.strokeOpacity > 0)).map((m) => m.id) : [];
+    if (solid.length) OBR.scene.items.updateItems(solid, (l) => { for (const it of l) { it.style.fillOpacity = 0; it.style.strokeOpacity = 0; it.style.strokeWidth = 0; } }).catch(() => {});   // ทำจุดเก่าให้โปร่ง
     const want = new Map(marks.map((m) => [m.id, m]));
     const del = [], add = [];
     for (const [id, b] of built) if (!want.has(id)) { del.push(b.light, ...b.rings); built.delete(id); }
@@ -79,8 +81,8 @@ setInterval(async () => {
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
   const r = dpi * 0.22, st = STYLES[cfg.style] || STYLES.torch;
-  return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0.9).strokeWidth(Math.max(2, dpi * 0.03))
-    .fillColor(cfg.color).fillOpacity(0.85).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
+  return buildCurve().points(circle(r)).position(pos).closed(true).tension(0.4).strokeColor("#ffffff").strokeOpacity(0).strokeWidth(0)
+    .fillColor(cfg.color).fillOpacity(0)   // v1.1.1: จุดแสงโปร่งใสหมด (ยังคลิกเลือก/ลากได้).layer("PROP").visible(false).locked(false).name(`${st.icon} ${st.name}`).metadata({ [META]: cfg }).build();
 }
 async function setupTool() {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });

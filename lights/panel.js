@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.1.0";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.1.1";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -20,7 +20,7 @@ async function save(patch) {
   cfg = { ...cfg, ...patch };
   draw();
   if (selected.length) {
-    await OBR.scene.items.updateItems(selected, (list) => { for (const it of list) { it.metadata[META] = { ...it.metadata[META], ...patch }; if (patch.color && it.style) it.style.fillColor = patch.color; if (patch.style) it.name = `${STYLES[patch.style].icon} ${STYLES[patch.style].name}`; } });
+    await OBR.scene.items.updateItems(selected, (list) => { for (const it of list) { it.metadata[META] = { ...it.metadata[META], ...patch }; if (patch.style) it.name = `${STYLES[patch.style].icon} ${STYLES[patch.style].name}`; } });
   } else { try { localStorage.setItem(PENDING, JSON.stringify(cfg)); } catch { /* ignore */ } }
 }
 $("styles").addEventListener("click", (e) => { const b = e.target.closest(".st"); if (!b) return; const s = STYLES[b.dataset.k]; save({ style: b.dataset.k, color: s.color, ft: s.ft }); });
