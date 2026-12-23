@@ -10,7 +10,7 @@ export const STYLES = {
   broken: { name: "หลอดไฟเสีย",     icon: "💡", color: "#e6f0ff", ft: 25 },
   magic:  { name: "แสงเวทมนตร์",    icon: "✨", color: "#b56bff", ft: 20 },
 };
-export const defaults = (style = "torch") => ({ style, color: STYLES[style].color, ft: STYLES[style].ft, bright: 1, reveal: false, glow: true });
+export const defaults = (style = "torch") => ({ style, color: STYLES[style].color, ft: STYLES[style].ft, bright: 1, reveal: false, glow: false });
 
 // ---------- การกระพริบ: คำนวณจากเวลาจริง + seed ของแต่ละดวง (ทุกเครื่องเห็นใกล้เคียงกัน ไม่ต้องส่งข้อมูล) ----------
 const h1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };

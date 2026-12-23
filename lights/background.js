@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.0.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha } from "./shared.js?v=1.1.0";
 
 let role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
 const built = new Map();   // markerId → { sig, light, rings: [ids], cfg, seed, px }
@@ -19,7 +19,8 @@ function makeLocal(m, cfg) {
   const light = buildLight().position(m.position).attachedTo(m.id).disableAttachmentBehavior(["VISIBLE", "SCALE", "ROTATION", "LOCKED"])
     .attenuationRadius(px).sourceRadius(0).falloff(0.8).lightType(cfg.reveal ? "PRIMARY" : "SECONDARY").zIndex(0).name("Flicker light").build();
   items.push(light);
-  if (cfg.glow !== false) RINGS.forEach((k, i) => {
+  // v1.1.0: ไม่มีวงเรืองแสงสี เอาแค่แสงที่เปิดแผนที่
+  if (false) RINGS.forEach((k, i) => {
     const col = i >= 7 ? lighten(cfg.color, 0.25 + 0.12 * (i - 7)) : cfg.color;   // แกนกลางสว่างขึ้น
     const it = buildCurve().points(circle(px * k)).position(m.position).closed(true).tension(0.4).strokeWidth(0).strokeOpacity(0)
       .fillColor(col).fillOpacity(RING_A[i]).layer("PROP").zIndex(-1e6 + i).disableHit(true).locked(true)
