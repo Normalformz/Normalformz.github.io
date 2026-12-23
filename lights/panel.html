@@ -37,7 +37,7 @@
   </style>
 </head>
 <body>
-  <header><h1>🔥 Flicker Lights <small>v1.2.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
+  <header><h1>🔥 Flicker Lights <small>v1.3.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
   <div id="gm" class="hide">
     <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
@@ -49,7 +49,7 @@
       <div class="row"><span>ความสว่าง</span><b><span id="brV">100</span>%</b></div>
       <input id="br" type="range" min="30" max="130" step="5" value="100" />
       <label class="chk hide"><input type="checkbox" id="glow" /> glow</label>
-      <label class="chk"><input type="checkbox" id="reveal" /> 👁️ ส่องเปิดหมอกเสมอ (ไม่ต้องมีตัวละครมองเห็นก่อน)</label>
+      <label class="chk"><input type="checkbox" id="reveal" /> 👁️ ต้องให้ตัวละครมองเห็นก่อนแสงถึงจะติด</label>
     </div>
     <div class="panel">
       <button class="btn pri" id="place" type="button">🖱️ วางแสง (คลิกบนแผนที่)</button>
@@ -58,10 +58,10 @@
     <div class="panel">
       <div class="row"><b>แสงในฉากนี้</b><button class="ico" id="delAll" title="ลบแสงทั้งหมด" type="button">🗑️</button></div>
       <div class="list" id="list"></div>
-      <p class="note">แสงจริงจะส่องเปิดหมอกเมื่อฉากเปิด Fog แบบ Dynamic Fog อยู่ · ปกติแสงไฟจะสว่างเมื่อตัวละครที่มีการมองเห็นเห็นจุดนั้นแล้ว</p>
+      <p class="note">แสงจริงจะส่องเปิดหมอกเมื่อฉากเปิด Fog แบบ Dynamic Fog อยู่ · แสงเปิดหมอกรอบ ๆ ทันที (กำแพงบังได้)</p>
     </div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.2.0"></script>
+  <script type="module" src="./panel.js?v=1.3.0"></script>
 </body>
 </html>
