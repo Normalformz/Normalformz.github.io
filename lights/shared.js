@@ -36,7 +36,7 @@ export function flicker(style, t, s) {
     if (r < 0.93) return u > 0.55 && h1(Math.floor(t / 0.09) + s) > 0.5 ? 1 : 0.04;              // ดับแล้วพยายามติด
     return u < 0.12 ? 1 : 0.04;                                            // ดับไปช่วงหนึ่ง
   }
-  if (style === "window") return 0.88 + 0.08 * vn(t * 0.25 + s) + 0.04 * vn(t * 0.9 + s * 2);   // แสงนอกหน้าต่าง: นิ่ง ๆ มีเมฆผ่านช้า ๆ
+  if (style === "window") return 0.82 + 0.1 * vn(t * 0.25 + s) + 0.08 * vn(t * 1.6 + s * 2);   // แสงนอกหน้าต่าง: นิ่ง ๆ มีเมฆผ่านช้า ๆ
   // magic: เต้นเป็นจังหวะแปลก ๆ
   return 0.72 + 0.18 * Math.sin(t * 2.1 + s) + 0.08 * Math.sin(t * 7.7 + s * 3) + 0.07 * vn(t * 5 + s);
 }
@@ -51,7 +51,10 @@ export function waver(style, t, s) {
   const amp = { torch: 0.09, candle: 0.05, broken: 0, magic: 0.06, window: 0 }[style] ?? 0.06;
   const dx = amp * (0.6 * w(5.3, 1.7) + 0.4 * w(11.9, 4.1)), dy = amp * (0.6 * w(4.7, 2.9) + 0.4 * w(13.1, 0.7));
   const falloff = style === "window" ? 2.6 : style === "broken" ? 0.6 : 1 + 0.6 * (0.5 + 0.5 * w(7.3, 3.3)) * (0.5 + 0.5 * w(2.1, 5.9));
-  return { falloff, dx, dy };
+  // หน้าต่าง: ลำแสงส่ายช้า ๆ (เหมือนกิ่งไม้/ผ้าม่านไหว) ±7° + เลื่อนนิด ๆ
+  const drot = style === "window" ? 5 * Math.sin(t * 0.35 + s) + 2 * Math.sin(t * 0.83 + s * 2.3) : 0;
+  const wdx = style === "window" ? 0.06 * Math.sin(t * 0.27 + s * 1.3) : 0;
+  return { falloff, dx: dx + wdx, dy, drot };
 }
 export const ringScale = (style, v) => (style === "broken" ? 0.92 + 0.08 * v : 0.85 + 0.17 * v);
 export const ringAlpha = (i, v) => Math.min(0.6, RING_A[i] * Math.pow(Math.max(0, v), 1.4) * 1.2);

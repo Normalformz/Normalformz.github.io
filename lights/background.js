@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.9.1";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.9.2";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -56,7 +56,7 @@ async function sync() {
       if (b) del.push(b.light, ...b.rings);
       const L = makeLocal(m, cfg);
       add.push(...L.items);
-      built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px, pos: { x: m.position.x, y: m.position.y } });
+      built.set(m.id, { sig, light: L.light, rings: L.rings, cfg, seed: seedOf(m.id), px: L.px, pos: { x: m.position.x, y: m.position.y }, rot: ((cfg.dir ?? 0) + (m.rotation || 0)) % 360 });
     }
     if (del.length) await OBR.scene.local.deleteItems(del).catch(() => {});
     if (add.length) await OBR.scene.local.addItems(add).catch((e) => { console.warn("lights add", e); if (role === "GM" && !warned) { warned = true; OBR.notification.show("สร้างแสงไม่ได้: " + errText(e), "ERROR"); } });
@@ -81,6 +81,7 @@ setInterval(async () => {   // 12 ครั้ง/วิ
           it.attenuationRadius = Math.max(1, x.b.px * lightK(x.b.cfg.style, x.v));
           const wv = waver(x.b.cfg.style, t, x.b.seed);
           it.falloff = wv.falloff;
+          if (wv.drot && x.b.rot != null) it.rotation = x.b.rot + wv.drot;
           if (x.b.pos) it.position = { x: x.b.pos.x + wv.dx * dpi, y: x.b.pos.y + wv.dy * dpi };
         }
         else { const s = ringScale(x.b.cfg.style, x.v); it.scale = { x: s, y: s }; it.style.fillOpacity = ringAlpha(x.i, x.v); }
