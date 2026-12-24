@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.8.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.9.0";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -90,6 +90,42 @@ setInterval(async () => {   // 12 ครั้ง/วิ
   ticking = false;
 }, 80);
 
+// ---------- พรีวิวแสงตามเมาส์ระหว่างใช้เครื่องมือวาง (เฉพาะเครื่อง GM, local) ----------
+let prevOn = false, prevIds = [], prevPos = null, prevBusy = false, prevDirty = false, prevSig = "";
+async function clearPreview() {
+  const ids = prevIds; prevIds = []; prevSig = "";
+  const stale = await OBR.scene.local.getItems((i) => i.name === "Flicker preview").catch(() => []);
+  const all = [...new Set([...ids, ...stale.map((i) => i.id)])];
+  if (all.length) await OBR.scene.local.deleteItems(all).catch(() => {});
+}
+async function movePreview() {
+  if (prevBusy) { prevDirty = true; return; }
+  if (!prevOn || !prevPos) return;
+  prevBusy = true;
+  try {
+    const cfg = pending(), sig = JSON.stringify(cfg) + "|" + ftPx;
+    if (!prevIds.length || sig !== prevSig) {
+      await clearPreview();
+      const L = makeLocal({ id: "preview", position: prevPos, rotation: 0 }, { ...cfg, sight: false });   // พรีวิวให้ GM เห็นเสมอ
+      const px = L.px;
+      const ring = buildCurve().points(circle(px)).position(prevPos).closed(true).tension(0)
+        .strokeColor("#ffd27a").strokeOpacity(0.85).strokeWidth(Math.max(2, dpi * 0.03)).strokeDash([dpi * 0.15, dpi * 0.1])
+        .fillColor("#ffd27a").fillOpacity(0.06).layer("CONTROL").disableHit(true).name("Flicker preview").build();
+      const light = { ...L.items[0], name: "Flicker preview" };
+      const add = [light, ring];
+      await OBR.scene.local.addItems(add).catch(async () => { await OBR.scene.local.addItems([light]).catch(() => {}); add.pop(); });
+      prevIds = add.map((i) => i.id); prevSig = sig;
+    } else {
+      const p = prevPos;
+      await OBR.scene.local.updateItems(prevIds, (l) => { for (const it of l) it.position = { x: p.x, y: p.y }; }).catch(() => {});
+    }
+  } finally {
+    prevBusy = false;
+    if (prevDirty) { prevDirty = false; setTimeout(movePreview, 16); }
+  }
+}
+addEventListener("storage", (e) => { if (e.key === PENDING && prevOn) { prevSig = "x"; movePreview(); } });   // ปรับค่าในแผงระหว่างพรีวิว
+
 // ---------- เครื่องมือวางแสง (GM) ----------
 function pending() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(PENDING) || "{}") }; } catch { return defaults(); } }
 function marker(pos, cfg) {
@@ -102,6 +138,9 @@ async function setupTool() {
   await OBR.tool.create({ id: TOOL, icons: [{ icon: "/lights/icon.svg", label: "วางแสงกระพริบ", filter: { roles: ["GM"] } }], defaultMode: MODE });
   await OBR.tool.createMode({
     id: MODE, icons: [{ icon: "/lights/icon.svg", label: "คลิกบนแผนที่เพื่อวางแสง (ค่าตามแผง Flicker Lights)", filter: { activeTools: [TOOL] } }], cursors: [{ cursor: "crosshair" }],
+    onActivate() { prevOn = true; },
+    onDeactivate() { prevOn = false; clearPreview(); },
+    onToolMove(_c, ev) { prevPos = ev.pointerPosition; movePreview(); },
     onToolClick(_c, ev) {   // ต้องเป็นฟังก์ชันธรรมดา คืน false ทันที (แบบ Town Doors) · ถ้าพังให้ขึ้นข้อความ
       let cfg;
       try { cfg = pending(); } catch (e) { cfg = defaults(); }
@@ -124,7 +163,7 @@ async function setupTool() {
 async function onScene(isReady) {
   ready = isReady;
   if (!isReady) { built.clear(); return; }
-  const old = await OBR.scene.local.getItems((i) => i.name === "Flicker light" || i.name === "Flicker glow").catch(() => []);
+  const old = await OBR.scene.local.getItems((i) => i.name === "Flicker light" || i.name === "Flicker glow" || i.name === "Flicker preview").catch(() => []);
   if (old.length) await OBR.scene.local.deleteItems(old.map((i) => i.id)).catch(() => {});
   built.clear();
   if (role === "GM") {   // ทำทุกจุดให้ตรงกับปุ่ม 👁️ (ค่าเริ่มต้น = ซ่อน)
