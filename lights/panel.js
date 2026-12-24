@@ -1,6 +1,6 @@
 // แผง Flicker Lights: ตั้งค่าแสงดวงถัดไป หรือแก้แสงที่เลือกอยู่บนแผนที่
 import OBR from "@owlbear-rodeo/sdk";
-import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.9.0";
+import { META, TOOL, PENDING, STYLES, defaults } from "./shared.js?v=1.9.1";
 
 const $ = (id) => document.getElementById(id);
 const SWATCH = ["#ff9636", "#ffc66e", "#e6f0ff", "#b56bff", "#5ab8ff", "#5dff9a", "#ff4d6d", "#ff7ae0"];
@@ -13,7 +13,7 @@ function draw() {
   $("ft").value = Math.min(120, cfg.ft); $("ftN").value = cfg.ft;
   $("br").value = Math.round((cfg.bright ?? 1) * 100); $("brV").textContent = $("br").value;
   $("winBox").classList.toggle("hide", cfg.style !== "window");
-  $("dir").value = cfg.dir ?? 0; $("dirV").textContent = $("dir").value; $("cone").value = cfg.cone ?? 80; $("coneV").textContent = $("cone").value;
+  $("dir").value = cfg.dir ?? 0; $("dirV").textContent = $("dir").value; $("win").value = cfg.win ?? 0.8; $("winV").textContent = $("win").value; $("cone").value = cfg.cone ?? 80; $("coneV").textContent = $("cone").value;
   $("glow").checked = cfg.glow !== false; $("reveal").checked = cfg.sight !== false;
   $("mode").textContent = selected.length ? `กำลังแก้แสงที่เลือก ${selected.length} ดวง` : "กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง";
   $("mode").classList.toggle("sel", selected.length > 0);
@@ -35,6 +35,7 @@ $("br").addEventListener("input", () => ($("brV").textContent = $("br").value));
 $("br").addEventListener("change", () => save({ bright: $("br").value / 100 }));
 $("glow").addEventListener("change", () => save({ glow: $("glow").checked }));
 $("dir").addEventListener("input", () => { $("dirV").textContent = $("dir").value; save({ dir: +$("dir").value }); });
+$("win").addEventListener("input", () => { $("winV").textContent = $("win").value; save({ win: +$("win").value }); });
 $("cone").addEventListener("input", () => { $("coneV").textContent = $("cone").value; save({ cone: +$("cone").value }); });
 $("reveal").addEventListener("change", () => save({ sight: $("reveal").checked }));
 $("place").addEventListener("click", async () => {

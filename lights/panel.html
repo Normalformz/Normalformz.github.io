@@ -37,7 +37,7 @@
   </style>
 </head>
 <body>
-  <header><h1>🔥 Flicker Lights <small>v1.9.0</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
+  <header><h1>🔥 Flicker Lights <small>v1.9.1</small></h1><p class="sub">แสงไฟที่กระพริบไม่สม่ำเสมอ · ส่องเปิดแผนที่ ไม่มีสีไฟ</p></header>
   <div id="player" class="hide"><div class="panel note">GM เป็นคนวางแสงไฟบนแผนที่ แสงจะกระพริบและส่องให้เห็นพื้นที่รอบ ๆ</div></div>
   <div id="gm" class="hide">
     <div class="panel"><div class="mode" id="mode">กำลังตั้งค่า: แสงดวงถัดไปที่จะวาง</div></div>
@@ -53,6 +53,8 @@
         <input id="dir" type="range" min="0" max="355" step="5" value="0" />
         <div class="row"><span>ความกว้างลำแสง</span><b><span id="coneV">80</span>°</b></div>
         <input id="cone" type="range" min="20" max="180" step="5" value="80" />
+        <div class="row"><span>ขนาดหน้าต่าง</span><b><span id="winV">0.8</span> ช่อง</b></div>
+        <input id="win" type="range" min="0.2" max="3" step="0.1" value="0.8" />
         <p class="note">🪟 วางจุดที่หน้าต่าง แล้วหมุนทิศให้ลำแสงส่องเข้าห้อง</p>
       </div>
       <label class="chk hide"><input type="checkbox" id="glow" /> glow</label>
@@ -70,6 +72,6 @@
     </div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=1.9.0"></script>
+  <script type="module" src="./panel.js?v=1.9.1"></script>
 </body>
 </html>

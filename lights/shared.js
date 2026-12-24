@@ -11,7 +11,7 @@ export const STYLES = {
   magic:  { name: "แสงเวทมนตร์",    icon: "✨", color: "#b56bff", ft: 20 },
   window: { name: "แสงจากหน้าต่าง", icon: "🪟", color: "#dfe9ff", ft: 25 },
 };
-export const defaults = (style = "torch") => ({ style, color: STYLES[style].color, ft: STYLES[style].ft, bright: 1, sight: true, glow: false, dir: 0, cone: 80 });
+export const defaults = (style = "torch") => ({ style, color: STYLES[style].color, ft: STYLES[style].ft, bright: 1, sight: true, glow: false, dir: 0, cone: 80, win: 0.8 });
 
 // ---------- การกระพริบ: คำนวณจากเวลาจริง + seed ของแต่ละดวง (ทุกเครื่องเห็นใกล้เคียงกัน ไม่ต้องส่งข้อมูล) ----------
 const h1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -50,7 +50,7 @@ export function waver(style, t, s) {
   const w = (f, p) => Math.sin(t * f + s * p);
   const amp = { torch: 0.09, candle: 0.05, broken: 0, magic: 0.06, window: 0 }[style] ?? 0.06;
   const dx = amp * (0.6 * w(5.3, 1.7) + 0.4 * w(11.9, 4.1)), dy = amp * (0.6 * w(4.7, 2.9) + 0.4 * w(13.1, 0.7));
-  const falloff = style === "window" ? 1.8 : style === "broken" ? 0.6 : 1 + 0.6 * (0.5 + 0.5 * w(7.3, 3.3)) * (0.5 + 0.5 * w(2.1, 5.9));
+  const falloff = style === "window" ? 2.6 : style === "broken" ? 0.6 : 1 + 0.6 * (0.5 + 0.5 * w(7.3, 3.3)) * (0.5 + 0.5 * w(2.1, 5.9));
   return { falloff, dx, dy };
 }
 export const ringScale = (style, v) => (style === "broken" ? 0.92 + 0.08 * v : 0.85 + 0.17 * v);
