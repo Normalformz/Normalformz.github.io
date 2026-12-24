@@ -1,7 +1,7 @@
 // Flicker Lights · ทุกเครื่องสร้างแสงของตัวเอง (local) จากจุดแสงในฉาก แล้วกระพริบเองในเครื่อง ไม่ส่งข้อมูลระหว่างกัน
 // แต่ละดวง = แสงจริงของ Dynamic Fog (เปิดหมอก กำแพงบังได้) + วงเรืองแสง 6 ชั้นบนเลเยอร์ PROP (อยู่ใต้หมอก ผู้เล่นไม่เห็นถ้ายังมืด)
 import OBR, { buildCurve, buildLight } from "@owlbear-rodeo/sdk";
-import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.7.0";
+import { META, TOOL, MODE, PENDING, STYLES, defaults, flicker, seedOf, RINGS, RING_A, lightK, ringScale, ringAlpha, waver } from "./shared.js?v=1.8.0";
 
 const errText = (e) => { try { return (e && (e.message || (e.error && (e.error.message || e.error.name)))) || JSON.stringify(e).slice(0, 160); } catch { return String(e); } };
 let warned = false, role = "PLAYER", dpi = 150, ftPx = 30, ready = false;
@@ -17,7 +17,8 @@ async function gridInfo() {
 }
 function makeLocal(m, cfg) {
   const px = Math.max(dpi * 0.05, cfg.ft * ftPx), items = [], rings = [];
-  const light = buildLight().position(m.position)   // ไม่ attach กับจุดที่ซ่อน (แบบเดียวกับแสงของ Hawkhaven ที่ใช้ได้) · ย้ายจุด = สร้างใหม่
+  const cone = cfg.style === "window" ? Math.min(360, Math.max(10, cfg.cone ?? 80)) : 360;
+  const light = buildLight().position(m.position).rotation(((cfg.dir ?? 0) + (m.rotation || 0)) % 360).outerAngle(cone).innerAngle(cone >= 360 ? 360 : cone * 0.55)   // ไม่ attach กับจุดที่ซ่อน (แบบเดียวกับแสงของ Hawkhaven ที่ใช้ได้) · ย้ายจุด = สร้างใหม่
     .attenuationRadius(px).sourceRadius(0).falloff(1).lightType(cfg.sight === false ? "PRIMARY" : "SECONDARY")   /* SECONDARY = เห็นเมื่อตัวละครมองเห็น (ประตูปิด = ไม่เห็น) · PRIMARY = เห็นเสมอ */.zIndex(0)   /* zIndex ของแสง = ระดับความสูง: 0 = กำแพงทุกระดับบังได้ และยังตัดหมอก (≥0) · ค่าสูงจะทะลุกำแพง */.name("Flicker light").build();
   items.push(light);
   // v1.1.0: ไม่มีวงเรืองแสงสี เอาแค่แสงที่เปิดแผนที่
@@ -49,7 +50,7 @@ async function sync() {
     for (const m of marks) {
       const cfg = { ...defaults(m.metadata[META].style), ...m.metadata[META] }, sc = m.scale ? (Math.abs(m.scale.x) + Math.abs(m.scale.y)) / 2 : 1;
       cfg.ft = cfg.ft * sc;   // ระหว่างกำลังย่อ/ขยาย ให้แสงตามทันที
-      const sig = JSON.stringify(cfg) + "|" + ftPx + "|" + Math.round(m.position.x) + "," + Math.round(m.position.y);
+      const sig = JSON.stringify(cfg) + "|" + ftPx + "|" + Math.round(m.position.x) + "," + Math.round(m.position.y) + "," + Math.round(m.rotation || 0);
       const b = built.get(m.id);
       if (b && b.sig === sig) continue;
       if (b) del.push(b.light, ...b.rings);
