@@ -1,5 +1,5 @@
 import OBR, { buildCurve } from "@owlbear-rodeo/sdk";
-import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=2.0.1";
+import { STATE, TOOL, MODES, OVERLAY, AUDIO, PENDING_KEY, TYPES, uid, getList, setList, alive } from "./shared.js?v=2.1.0";
 
 let role = "PLAYER", myConn = "", party = [], dpi = 150, overlayOpen = false, audioOpen = false;
 function amHandler() {
@@ -80,18 +80,11 @@ async function setupTool() {
     });
   }
 }
-// ---------- เปิด/ปิดหน้าต่างเอฟเฟกต์และเสียงตามสถานะ ----------
+// ---------- เปิด/ปิดหน้าต่างเอฟเฟกต์ตามสถานะ (v2.1: ไม่มีเสียงแล้ว · ปิดแถบเสียงเก่าที่อาจค้าง) ----------
 async function sync(list) {
   const want = list.some((e) => alive(e));
   if (want && !overlayOpen) { overlayOpen = true; OBR.modal.open({ id: OVERLAY, url: "/disasters/overlay.html", fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => { overlayOpen = false; }); }
-  if (want && !audioOpen) {
-    audioOpen = true;
-    const w = await OBR.viewport.getWidth().catch(() => 1200);
-    OBR.popover.open({ id: AUDIO, url: "/disasters/audio.html", width: 168, height: 40, anchorReference: "POSITION", anchorPosition: { left: w - 12, top: 64 },
-      anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" }, transformOrigin: { horizontal: "RIGHT", vertical: "TOP" }, disableClickAway: true, hidePaper: true }).catch(() => { audioOpen = false; });
-  }
   if (!want && overlayOpen) { overlayOpen = false; OBR.modal.close(OVERLAY).catch(() => {}); }
-  if (!want && audioOpen) { audioOpen = false; OBR.popover.close(AUDIO).catch(() => {}); }
 }
 OBR.onReady(async () => {
   [role, myConn] = await Promise.all([OBR.player.getRole(), OBR.player.getConnectionId()]);

@@ -1,16 +1,16 @@
 {
   "name": "Environment · สภาพแวดล้อม",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "manifest_version": 1,
   "author": "One Shot DnD",
-  "description": "เอฟเฟกต์สภาพแวดล้อม 21 แบบ ทุกคนเห็นพร้อมกัน: ไฟ พายุ หมอก หิมะ ภูเขาไฟ ฯลฯ · GM คุมเสียง",
+  "description": "เอฟเฟกต์สภาพแวดล้อม 21 แบบ ทุกคนเห็นพร้อมกัน: ไฟ พายุ หมอก หิมะ ภูเขาไฟ ฯลฯ",
   "icon": "/disasters/icon.svg",
   "action": {
     "title": "สภาพแวดล้อม",
     "icon": "/disasters/icon.svg",
-    "popover": "/disasters/panel.html?v=2.0.1",
+    "popover": "/disasters/panel.html?v=2.1.0",
     "width": 340,
     "height": 520
   },
-  "background_url": "/disasters/background.html?v=2.0.1"
+  "background_url": "/disasters/background.html?v=2.1.0"
 }

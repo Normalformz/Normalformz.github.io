@@ -52,8 +52,8 @@
   </style>
 </head>
 <body>
-  <header><h1>🌦️ สภาพแวดล้อม <small>v2.0.1</small></h1><p class="sub">เอฟเฟกต์ภาพและเสียง ทุกคนเห็นพร้อมกัน</p></header>
-  <div id="player" class="hide"><div class="panel note">GM เป็นคนเริ่มเอฟเฟกต์และคุมเสียง · ถ้ามีปุ่ม "🔇 แตะเพื่อเปิดเสียง" ที่มุมขวาบนของจอ ให้แตะครั้งเดียว</div></div>
+  <header><h1>🌦️ สภาพแวดล้อม <small>v2.1.0</small></h1><p class="sub">เอฟเฟกต์ภาพ ทุกคนเห็นพร้อมกัน</p></header>
+  <div id="player" class="hide"><div class="panel note">GM เป็นคนเริ่มเอฟเฟกต์ · ผู้เล่นเห็นพร้อมกันเอง</div></div>
   <div id="gm" class="hide">
     <div class="panel">
       <div class="types" id="types"></div>
@@ -71,15 +71,10 @@
       </div>
       <p class="note">เลือกเอฟเฟกต์ → กด "เริ่มทั้งแผนที่" หรือกดรูปโซนแล้ววาดบนแผนที่ เอฟเฟกต์จะเริ่มทันทีที่วาดเสร็จ</p>
     </div>
-    <div class="panel snd">
-      <label class="chk"><input type="checkbox" id="sndOn" checked /> 🔊 เปิดเสียงเอฟเฟกต์ให้ทุกคน</label>
-      <div class="row"><label>ความดัง</label><input id="vol" type="range" min="0" max="100" step="5" /><span id="volVal">80%</span></div>
-      <p class="note">GM คุมเสียงคนเดียว · ผู้เล่นปิดหรือปรับเองไม่ได้ (ถ้าเบราว์เซอร์ผู้เล่นบล็อกเสียง จะขึ้นปุ่ม "แตะเพื่อเปิดเสียง" ให้แตะครั้งเดียว)</p>
-    </div>
     <div class="sec"><span>กำลังเกิดอยู่</span><button class="btn warn" id="stopAll" type="button">⏹ หยุดทั้งหมด</button></div>
     <div class="list" id="list"></div>
   </div>
   <script type="importmap">{ "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }</script>
-  <script type="module" src="./panel.js?v=2.0.1"></script>
+  <script type="module" src="./panel.js?v=2.1.0"></script>
 </body>
 </html>
