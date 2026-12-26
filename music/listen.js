@@ -1,7 +1,7 @@
 // แถบฟังเสียง (ทุกคน): รับเสียงสดจากแท็บของ GM ผ่าน WebRTC · โผล่เฉพาะตอนต้องแตะเปิดเสียง (เบราว์เซอร์บังคับ) แล้วซ่อนตัว
 // GM คุมเปิด/ปิดและความดังของทุกคน (state.on / state.vol) · GM เองไม่รับ (ได้ยินแท็บตัวเองอยู่แล้ว)
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, emptyState, RTC, ICE, iceDone, plainSdp } from "./shared.js?v=2.1.0";
+import { STATE, LISTEN_POP, emptyState, RTC, getIce, iceDone, plainSdp } from "./shared.js?v=2.2.0";
 
 const $ = (id) => document.getElementById(id);
 const BAR_W = 300, BAR_H = 46;
@@ -25,7 +25,7 @@ async function onRtc(m) {
   if (!m || m.to !== myId || !live || m.sid !== live.sid || m.t !== "offer") return;
   const L = live;
   try { L.pc && L.pc.close(); } catch { /* ignore */ }
-  const pc = new RTCPeerConnection({ iceServers: ICE }); L.pc = pc;
+  const pc = new RTCPeerConnection({ iceServers: await getIce() }); if (live !== L) { pc.close(); return; } L.pc = pc;
   pc.ontrack = (e) => { L.audio.srcObject = e.streams[0] || new MediaStream([e.track]); if (!muted) tryPlay(); };
   pc.onconnectionstatechange = () => {
     if (live !== L) return;

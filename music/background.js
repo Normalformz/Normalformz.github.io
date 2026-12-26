@@ -1,6 +1,6 @@
 // เปิดแถบฟังเสียงเล็ก ๆ ให้ทุกคน (แตะเปิดเสียง) + เป็นตัวกลางถ่ายทอดเสียงสดจากแท็บของ GM
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, LISTEN_POP, RTC, emptyState } from "./shared.js?v=2.1.0";
+import { STATE, LISTEN_POP, RTC, emptyState } from "./shared.js?v=2.2.0";
 
 let lastBeat = 0, openedAt = 0, info = { locked: true, tap: false }, lastErr = "";
 const ch = (n) => { try { return new BroadcastChannel(n); } catch { return null; } };

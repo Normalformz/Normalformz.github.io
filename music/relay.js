@@ -1,5 +1,5 @@
 // หน้าต่างจับเสียงแท็บของ GM (เปิดจากแผง Scene Music บนคอม) · ไม่ได้อยู่ใน Owlbear จึงคุยผ่าน MessagePort ที่แผงส่งมา ไปยัง background ของ GM
-import { ICE, iceDone, plainSdp } from "./shared.js?v=2.1.0";
+import { getIce, iceDone, plainSdp } from "./shared.js?v=2.2.0";
 const $ = (id) => document.getElementById(id);
 let port = null, stream = null, track = null, sid = null, lastPong = 0;
 const peers = new Map();   // connectionId ผู้เล่น → RTCPeerConnection
@@ -19,7 +19,7 @@ function hiFi(sdp) { const m = sdp.match(/a=rtpmap:(\d+) opus\/48000/i); if (!m)
 async function offerTo(id) {
   if (!track) return;
   try { peers.get(id) && peers.get(id).close(); } catch { /* ignore */ }
-  const pc = new RTCPeerConnection({ iceServers: ICE }); peers.set(id, pc);
+  const pc = new RTCPeerConnection({ iceServers: await getIce() }); peers.set(id, pc);
   pc.addTrack(track, new MediaStream([track]));
   pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") { if (peers.get(id) === pc) peers.delete(id); } count(); };
   const off = await pc.createOffer(); off.sdp = hiFi(off.sdp);

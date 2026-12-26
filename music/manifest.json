@@ -1,6 +1,6 @@
 {
   "name": "Scene Music",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "manifest_version": 1,
   "author": "One Shot DnD",
   "description": "เพลงประกอบ: GM ถ่ายทอดเสียงจากแท็บไหนก็ได้ (YouTube, Spotify ฯลฯ) ทุกคนในห้องได้ยินพร้อมกัน GM คุมเปิด/ปิดและความดัง",
@@ -8,9 +8,9 @@
   "action": {
     "title": "Scene Music",
     "icon": "/music/icon.svg",
-    "popover": "/music/gm.html?v=2.1.0",
+    "popover": "/music/gm.html?v=2.2.0",
     "width": 380,
     "height": 600
   },
-  "background_url": "/music/background.html?v=2.1.0"
+  "background_url": "/music/background.html?v=2.2.0"
 }

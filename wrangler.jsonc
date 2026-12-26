@@ -1,8 +1,10 @@
-// Cloudflare: เสิร์ฟไฟล์ทั้ง repo เป็นเว็บนิ่ง (ตั้งค่า header ใน _headers)
+// Cloudflare: เสิร์ฟไฟล์ทั้ง repo เป็นเว็บนิ่ง (ตั้งค่า header ใน _headers) + worker เล็ก ๆ สำหรับ /turn (worker/index.js)
 {
   "name": "owlbear-fx",
   "compatibility_date": "2025-06-01",
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./"
+    "directory": "./",
+    "binding": "ASSETS"
   }
 }

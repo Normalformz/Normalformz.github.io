@@ -1,6 +1,6 @@
 // แผง Scene Music: GM ถ่ายทอดเสียงจากแท็บ + คุมเปิด/ปิดและความดังของทุกคน · ผู้เล่นเห็นแค่คำอธิบาย
 import OBR from "@owlbear-rodeo/sdk";
-import { STATE, emptyState } from "./shared.js?v=2.1.0";
+import { STATE, emptyState } from "./shared.js?v=2.2.0";
 
 const $ = (id) => document.getElementById(id);
 let state = emptyState();
