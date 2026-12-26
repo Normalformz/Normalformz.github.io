@@ -1,16 +1,16 @@
 {
   "name": "Environment · สภาพแวดล้อม",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "manifest_version": 1,
   "author": "One Shot DnD",
-  "description": "สภาพแวดล้อมแบบภาพและเสียง ทุกคนเห็นพร้อมกัน: ไฟ แผ่นดินไหว พายุ น้ำท่วม หินตก เมฆ พายุทราย หมอก ไอสีม่วง ภูเขาไฟ ไอร้อน หิ่งห้อย หิมะ ลูกเห็บ ดาวตก ทอร์นาโด แก๊สพิษ ฝนเลือด แสงเหนือ ซากุระ ใบไม้ร่วง · ทั้งแผนที่หรือวาดโซน · GM คุมเสียง",
+  "description": "เอฟเฟกต์สภาพแวดล้อม 21 แบบ ทุกคนเห็นพร้อมกัน: ไฟ พายุ หมอก หิมะ ภูเขาไฟ ฯลฯ · GM คุมเสียง",
   "icon": "/disasters/icon.svg",
   "action": {
     "title": "สภาพแวดล้อม",
     "icon": "/disasters/icon.svg",
-    "popover": "/disasters/panel.html?v=2.0.0",
+    "popover": "/disasters/panel.html?v=2.0.1",
     "width": 340,
     "height": 520
   },
-  "background_url": "/disasters/background.html?v=2.0.0"
+  "background_url": "/disasters/background.html?v=2.0.1"
 }
