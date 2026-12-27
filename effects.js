@@ -1402,6 +1402,45 @@ function buildHammer(fx) {
 }
 
 
+// ตะบองหนาม (Morningstar): ด้ามไม้พันหนัง + ปลอกเหล็ก · หัวเหล็กทรงกลมมีหนามแหลม 14 อันรอบทิศ + หนามยอด
+// ด้ามตามแกน x · กลางหัวที่ x = MSTAR.headX · userData.glint = วัสดุประกายร้อน (แดงส้ม)
+const MSTAR = { headX: 0.5, faceZ: 0.24, scale: 1.15 };
+function buildMorningstar(fx) {
+  const g = new THREE.Group();
+  const iron = atkMetal(fx, 0x5a5f66), dark = atkMetal(fx, 0x2f3338), brass = atkMetal(fx, 0xb8893a);
+  brass.emissive.set(0x3a2200);
+  const glint = fx.track(new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0 }));
+  g.add(meshAt(gCylX(fx, 0.03, 1.0), atkMat(fx, 0x3b2615)));                         // ด้ามไม้
+  g.add(meshAt(gCylX(fx, 0.036, 0.3, 10), atkMat(fx, 0x1f140c, 0.95), -0.3));         // ช่วงจับพันหนัง
+  for (const x of [-0.46, -0.14, 0.2]) g.add(meshAt(gCylX(fx, 0.042, 0.035, 10), brass, x));
+  g.add(meshAt(fx.track(new THREE.SphereGeometry(0.05, 10, 8)), dark, -0.52));              // ปุ่มท้ายด้าม
+  g.add(meshAt(gCylX(fx, 0.05, 0.16, 8), iron, 0.36));                                 // คอเหล็กใต้หัว
+  const head = new THREE.Group(); head.position.x = MSTAR.headX; g.add(head);
+  head.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.15, 16, 12)), iron));
+  const band = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.152, 0.016, 6, 20)), brass); band.rotation.y = Math.PI / 2; head.add(band);
+  // หนามกระจายรอบทรงกลม (จุดบน icosahedron = กระจายสม่ำเสมอ)
+  const ico = new THREE.IcosahedronGeometry(1, 0), pos = ico.attributes.position, seen = new Set(), dirs = [];
+  for (let i = 0; i < pos.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(pos, i).normalize(), k = v.toArray().map((n) => n.toFixed(2)).join();
+    if (!seen.has(k)) { seen.add(k); dirs.push(v); }
+  }
+  ico.dispose();
+  const spikeGeo = fx.track(new THREE.ConeGeometry(0.038, 0.16, 6));
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const d of dirs) {
+    if (d.x < -0.75) continue;                                                          // ไม่มีหนามฝั่งที่ต่อกับด้าม
+    const sp = new THREE.Mesh(spikeGeo, dark);
+    sp.quaternion.setFromUnitVectors(up, d); sp.position.copy(d).multiplyScalar(0.19); head.add(sp);
+    const tip = new THREE.Mesh(spikeGeo, glint); tip.scale.setScalar(0.55);
+    tip.quaternion.copy(sp.quaternion); tip.position.copy(d).multiplyScalar(0.235); head.add(tip);
+  }
+  const top = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.045, 0.22, 6)), dark);
+  top.rotation.z = -Math.PI / 2; top.position.x = 0.24; head.add(top);
+  g.userData.glint = glint;
+  g.scale.setScalar(MSTAR.scale);
+  return g;
+}
+
 // กระบองยาว (Quarterstaff) แบบประดับ: ไม้วอลนัทขัดเงาทรงกลึง (หนาตรงช่วงจับ เพรียวตรงกลาง)
 // ลายเกลียวคู่ทองฝังสลับอักขระเรืองฟ้า · ช่วงจับพันหนังลายไขว้ · ปลายสองข้างเป็นครอบทองทรงมงกุฎ มีหนาม 4 แฉก
 // และอัญมณีเรืองแสงที่ปลาย + แสงฟุ้ง · กึ่งกลางที่ x=0 ยาว 1.6 ช่อง · userData: runes (วัสดุเรือง), glows (แสงฟุ้งปลาย)
@@ -1920,6 +1959,102 @@ const ATTACK_FX = {
             const a = rand(0, TAU), r = rand(0.5, 0.9);
             runeSparks.emit({ x: L + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.02, vz: rand(0.6, 1.6), drag: 0.5,
               ttl: rand(0.5, 1.0), size: rand(0.03, 0.06), size1: 0, color: Math.random() < 0.5 ? C("#6fe3ff") : C("#ffffff") });
+          }
+          rocks.forEach((r) => { r.m.visible = true; r.m.position.set(L, 0, 0.06); });
+        }
+        hit.update(t);
+        // หิน
+        if (fired) {
+          const fade = 1 - seg(t, 1.4, 1.9);
+          rockMat.opacity = fade;
+          for (const r of rocks) {
+            r.vz -= 9 * dt;
+            r.m.position.x += r.vx * dt; r.m.position.y += r.vy * dt; r.m.position.z += r.vz * dt;
+            if (r.m.position.z < 0.03) { r.m.position.z = 0.03; r.vz *= -0.35; r.vx *= 0.6; r.vy *= 0.6; r.rx *= 0.6; r.ry *= 0.6; }
+            r.m.rotation.x += r.rx * dt; r.m.rotation.y += r.ry * dt;
+          }
+        }
+        const ck = fired ? easeOut(seg(t, HIT, HIT + 0.08)) * (1 - seg(t, 1.4, 2.0)) : 0;
+        cracks.forEach(({ c, len, w }) => { c.scale.set(len / 2, w, 1); c.material.opacity = 0.8 * ck; });
+        crater.scale.setScalar(0.32 * easeOut(seg(t, HIT, HIT + 0.05)) + 0.0001);
+        crater.material.opacity = 0.7 * ck;
+        const ca = seg(t, HIT, HIT + 0.9);
+        circleA.scale.setScalar(0.4 + 0.55 * easeOut(ca)); circleA.rotation.z = t * 1.5; circleA.material.opacity = fired ? 0.9 * (1 - ca) : 0;
+        circleB.scale.setScalar(0.25 + 0.35 * easeOut(ca)); circleB.rotation.z = -t * 2; circleB.material.opacity = fired ? 0.7 * (1 - ca) : 0;
+        const s2 = seg(t, HIT + 0.04, HIT + 0.8);
+        shock2.scale.setScalar(0.1 + 1.6 * easeOut(s2)); shock2.material.opacity = fired ? 0.75 * (1 - s2) : 0;
+      },
+    };
+  },
+
+  // ตะบองหนาม (Morningstar): ง้างเหนือหัว ฟาดลงแรง ชะงัก แล้วกระชากออก · หนามทิ้งรอยเจาะรอบจุดโดน + ประกายไฟแดงส้ม
+  morningstar(fx) {
+    const L = fx.travel || 0;
+    const T = textures();
+    const SC = MSTAR.scale;
+    const reach = MSTAR.headX * SC;
+    const pivot = new THREE.Group(); pivot.position.set(L - reach, 0, MSTAR.faceZ * SC + 0.02); fx.root.add(pivot);
+    const hammer = buildMorningstar(fx); pivot.add(hammer);
+    const rune = hammer.userData.glint;
+    const hit = makeImpact(fx, C("#ffe2b0"), { sparks: 50, ring: 1.6, size: 1.3 });
+    const crater = fx.add(plane(T.disc, C("#120b07"), 0.01, 0, THREE.NormalBlending)); crater.position.set(L, 0, 0.011);
+    const circleA = fx.add(plane(T.ring, C("#ff8a4a"), 0.01, 0)); circleA.position.set(L, 0, 0.016);
+    const circleB = fx.add(plane(T.ring, C("#ffd0a0"), 0.01, 0)); circleB.position.set(L, 0, 0.017);
+    const shock2 = fx.add(plane(T.ring, C("#c9b49a"), 0.01, 0)); shock2.position.set(L, 0, 0.015);
+    const dust = fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending });
+    const grit = fx.particles(120, { blending: THREE.NormalBlending });
+    const runeSparks = fx.particles(120);
+    const cracks = [];
+    for (let i = 0; i < 14; i++) {   // รอยหนามเจาะ: สั้น ๆ รอบจุดโดน
+      const a = (i / 14) * TAU + rand(-0.15, 0.15), len = rand(0.18, 0.34);
+      const c = fx.add(plane(T.glow, C("#120a05"), 1, 0, THREE.NormalBlending));
+      c.rotation.z = a; c.position.set(L + Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.012);
+      cracks.push({ c, len, w: rand(0.025, 0.045) });
+    }
+    // ก้อนหิน 3D (จำลองฟิสิกส์ง่ายๆ: กระเด็น ตก เด้ง)
+    const rockMat = fx.track(new THREE.MeshStandardMaterial({ color: 0x6b5f52, roughness: 0.95, flatShading: true, transparent: true }));
+    const rockGeo = fx.track(new THREE.DodecahedronGeometry(1, 0));
+    const rocks = [];
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(rockGeo, rockMat); m.visible = false; m.scale.setScalar(rand(0.03, 0.07));
+      fx.root.add(m);
+      const a = rand(0, TAU), sp = rand(0.8, 2.4);
+      rocks.push({ m, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.5, 3.5), rx: rand(-12, 12), ry: rand(-12, 12) });
+    }
+    const UP = 0.3, HOLD = 0.36, HIT = 0.48, STOP = 0.06;
+    let fired = false, lastT = 0;
+    return {
+      duration: 2.0,
+      update(t) {
+        const dt = Math.max(0, t - lastT); lastT = t;
+        // มุมค้อน: ลบ = เชิดขึ้น · 0 = นอนราบ (หน้าค้อนกระแทกพื้น)
+        let ang;
+        if (t < UP) ang = -2.1 * easeOut(t / UP) - 0.05 * Math.sin((t / UP) * Math.PI);  // ง้าง
+        else if (t < HOLD) ang = -2.1 - 0.08 * seg(t, UP, HOLD);                         // ค้างแป๊บ เอนไปหลังอีกนิด
+        else if (t < HIT) { const k = seg(t, HOLD, HIT); ang = -2.18 * (1 - k * k * k); } // ฟาดลงเร่งแรง
+        else if (t < HIT + STOP) ang = 0;                                                 // ชะงัก
+        else { const k = seg(t, HIT + STOP, HIT + 0.4); ang = -0.28 * Math.sin(k * Math.PI) * (1 - k * 0.5); } // เด้ง
+        pivot.rotation.y = ang;
+        rune.opacity = (t < HOLD ? 0.15 : t < HIT + 0.3 ? 0.9 : 0.9 * (1 - seg(t, HIT + 0.3, 1.2))) * (1 - seg(t, 1.3, 1.7));   // หนามร้อนวาบตอนฟาด
+        setOpacity(hammer, 1 - seg(t, 1.3, 1.7));
+        if (!fired && t >= HIT) {
+          fired = true;
+          hit.fire(L, 0, 0.05, t);
+          fx.shake(0.32, 0.55); fx.flash(0.3, 0.22);
+          for (let i = 0; i < 36; i++) {
+            const a = rand(0, TAU);
+            dust.emit({ x: L + Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: 0.04, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6, vz: rand(0.1, 0.4),
+              drag: 2.6, ttl: rand(0.8, 1.4), size: 0.22, size1: 0.6, color: Math.random() < 0.5 ? C("#8a7a66") : C("#a39580"), alpha: 0.45 });
+          }
+          for (let i = 0; i < 50; i++) {
+            const a = rand(0, TAU), sp = rand(0.6, 2.2);
+            grit.emit({ x: L, y: 0, z: 0.05, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1, 3), grav: -9,
+              ttl: rand(0.4, 0.8), size: rand(0.015, 0.03), color: C("#3a2c22"), alpha: 1 });
+          }
+          for (let i = 0; i < 60; i++) {
+            const a = rand(0, TAU), r = rand(0.5, 0.9);
+            runeSparks.emit({ x: L + Math.cos(a) * r, y: Math.sin(a) * r, z: 0.02, vz: rand(0.6, 1.6), drag: 0.5,
+              ttl: rand(0.5, 1.0), size: rand(0.03, 0.06), size1: 0, color: Math.random() < 0.5 ? C("#ff8a3a") : C("#ffe0a0") });
           }
           rocks.forEach((r) => { r.m.visible = true; r.m.position.set(L, 0, 0.06); });
         }
