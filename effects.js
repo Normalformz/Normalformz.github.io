@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.1";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2478,6 +2478,14 @@ function bowShot(fx) {
   const tipX = fx.tipX;
   fx.model = bow; fx.tipX = nock ? 0.55 : 0.5;
   const T = textures(), th = THEME[fx.weapon] || THEME.longbow;
+  const tc = C(th[1]), L = fx.travel >= 0.5 ? fx.travel : 0;
+  // วงเวทแนวตั้ง 2 วงหน้าคันธนู (หมุนสวนกัน) + ลำแสงจากธนูถึงเป้าตอนปล่อย + คลื่นกระแทก
+  const sig = [0.75, 0.95].map((x, i) => { const m = fx.add(plane(T.sigil, i ? C("#ffffff") : tc, 0.01, 0)); m.rotation.order = "YXZ"; m.rotation.y = 1.0; /* เอียงให้เห็นเป็นวงรีจากมุมบน */ m.position.set(x, 0, 0.42); return m; });
+  const streak = fx.add(plane(T.glow, tc, 1, 0)); streak.position.set((0.7 + Math.max(L, 0.7)) / 2, 0, 0.42);
+  const streak2 = fx.add(plane(T.glow, C("#ffffff"), 1, 0)); streak2.position.copy(streak.position);
+  const waves = [0, 1, 2].map(() => { const m = fx.add(plane(T.ring, tc, 0.01, 0)); m.rotation.y = 1.0; m.position.set(0.3, 0, 0.42); return m; });
+  const gring = fx.add(plane(T.ring, tc, 0.01, 0)); gring.position.set(0.12, 0, 0.02);
+  const motes = fx.particles(220);
   const charge = fx.add(plane(T.glow, C(th[1]), 0.01, 0));
   const ringC = fx.add(plane(T.ring, C(th[1]), 0.01, 0)); ringC.rotation.y = Math.PI / 2;
   let released = false;
@@ -2494,6 +2502,13 @@ function bowShot(fx) {
         holder.position.x = 0.12 - (xbow ? 0.02 * k : 0);
         charge.position.set(0.12 + 0.55 - pull, 0, 0.42); charge.scale.setScalar(0.04 + 0.12 * k); charge.material.opacity = 0.8 * k;
         ringC.position.copy(charge.position); ringC.scale.setScalar(0.05 + 0.1 * k); ringC.material.opacity = 0.6 * k; ringC.rotation.x = t * 6;
+        sig.forEach((m, i) => { m.scale.setScalar((0.08 + 0.16 * k) * (i ? 0.7 : 1)); m.material.opacity = 0.85 * k; m.rotation.z = (i ? -1 : 1) * t * 3; });
+        gring.scale.setScalar(0.1 + 0.3 * k); gring.material.opacity = 0.5 * k; gring.rotation.z = t * 2;
+        for (let i = 0; i < 3; i++) {             // ประกายถูกดูดเข้าหาหัวลูก
+          const a = Math.random() * TAU, r = 0.25 + Math.random() * 0.2;
+          motes.emit({ x: charge.position.x + Math.cos(a) * r * 0.3, y: Math.cos(a) * r, z: 0.42 + Math.sin(a) * r, vx: -Math.cos(a) * r * 0.9, vy: -Math.cos(a) * r * 3, vz: -Math.sin(a) * r * 3,
+            ttl: 0.3, size: 0.03, size1: 0, color: Math.random() < 0.3 ? C("#ffffff") : tc });
+        }
       } else {
         if (!released) {
           released = true;
@@ -2501,11 +2516,18 @@ function bowShot(fx) {
           if (sp) { sp.setX(1, sx0); sp.needsUpdate = true; }
           arrowModel.visible = true; fx.model = arrowModel; fx.tipX = tipX;
           charge.material.opacity = 0; ringC.material.opacity = 0;
+          fx.flash(0.25, 0.2);
         }
         const r = t - DRAW;
         holder.position.x = 0.12 - 0.06 * Math.exp(-r * 10) * Math.cos(r * 40);   // ดีดสะท้อนหลังปล่อย
         if (sp) { sp.setX(1, sx0 + 0.03 * Math.exp(-r * 12) * Math.sin(r * 70)); sp.needsUpdate = true; }   // สายสั่น
         proj.update(r);
+        const f = Math.max(0, 1 - r / 0.45), len = Math.max(0.3, Math.max(L, 0.7) - 0.7);
+        streak.scale.set(len / 2 * Math.min(1, r / 0.08), 0.05 * f + 0.005, 1); streak.material.opacity = 0.75 * f;
+        streak2.scale.set(len / 2 * Math.min(1, r / 0.08), 0.015 * f + 0.002, 1); streak2.material.opacity = 0.9 * f;
+        sig.forEach((m, i) => { const q = Math.min(1, r / 0.5); m.scale.setScalar((0.24 + 0.35 * q) * (i ? 0.7 : 1)); m.material.opacity = 0.85 * (1 - q); m.rotation.z = (i ? -1 : 1) * (DRAW + r) * 3; });
+        waves.forEach((m, i) => { const q = Math.min(1, Math.max(0, (r - i * 0.06) / 0.5)); m.position.x = 0.3 + q * (0.4 + i * 0.25); m.scale.setScalar(0.08 + 0.35 * q); m.material.opacity = q > 0 ? 0.8 * (1 - q) : 0; });
+        { const q = Math.min(1, r / 0.6); gring.scale.setScalar(0.4 + 0.9 * q); gring.material.opacity = 0.5 * (1 - q); }
       }
     },
   };

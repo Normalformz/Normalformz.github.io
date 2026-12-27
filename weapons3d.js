@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.1" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -360,6 +360,18 @@ function bow(fx, half, wood) {
   const curve = new THREE.CatmullRomCurve3([tipCurl(-1), ...pts, tipCurl(1)]);
   g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(curve, 40, 0.014, 6, false)), mat(fx, wood, 0.6)));
   g.add(at(box(fx, 0.03, 0.1, 0.035), mat(fx, 0x2b1c14, 0.95), 0.1));
+  // แฟนตาซี: เส้นอักขระเรืองแสงตามแขนธนู (สีธาตุใส่ใน enchant) · ปลอกทองกลางคัน + อัญมณี · ปีกใบมีดทองที่ปลายแขนทั้งสองข้าง
+  const inlayPts = pts.map((p) => new THREE.Vector3(p.x + 0.012, p.y * 0.96, 0.012));
+  const inlay = new THREE.Mesh(fx.track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inlayPts), 40, 0.005, 4, false)), glow(fx, 0xffffff)); inlay.name = "inlay"; g.add(inlay);
+  const gb = brass(fx);
+  for (const y of [0.07, -0.07]) g.add(at(box(fx, 0.045, 0.025, 0.045), gb, 0.1, y));
+  const gm = gem(fx, 0xffffff, 0.022, 0.12, 0, 0.026); gm.name = "inlay"; g.add(gm);
+  for (const sg of [1, -1]) {
+    const w = flat(fx, [[0, 0], [0.09, 0.03], [0.04, 0.0], [0.08, -0.05], [0.0, -0.02]], 0.008, gb, 0.002);
+    w.position.set(-0.01, sg * (half - 0.02), 0); w.scale.y = sg; w.rotation.z = sg * 0.5; g.add(w);
+    const w2 = flat(fx, [[0, 0], [0.07, 0.05], [0.02, 0.01]], 0.008, gb, 0.002);
+    w2.position.set(0.05, sg * (half * 0.55), 0); w2.scale.y = sg; g.add(w2);
+  }
   const str = fx.track(new THREE.BufferGeometry().setFromPoints([tipCurl(-1), new THREE.Vector3(-0.03, 0, 0), tipCurl(1)]));
   const strLine = new THREE.Line(str, fx.track(new THREE.LineBasicMaterial({ color: 0xe8e2d0, transparent: true }))); strLine.name = "string"; g.add(strLine);
   const arr = new THREE.Group(); arr.position.x = -0.03; arr.name = "nock";
@@ -389,6 +401,12 @@ function crossbow(fx, len, span, wood, pistol = false, heavy = false) {
   g.add(at(box(fx, 0.05, 0.03, 0.05), b, sx, 0, 0.0));
   if (heavy) { g.add(at(cylX(fx, 0.03, 0.05, 10), steel, -0.05, 0, 0.05)); g.add(ring(fx, 0.04, 0.008, steel, bx + 0.08)); }
   g.add(at(box(fx, 0.01, 0.05, 0.01), steel, sx - 0.02, -0.045));
+  const inl = at(box(fx, len * 0.8, 0.008, 0.003), glow(fx, 0xffffff), len * 0.4 - 0.1, 0, 0.022); inl.name = "inlay"; g.add(inl);
+  const gm = gem(fx, 0xffffff, 0.026, bx - 0.02, 0, 0.035); gm.name = "inlay"; g.add(gm);
+  for (const sg of [1, -1]) {
+    const w = flat(fx, [[0, 0], [0.1, 0.02], [0.05, 0.0], [0.09, -0.04], [0.0, -0.015]], 0.008, b, 0.002);
+    w.position.set(bx - 0.07, sg * span, 0); w.scale.y = sg; w.rotation.z = sg * 0.9; g.add(w);
+  }
   return g;
 }
 
@@ -413,6 +431,7 @@ function enchant(fx, g, color) {
   const auraMat = fx.track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
   auraMat.userData.glowBase = 0.5;   // setOpacity ใน effects คูณค่านี้แทนการตั้งเป็น 1
   const runeMat = fx.track(new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity: 0.95 }));
+  g.traverse((o) => { if (o.isMesh && o.name === "inlay") o.material = runeMat; });
   const blades = [];
   g.traverse((o) => { if (o.isMesh && o.userData.blade) blades.push(o); });
   for (const b of blades) {
