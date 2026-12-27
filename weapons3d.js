@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.1" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -51,22 +51,59 @@ function straightBlade(fx, g, x0, len, w, { tip = 0.12, steel = 0xdde6f2, fuller
 
 const RAW = {
   // ---------------- อาวุธพื้นฐาน ----------------
-  club(fx) {                                  // กระบอง: ไม้หนาโคนเล็กปลายใหญ่ มีปุ่มไม้ ตอกหมุดเหล็ก
-    const g = new THREE.Group();
-    g.add(at(cylX(fx, 0.03, 0.75, 10, 0.07), mat(fx, 0x7a5030, 0.85), 0.05));
-    g.add(at(cylX(fx, 0.036, 0.2), mat(fx, 0x2b1c14, 0.95), -0.24));
-    const iron = metal(fx, 0x6a707a);
-    for (let i = 0; i < 8; i++) { const a = i * 2.3, x = 0.18 + (i % 4) * 0.05; g.add(sphere(fx, 0.012, iron, x, Math.cos(a) * 0.06, Math.sin(a) * 0.06)); }
-    g.add(ring(fx, 0.068, 0.01, iron, 0.38));
+  club(fx) {                                  // กระบอง: ไม้ดำแกะสลักเรียวไปหาหัว · ร่องอักขระดินเรืองแสงพันเกลียว · ปลอกทอง 3 วง
+    const g = new THREE.Group();                // หัวฝังคริสตัลอำพันแหลมรอบ + คริสตัลใหญ่ที่ปลาย + เศษหินลอยวน
+    const wood = mat(fx, 0x3b2418, 0.55), gold = brass(fx), amber = glow(fx, 0xffa93a), core = glow(fx, 0xffe0a0);
+    g.add(at(cylX(fx, 0.028, 0.8, 12, 0.075), wood, 0.06));
+    g.add(at(cylX(fx, 0.034, 0.2), mat(fx, 0x1e130c, 0.95), -0.24));
+    g.add(sphere(fx, 0.04, gold, -0.36));
+    for (const [x, r] of [[-0.13, 0.036], [0.12, 0.05], [0.4, 0.077]]) g.add(ring(fx, r, 0.009, gold, x));
+    const helix = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => { const k = i / 23, x = -0.1 + k * 0.52, r = 0.034 + k * 0.042; return new THREE.Vector3(x, Math.cos(k * 14) * r, Math.sin(k * 14) * r); }));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(helix, 80, 0.006, 5, false)), amber));
+    for (let i = 0; i < 9; i++) {                // คริสตัลอำพันโผล่จากหัว
+      const a = (i / 9) * TAU + (i % 2) * 0.3, x = 0.3 + (i % 3) * 0.04;
+      const c = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(1, 0)), i % 3 ? amber : core);
+      c.scale.set(0.022, 0.07 + (i % 3) * 0.015, 0.022);
+      const d = new THREE.Vector3(0.3, Math.cos(a), Math.sin(a)).normalize();
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); c.position.set(x, Math.cos(a) * 0.065, Math.sin(a) * 0.065); g.add(c);
+    }
+    const tip = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(1, 0)), core); tip.scale.set(0.1, 0.045, 0.045); tip.position.x = 0.5; g.add(tip);
+    const rock = mat(fx, 0x6b5340, 0.9);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; const m = at(fx.track(new THREE.DodecahedronGeometry(0.018, 0)), rock, 0.36, Math.cos(a) * 0.13, Math.sin(a) * 0.13); m.rotation.set(a, a * 2, 0); g.add(m); }
     return g;
   },
-  greatclub(fx) {                             // กระบองใหญ่: ท่อนไม้ยาวหนา ปลายบวม รัดแถบเหล็ก
-    const g = new THREE.Group();
-    g.add(at(cylX(fx, 0.04, 1.2, 10, 0.11), mat(fx, 0x5e3d22, 0.9), 0.1));
-    g.add(at(cylX(fx, 0.048, 0.28), mat(fx, 0x2b1c14, 0.95), -0.38));
-    const iron = metal(fx, 0x5d636d);
-    for (const x of [0.38, 0.58]) g.add(ring(fx, 0.095 + (x - 0.38) * 0.07, 0.014, iron, x));
-    for (let i = 0; i < 10; i++) { const a = i * 1.9; g.add(at(coneX(fx, 0.012, 0.05, 5), iron, 0.62, Math.cos(a) * 0.1, Math.sin(a) * 0.1)); }
+  greatclub(fx) {                             // กระบองใหญ่: กิ่งไม้โบราณบิดเป็นปุ่มปม มีมอสและเถาวัลย์พัน
+    const g = new THREE.Group();                // หัวเป็นก้อนหินจีโอดผ่าซีก ข้างในคริสตัลอำพันเรืองแสง รัดด้วยปลอกเหล็กหนาม + รากไม้เกาะ
+    const bark = mat(fx, 0x4a3020, 0.95), moss = mat(fx, 0x4f7a2a, 0.9), vine = mat(fx, 0x2f5a1e, 0.8);
+    const iron = metal(fx, 0x4d535c), amber = glow(fx, 0xffa040), core = glow(fx, 0xfff0b0);
+    // ลำกิ่ง: ต่อทรงกระบอกเอียงนิด ๆ ให้ดูบิด
+    const segs = [[-0.6, -0.3, 0.045, 0.05], [-0.3, 0.0, 0.05, 0.058], [0.0, 0.3, 0.058, 0.075], [0.3, 0.52, 0.075, 0.1]];
+    segs.forEach(([a, b, r1, r2], i) => { const m = at(cylX(fx, r1, b - a + 0.02, 9, r2), bark, (a + b) / 2, i % 2 ? 0.008 : -0.008); m.rotation.z = (i % 2 ? 1 : -1) * 0.03; g.add(m); });
+    g.add(at(cylX(fx, 0.056, 0.26), mat(fx, 0x24160c, 0.95), -0.44));
+    for (const [x, y, z, r] of [[-0.15, 0.05, 0.02, 0.025], [0.1, -0.055, 0.03, 0.03], [0.25, 0.06, -0.04, 0.032]]) g.add(sphere(fx, r, bark, x, y, z));   // ปุ่มปม
+    for (const [x, z] of [[0.05, 0.05], [0.2, -0.06], [0.38, 0.07]]) { const m = sphere(fx, 0.04, moss, x, 0.02, z); m.scale.set(1.6, 0.5, 1); g.add(m); }
+    const vc = new THREE.CatmullRomCurve3(Array.from({ length: 20 }, (_, i) => { const k = i / 19, x = -0.25 + k * 0.7, r = 0.055 + k * 0.045; return new THREE.Vector3(x, Math.cos(k * 10 + 1) * r, Math.sin(k * 10 + 1) * r); }));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(vc, 70, 0.009, 5, false)), vine));
+    for (let i = 0; i < 6; i++) { const p = vc.getPoint(0.15 + i * 0.14); const l = at(fx.track(new THREE.SphereGeometry(0.018, 6, 4)), moss, p.x, p.y, p.z); l.scale.set(1.6, 0.4, 1); g.add(l); }
+    // หัวจีโอด
+    const hx = 0.66;
+    const geo = new THREE.Mesh(fx.track(new THREE.DodecahedronGeometry(0.16, 1)), mat(fx, 0x5e5048, 0.95)); geo.scale.set(1.15, 1, 1); geo.position.x = hx; g.add(geo);
+    for (let i = 0; i < 12; i++) {                // คริสตัลแทงทะลุผิวหิน
+      const v = new THREE.Vector3(Math.cos(i * 2.4) * Math.sin(0.6 + i * 0.5), Math.sin(i * 2.4) * Math.sin(0.6 + i * 0.5), Math.cos(0.6 + i * 0.5)).normalize();
+      if (v.x < -0.3) v.x = -v.x;
+      const c = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.03, 0.12 + (i % 3) * 0.04, 6)), i % 4 ? amber : core);
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); c.position.set(hx + v.x * 0.17, v.y * 0.16, v.z * 0.16); g.add(c);
+    }
+    const heart = sphere(fx, 0.07, core, hx + 0.12); heart.scale.set(0.6, 1, 1); g.add(heart);
+    for (const x of [hx - 0.13, hx - 0.03]) {     // ปลอกเหล็กหนามรัดหัว
+      g.add(ring(fx, 0.15 - (hx - x) * 0.1, 0.016, iron, x));
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; const sp = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.014, 0.06, 5)), iron); sp.position.set(x, Math.cos(a) * 0.16, Math.sin(a) * 0.16); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, Math.cos(a), Math.sin(a))); g.add(sp); }
+    }
+    for (let i = 0; i < 4; i++) {                 // รากไม้เกาะหัว
+      const a = (i / 4) * TAU + 0.4;
+      const rc = new THREE.CatmullRomCurve3([new THREE.Vector3(0.42, Math.cos(a) * 0.09, Math.sin(a) * 0.09), new THREE.Vector3(0.52, Math.cos(a) * 0.15, Math.sin(a) * 0.15), new THREE.Vector3(0.6, Math.cos(a + 0.4) * 0.17, Math.sin(a + 0.4) * 0.17)]);
+      g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(rc, 12, 0.012, 5, false)), bark));
+    }
     return g;
   },
   handaxe(fx) {                               // ขวานมือ: ด้ามสั้น ใบเดียวโค้ง
