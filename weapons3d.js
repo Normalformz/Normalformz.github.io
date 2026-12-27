@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.3" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.4" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -240,12 +240,41 @@ const RAW = {
     }
     return g;
   },
-  glaive(fx) {                                // ง้าว: ด้ามยาว ใบมีดโค้งใหญ่คมเดียวที่ปลาย
-    const g = new THREE.Group();
-    haft(fx, g, -0.9, 0.55, 0.02, { grip: 0.25, wood: 0x4e3320, bands: [-0.2, 0.5] });
-    g.add(flat(fx, [[0.5, -0.03], [0.5, 0.04], [0.7, 0.1, 0.86, 0.11], [0.98, 0.1, 1.04, 0.02], [0.9, 0.02, 0.8, -0.01], [0.66, -0.04, 0.5, -0.03]], 0.014, metal(fx, 0xd4dce7)));
-    g.add(at(cylX(fx, 0.03, 0.08, 8), brass(fx), 0.52));
-    g.add(at(coneX(fx, 0.02, 0.06, 4), metal(fx, 0xd4dce7), 0.62, -0.05));
+  glaive(fx) {                                // ง้าวน้ำแข็ง: ด้ามยาวน้ำเงินเข้มพันเกลียวเงิน · ใบใหญ่โค้งคมเดียวสีเงินฟ้า ขอบคมเรืองฟ้า
+    const g = new THREE.Group();                // สันหลังใบมีหนามน้ำแข็งหยัก 3 ซี่ · คอเป็นกระจุกคริสตัลน้ำแข็งในปลอกเงิน · ผ้าพู่ฟ้า · ท้ายด้ามคริสตัลแหลม
+    const steel = metal(fx, 0xe4f0fb, 0.15), silver = metal(fx, 0xb8c8dc, 0.25), ice = glow(fx, 0xbff2ff), core = glow(fx, 0xffffff);
+    const ic = fx.track(new THREE.MeshStandardMaterial({ color: 0xa8e8ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.85, emissive: 0x2a8ab0, emissiveIntensity: 0.6 }));
+    g.add(at(cylX(fx, 0.02, 1.45), mat(fx, 0x16233a, 0.6), -0.17));
+    const hc = new THREE.CatmullRomCurve3(Array.from({ length: 30 }, (_, i) => { const k = i / 29, x = -0.85 + k * 1.3; return new THREE.Vector3(x, Math.cos(k * 26) * 0.021, Math.sin(k * 26) * 0.021); }));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(hc, 120, 0.004, 4, false)), silver));
+    g.add(at(cylX(fx, 0.026, 0.25), mat(fx, 0x0e1626, 0.95), -0.35));
+    for (const x of [-0.5, -0.2, 0.25]) g.add(ring(fx, 0.026, 0.006, silver, x));
+    // ใบหลัก
+    g.add(flat(fx, [[0.52, -0.03], [0.52, 0.05], [0.66, 0.13, 0.86, 0.15], [1.0, 0.15, 1.1, 0.05], [1.12, 0.0], [1.02, 0.02, 0.9, 0.0], [0.72, -0.04, 0.52, -0.03]], 0.016, steel, 0.005));
+    const ec = new THREE.CatmullRomCurve3([[0.56, 0.055], [0.7, 0.12], [0.86, 0.145], [1.0, 0.13], [1.09, 0.06], [1.12, 0.0]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(ec, 40, 0.005, 4, false)), ice));
+    for (let i = 0; i < 4; i++) for (const z of [1, -1]) {   // ลายเกล็ดน้ำแข็งบนใบ
+      const f = at(box(fx, 0.04, 0.005, 0.002), ice, 0.68 + i * 0.09, 0.06 + Math.sin(i) * 0.015, z * 0.0095); f.rotation.z = 0.5 + i * 0.3; g.add(f);
+      const f2 = at(box(fx, 0.04, 0.005, 0.002), ice, 0.68 + i * 0.09, 0.06 + Math.sin(i) * 0.015, z * 0.0095); f2.rotation.z = -0.5 + i * 0.3; g.add(f2);
+    }
+    // หนามน้ำแข็งที่สันหลังใบ (ฝั่ง -y)
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.018, 0.08 + i * 0.015, 5)), ic);
+      c.position.set(0.62 + i * 0.1, -0.05 - i * 0.008, 0); c.rotation.z = Math.PI + 0.5; g.add(c);
+    }
+    // คอ: ปลอกเงิน + กระจุกคริสตัล
+    g.add(at(cylX(fx, 0.03, 0.1, 8, 0.036), silver, 0.48));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, v = new THREE.Vector3(0.35, Math.cos(a), Math.sin(a)).normalize();
+      const c = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.014, 0.07, 5)), ic);
+      c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); c.position.set(0.47 + v.x * 0.03, v.y * 0.04, v.z * 0.04); g.add(c);
+    }
+    const cc = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(0.026)), core); cc.position.set(0.48, 0, 0.04); g.add(cc);
+    // พู่ผ้าฟ้า
+    const cloth = fx.track(new THREE.MeshStandardMaterial({ color: 0x3f8fd0, roughness: 0.8, transparent: true, side: THREE.DoubleSide }));
+    for (let k = 0; k < 3; k++) { const t = at(box(fx, 0.18, 0.01, 0.02), cloth, 0.34 - k * 0.01, -0.03 - k * 0.012, (k - 1) * 0.012); t.rotation.z = -0.25 - k * 0.08; g.add(t); }
+    // ท้ายด้าม
+    const bt = new THREE.Mesh(fx.track(new THREE.ConeGeometry(0.022, 0.12, 6)), ic); bt.rotation.z = Math.PI / 2; bt.position.x = -0.96; g.add(bt);
     return g;
   },
   greataxe(fx) {                              // ขวานใหญ่: ด้ามยาว ใบเดียวขนาดใหญ่ทรงพระจันทร์ + หนามหลัง
@@ -292,14 +321,34 @@ const RAW = {
     g.add(gem(fx, 0xfff4c0, 0.03, -0.48));
     return g;
   },
-  halberd(fx) {                               // ง้าวขวาน: ด้ามยาว ใบขวาน + หนามหลัง + ปลายแหลมยาว
-    const g = new THREE.Group();
-    haft(fx, g, -0.95, 0.75, 0.02, { grip: 0.25, wood: 0x4e3320, bands: [-0.2, 0.62] });
-    const steel = metal(fx, 0xccd4df);
-    g.add(flat(fx, [[0.52, 0.02], [0.74, 0.02], [0.8, 0.1, 0.78, 0.34], [0.64, 0.27, 0.48, 0.32], [0.53, 0.16, 0.52, 0.02]], 0.018, steel, 0.006));
-    g.add(flat(fx, [[0.58, -0.02], [0.7, -0.02], [0.62, -0.2]], 0.016, steel));
-    g.add(flat(fx, [[0.7, 0.014], [0.98, 0.008], [1.06, 0], [0.98, -0.008], [0.7, -0.014]], 0.012, steel));
-    g.add(at(cylX(fx, 0.028, 0.16, 8), metal(fx, 0x4c535c), 0.64));
+  halberd(fx) {                               // ง้าวขวานพายุ: ด้ามเหล็กดำพันเกลียวสายฟ้า · ใบขวานพระจันทร์เสี้ยวใหญ่มีรอยแตกสายฟ้าเรืองฟ้า
+    const g = new THREE.Group();                // หนามหลังหยักรูปสายฟ้า · ปลายหอกยาวขอบเรืองแสง · คอทองฝังคริสตัลพายุ + ปีกทองเล็ก
+    const steel = metal(fx, 0xd2dceb, 0.18), dark = metal(fx, 0x2a3140, 0.3), gold = brass(fx), bolt = glow(fx, 0x8fd0ff), core = glow(fx, 0xeef8ff);
+    g.add(at(cylX(fx, 0.02, 1.7), dark, -0.1));
+    const hc = new THREE.CatmullRomCurve3(Array.from({ length: 34 }, (_, i) => { const k = i / 33, x = -0.9 + k * 1.45; return new THREE.Vector3(x, Math.cos(k * 30) * 0.021, Math.sin(k * 30) * 0.021); }));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(hc, 140, 0.0035, 4, false)), bolt));
+    g.add(at(cylX(fx, 0.026, 0.26), mat(fx, 0x121826, 0.95), -0.5));
+    for (const x of [-0.65, -0.35, 0.2]) g.add(ring(fx, 0.026, 0.006, gold, x));
+    // ใบขวาน (ฝั่ง +y)
+    g.add(flat(fx, [[0.5, 0.025], [0.76, 0.025], [0.82, 0.1, 0.8, 0.38], [0.66, 0.3, 0.46, 0.36], [0.52, 0.2, 0.5, 0.025]], 0.02, steel, 0.006));
+    const ec = new THREE.CatmullRomCurve3([[0.8, 0.07], [0.82, 0.18], [0.8, 0.38], [0.66, 0.31], [0.46, 0.36]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(ec, 40, 0.005, 4, false)), bolt));
+    for (const z of [1, -1]) {                   // รอยแตกสายฟ้าบนใบ
+      const pts = [[0.56, 0.06], [0.6, 0.12], [0.58, 0.16], [0.64, 0.22], [0.62, 0.26], [0.7, 0.32]].map(([x, y]) => new THREE.Vector3(x, y, z * 0.012));
+      g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0), 30, 0.004, 4, false)), core));
+      const br = [[0.6, 0.12], [0.68, 0.14], [0.72, 0.2]].map(([x, y]) => new THREE.Vector3(x, y, z * 0.012));
+      g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(br, false, "catmullrom", 0), 12, 0.003, 4, false)), bolt));
+    }
+    // หนามหลังรูปสายฟ้า (ฝั่ง -y)
+    g.add(flat(fx, [[0.56, -0.025], [0.7, -0.025], [0.64, -0.08], [0.7, -0.09], [0.6, -0.22], [0.62, -0.11], [0.56, -0.1]], 0.016, steel, 0.004));
+    // ปลายหอกยาว
+    g.add(flat(fx, [[0.76, 0.018], [0.9, 0.03, 1.02, 0.02], [1.14, 0], [1.02, -0.02, 0.9, -0.03], [0.76, -0.018]], 0.014, steel, 0.004));
+    g.add(at(box(fx, 0.3, 0.005, 0.002), bolt, 0.94, 0, 0.0085)); g.add(at(box(fx, 0.3, 0.005, 0.002), bolt, 0.94, 0, -0.0085));
+    // คอทอง + คริสตัล + ปีกทอง
+    g.add(at(cylX(fx, 0.032, 0.2, 8), gold, 0.62));
+    const cr = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(0.03)), core); cr.scale.set(1.3, 1, 1); cr.position.set(0.62, 0, 0.035); g.add(cr);
+    for (const sg of [1, -1]) { const w = flat(fx, [[0, 0], [-0.08, 0.05], [-0.04, 0.0]], 0.008, gold, 0.002); w.position.set(0.52, sg * 0.03, 0); w.scale.y = sg; g.add(w); }
+    g.add(at(coneX(fx, 0.022, 0.1, 6), gold, -0.98)).rotation.z = Math.PI;
     return g;
   },
   lance(fx) {                                 // ทวนทหารม้า: ยาวมาก ทรงกรวยเรียว มีโล่มือรูปกรวย (vamplate)
