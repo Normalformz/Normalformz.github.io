@@ -6552,3 +6552,9 @@ export function createStage(parent = document.body, zIndex = null) {
   requestAnimationFrame(frame);
   return stage;
 }
+
+// โมเดลอาวุธเดิม (ใช้ในหน้าดูโมเดล weapons.html)
+export const BASE_WEAPON_MODELS = {
+  dagger: buildKnife, quarterstaff: buildQuarterstaff, spear: buildSpear, battleaxe: buildAxe,
+  longsword: buildSword, morningstar: buildMorningstar, warhammer: buildHammer, shield: buildShield,
+};

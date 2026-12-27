@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attack FX · โมเดลอาวุธ D&amp;D</title>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+  <style>
+    html, body { margin: 0; background: #17151f; color: #ece8f6; font: 14px/1.4 'Noto Sans Thai', system-ui, sans-serif; }
+    header { padding: 14px 16px 4px; } h1 { margin: 0; font-size: 18px; } .sub { color: #a49fb8; font-size: 12.5px; margin: 2px 0 0; }
+    h2 { font-size: 14px; color: #c9b8ff; margin: 14px 16px 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 16px; }
+    .cell { background: #221f2d; border: 1px solid #34304a; border-radius: 10px; overflow: hidden; }
+    .cell canvas { display: block; width: 100%; aspect-ratio: 1.25; }
+    .cell .n { padding: 4px 8px 6px; font-weight: 600; font-size: 13px; } .cell .n small { display: block; color: #a49fb8; font-weight: 400; font-size: 11.5px; }
+    .cell.old { border-color: #4a4466; } .tag { font-size: 10.5px; color: #8fd0ff; }
+    footer { color: #a49fb8; font-size: 12px; padding: 14px 16px 24px; }
+  </style>
+</head>
+<body>
+  <header><h1>🗡️ โมเดลอาวุธ D&amp;D (Attack FX)</h1><p class="sub">ดูก่อนนำไปใส่ท่าโจมตี · หมุนช้า ๆ ให้เห็นรอบด้าน · แตะที่ช่องเพื่อหยุด/หมุน</p></header>
+  <div id="root"></div>
+  <footer>ขนาดในแต่ละช่องปรับให้พอดีช่อง (ไม่ใช่ขนาดจริงเทียบกัน) · ความยาวจริงเขียนไว้ใต้ชื่อ (1 ช่อง = 5 ft)</footer>
+  <script type="module">
+    import * as THREE from "three";
+    import { WEAPON_MODELS } from "./weapons3d.js";
+    import { BASE_WEAPON_MODELS } from "./effects.js";
+    import { WEAPONS, WEAPON_GROUPS } from "./spells.js";
+    const TAU = Math.PI * 2;
+    const fx = { track: (x) => x };
+    const all = { ...BASE_WEAPON_MODELS, ...WEAPON_MODELS };
+    const root = document.getElementById("root");
+    // ใช้ renderer ตัวเดียว วาดทีละช่องแล้วคัดลอกลง canvas ของช่อง (มือถือเปิด WebGL ได้จำกัด)
+    const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    const W = 300, H = 240; R.setPixelRatio(1); R.setSize(W, H);
+    const cells = [];
+    for (const [g, label] of WEAPON_GROUPS) {
+      const h = document.createElement("h2"); h.textContent = label; root.appendChild(h);
+      const grid = document.createElement("div"); grid.className = "grid"; root.appendChild(grid);
+      for (const wp of WEAPONS.filter((x) => x.g === g)) {
+        const make = all[wp.id];
+        const cell = document.createElement("div"); cell.className = "cell" + (BASE_WEAPON_MODELS[wp.id] ? " old" : "");
+        const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cell.appendChild(cv);
+        const n = document.createElement("div"); n.className = "n"; cell.appendChild(n);
+        grid.appendChild(cell);
+        if (!make) { n.innerHTML = `${wp.icon} ${wp.name}<small>${wp.en} · อาวุธธรรมชาติ (ไม่มีโมเดล)</small>`; const c = cv.getContext("2d"); c.font = "64px serif"; c.textAlign = "center"; c.fillText(wp.icon, W / 2, H / 2 + 22); continue; }
+        const scene = new THREE.Scene();
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x303040, 1.3));
+        const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(1, 2, 3); scene.add(d);
+        const piv = new THREE.Group(); scene.add(piv);
+        const model = make(fx); piv.add(model);
+        const bb = new THREE.Box3().setFromObject(model), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+        model.position.sub(c);
+        const span = Math.max(size.x, size.y * 1.25, 0.2);
+        const cam = new THREE.OrthographicCamera(-span * 0.6, span * 0.6, span * 0.48, -span * 0.48, -10, 10);
+        cam.position.set(0, -0.6, 2); cam.lookAt(0, 0, 0);
+        n.innerHTML = `${wp.icon} ${wp.name}${BASE_WEAPON_MODELS[wp.id] ? ' <span class="tag">เดิม</span>' : ""}<small>${wp.en} · ยาว ${size.x.toFixed(2)} ช่อง</small>`;
+        const item = { scene, cam, piv, cv, spin: true, a: Math.random() * TAU };
+        cell.addEventListener("click", () => { item.spin = !item.spin; });
+        cells.push(item);
+      }
+    }
+    let last = performance.now(), idx = 0;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      for (const it of cells) if (it.spin) it.a += dt * 0.8;
+      // วาดช่องละรอบ (ไม่เกิน 12 ช่องต่อเฟรม) เพื่อไม่ให้เครื่องหน่วง
+      for (let k = 0; k < Math.min(12, cells.length); k++) {
+        const it = cells[idx++ % cells.length];
+        it.piv.rotation.set(it.a, 0, 0);   // หมุนรอบแกนด้าม ให้เห็นทุกด้าน
+        R.render(it.scene, it.cam);
+        const c = it.cv.getContext("2d"); c.clearRect(0, 0, W, H); c.drawImage(R.domElement, 0, 0);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    window.__ready = true;
+  </script>
+</body>
+</html>
