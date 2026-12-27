@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.26.2";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.26.3";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -357,7 +357,8 @@ function wmodel(fx, builder, ...args) {
   if (!make) g = builder(fx, ...args);
   else {
     const inner = make(fx), mb = new THREE.Box3().setFromObject(inner);
-    const k = (fb.max.x - fb.min.x) / Math.max(0.01, mb.max.x - mb.min.x);
+    const BIG = { greatsword: 1.4, greataxe: 1.25, maul: 1.25, greatclub: 1.25, halberd: 1.15, glaive: 1.15 };   // อาวุธสองมือ: ใหญ่กว่าโมเดลเดิม (ปลายยังตรงเป้า)
+    const k = (fb.max.x - fb.min.x) / Math.max(0.01, mb.max.x - mb.min.x) * (BIG[fx.weapon] || 1);
     inner.scale.multiplyScalar(k); inner.position.x = fb.max.x - mb.max.x * k;
     g = new THREE.Group(); g.add(inner);
     const th = THEME[fx.weapon], gm = gem(fx, th ? th[1] : 0x9fe8ff, 0.028, fb.max.x - (fb.max.x - fb.min.x) * 0.14, 0, 0.035);

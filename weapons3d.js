@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.2" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.3" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -211,12 +211,38 @@ const RAW = {
     g.add(at(coneX(fx, 0.025, 0.12, 6), steel, 0.6));
     return g;
   },
-  greatsword(fx) {                            // ดาบใหญ่: ใบยาวกว้าง ricasso การ์ดใหญ่ ด้ามสองมือยาว
-    const g = new THREE.Group();
-    straightBlade(fx, g, 0.0, 1.05, 0.05, { tip: 0.16 });
-    g.add(at(box(fx, 0.1, 0.07, 0.016), metal(fx, 0x9aa4b2), 0.06));
-    for (const s of [1, -1]) g.add(at(coneX(fx, 0.012, 0.04, 4), metal(fx, 0x9aa4b2), 0.12, s * 0.045));
-    hilt(fx, g, -0.02, { guard: 0.32, grip: 0.3, pommel: 0.04, gemColor: 0x5fd8ff });
+  greatsword(fx) {                            // ดาบใหญ่ศักดิ์สิทธิ์: ใบกว้างยาว ขอบทองลายเถา · สันกลางเรืองทอง
+    const g = new THREE.Group();                // การ์ดเป็นปีกเทวดาทองแผ่ 2 ข้าง · อัญมณีดวงอาทิตย์กลางการ์ด · ด้ามยาวพันหนังขาว · ปุ่มท้ายมีวงรัศมี
+    const steel = metal(fx, 0xf2f4fa, 0.18), gold = brass(fx), holy = glow(fx, 0xfff0a0), sun = glow(fx, 0xffffff);
+    gold.color.set(0xe6b84a);
+    const L = 1.25, w = 0.085;
+    g.add(flat(fx, [[0, w * 0.9], [0.18, w * 1.05, 0.5, w * 0.92], [L - 0.24, w * 0.75], [L - 0.08, w * 0.45, L, 0], [L - 0.08, -w * 0.45, L - 0.24, -w * 0.75], [0.5, -w * 0.92, 0.18, -w * 1.05], [0, -w * 0.9]], 0.016, steel, 0.005));
+    for (const sg of [1, -1]) {                 // ขอบทองบาง ๆ ตามคมทั้งสองข้าง
+      const e = new THREE.CatmullRomCurve3([new THREE.Vector3(0.05, sg * w * 0.93, 0), new THREE.Vector3(0.5, sg * w * 0.9, 0), new THREE.Vector3(L - 0.24, sg * w * 0.73, 0), new THREE.Vector3(L - 0.03, sg * w * 0.18, 0)]);
+      g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(e, 40, 0.006, 5, false)), gold));
+    }
+    for (const z of [1, -1]) {
+      g.add(at(box(fx, L * 0.78, 0.018, 0.002), metal(fx, 0xb9c2d0), L * 0.42, 0, z * 0.0095));
+      g.add(at(box(fx, L * 0.74, 0.007, 0.002), holy, L * 0.42, 0, z * 0.0105));
+      for (let i = 0; i < 4; i++) {             // ลายเถาทองที่โคนใบ
+        const c = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.03, 0.004, 4, 12, Math.PI * 1.2)), gold);
+        c.position.set(0.07 + i * 0.07, (i % 2 ? 1 : -1) * 0.035, z * 0.01); c.rotation.z = (i % 2 ? Math.PI : 0) + 0.3; g.add(c);
+      }
+    }
+    // การ์ดปีกเทวดา
+    g.add(at(box(fx, 0.06, 0.2, 0.05), gold, -0.02));
+    for (const sg of [1, -1]) for (let k = 0; k < 4; k++) {
+      const f = flat(fx, [[0, 0], [0.05, 0.02], [0.13 - k * 0.02, 0.17 - k * 0.025], [0.02, 0.05]], 0.012, gold, 0.003);
+      f.position.set(-0.05 + k * 0.014, sg * (0.08 + k * 0.014), 0); f.scale.set(1.7, sg * 1.7, 1); f.rotation.z = sg * (0.2 + k * 0.16); g.add(f);
+    }
+    g.add(gem(fx, 0xffe07a, 0.04, -0.02, 0, 0.04)); g.add(gem(fx, 0xffe07a, 0.04, -0.02, 0, -0.04));
+    g.add(sphere(fx, 0.03, sun, -0.02, 0, 0));
+    // ด้ามยาว + ปุ่มท้ายวงรัศมี
+    g.add(at(cylX(fx, 0.024, 0.34), mat(fx, 0xeee6d6, 0.8), -0.22));
+    for (let i = 0; i < 6; i++) g.add(ring(fx, 0.025, 0.004, gold, -0.08 - i * 0.055));
+    g.add(sphere(fx, 0.045, gold, -0.43));
+    const halo = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.065, 0.006, 6, 24)), holy); halo.rotation.y = Math.PI / 2; halo.position.x = -0.43; g.add(halo);
+    g.add(gem(fx, 0xfff4c0, 0.03, -0.48));
     return g;
   },
   halberd(fx) {                               // ง้าวขวาน: ด้ามยาว ใบขวาน + หนามหลัง + ปลายแหลมยาว
