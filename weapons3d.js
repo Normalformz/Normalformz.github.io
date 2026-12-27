@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.29.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.30.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -467,6 +467,84 @@ const RAW = {
   },
   pistol(fx) { return gun(fx, 0.32, false); },
   musket(fx) { return gun(fx, 0.95, true); },
+
+  // ---------------- ยิงไกลเพิ่ม ----------------
+  sling(fx) {                                 // สลิง: ห่วงจับหนัง + เชือกถักสองเส้น + กระเปาะหนังใส่ลูกหินเรืองอำพัน
+    const g = new THREE.Group();
+    const cord = mat(fx, 0x8a6a44, 0.9), leather = mat(fx, 0x5a3a22, 0.85), gold = brass(fx), stone = glow(fx, 0xffc070);
+    const loop = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.03, 0.007, 6, 14)), leather); loop.position.x = -0.03; g.add(loop);
+    for (const sg of [1, -1]) { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, sg * 0.005, 0), new THREE.Vector3(0.2, sg * 0.02, 0.01), new THREE.Vector3(0.36, sg * 0.04, 0)]); g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(c, 16, 0.004, 4, false)), cord)); }
+    const pouch = sphere(fx, 0.05, leather, 0.42); pouch.scale.set(0.9, 1, 0.45); g.add(pouch);
+    g.add(sphere(fx, 0.026, stone, 0.42, 0, 0.02));
+    for (const x of [0.03, 0.34]) g.add(ring(fx, 0.012, 0.004, gold, x));
+    return g;
+  },
+  blowgun(fx) {                               // ท่อเป่าลูกดอก: ท่อไม้ไผ่ยาวมีปล้อง สลักลายเถา · ปากเป่าทองเหลือง · พู่ขนนก
+    const g = new THREE.Group();
+    const bamboo = mat(fx, 0x9a8a4a, 0.6), node = mat(fx, 0x6a5a2a, 0.7), gold = brass(fx);
+    g.add(at(cylX(fx, 0.016, 0.85), bamboo, 0.1));
+    for (let i = 0; i < 5; i++) g.add(ring(fx, 0.017, 0.004, node, -0.25 + i * 0.17));
+    g.add(at(cylX(fx, 0.022, 0.06, 10, 0.016), gold, -0.35));
+    g.add(at(cylX(fx, 0.018, 0.03, 10, 0.022), gold, 0.54));
+    const vc = new THREE.CatmullRomCurve3(Array.from({ length: 14 }, (_, i) => { const k = i / 13; return new THREE.Vector3(-0.2 + k * 0.6, Math.cos(k * 14) * 0.018, Math.sin(k * 14) * 0.018); }));
+    const vin = new THREE.Mesh(fx.track(new THREE.TubeGeometry(vc, 50, 0.0025, 4, false)), glow(fx, 0xffffff)); vin.name = "inlay"; g.add(vin);
+    const fe = mat(fx, 0x3f9a4a, 0.7);
+    for (let i = 0; i < 3; i++) { const f = at(box(fx, 0.09, 0.02, 0.003), fe, -0.3, -0.04 - i * 0.012, 0); f.rotation.z = -0.6 - i * 0.15; g.add(f); }
+    return g;
+  },
+  net(fx) {                                   // ตาข่าย: ห่อตาข่ายเชือกพับเป็นก้อน + ลูกตุ้มตะกั่ว 4 ลูก + เชือกจับ
+    const g = new THREE.Group();
+    const rope = mat(fx, 0xc8b07a, 0.9), lead = metal(fx, 0x6a6f78, 0.4);
+    const ball = new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.1, 10, 8)), fx.track(new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 0.9, wireframe: true, transparent: true })));
+    ball.position.x = 0.12; ball.scale.set(1.2, 1, 0.7); g.add(ball);
+    const core = sphere(fx, 0.07, mat(fx, 0x8a7448, 0.95), 0.12); core.scale.set(1.1, 0.9, 0.6); g.add(core);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; g.add(sphere(fx, 0.022, lead, 0.12 + Math.cos(a) * 0.13, Math.sin(a) * 0.12, 0)); }
+    const c = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.15, 0, 0), new THREE.Vector3(-0.05, 0.02, 0), new THREE.Vector3(0.02, 0, 0)]);
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(c, 10, 0.006, 4, false)), rope));
+    return g;
+  },
+  revolver(fx) { const g = gun(fx, 0.3, false); const drum = new THREE.Mesh(fx.track(new THREE.CylinderGeometry(0.04, 0.04, 0.07, 6)), brass(fx)); drum.rotation.z = Math.PI / 2; drum.position.set(0.03, 0, 0.02); g.add(drum); return g; },
+  huntingrifle(fx) {
+    const g = gun(fx, 1.05, true);
+    const scope = at(cylX(fx, 0.022, 0.32), metal(fx, 0x2a2e36, 0.3), 0.18, 0, 0.07); g.add(scope);
+    for (const x of [0.02, 0.34]) g.add(at(cylX(fx, 0.03, 0.03, 10), brass(fx), x, 0, 0.07));
+    const lens = at(fx.track(new THREE.CircleGeometry(0.02, 12)), glow(fx, 0xffffff), 0.35, 0, 0.07); lens.rotation.y = Math.PI / 2; lens.name = "inlay"; g.add(lens);
+    return g;
+  },
+  shotgun(fx) {
+    const g = gun(fx, 0.72, true);
+    const b2 = new THREE.CylinderGeometry(0.024, 0.024, 0.72, 8); b2.rotateZ(-Math.PI / 2);
+    g.add(at(fx.track(b2), brass(fx), 0.36, 0.045, 0.02));
+    return g;
+  },
+  laserpistol(fx) { return laser(fx, 0.3, false); },
+  laserrifle(fx) { return laser(fx, 0.85, true); },
+  grenade(fx) {                               // ระเบิดมือ: ลูกเหล็กลายตารางสีเขียวเข้ม + หัวทองเหลือง + สลักห่วง
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(fx.track(new THREE.IcosahedronGeometry(0.08, 1)), metal(fx, 0x3f4a32, 0.6)); body.scale.set(1.2, 1, 1); g.add(body);
+    g.add(at(cylX(fx, 0.03, 0.06, 8), brass(fx), 0.11));
+    const pin = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.025, 0.005, 5, 14)), metal(fx, 0xd6dde8)); pin.position.set(0.12, 0.04, 0); g.add(pin);
+    return g;
+  },
+  bomb(fx) {                                  // ระเบิดลูกกลม: ลูกเหล็กดำ ปลอกทองเหลือง สายชนวนมีประกายไฟ
+    const g = new THREE.Group();
+    g.add(sphere(fx, 0.11, metal(fx, 0x1e2024, 0.5), 0));
+    g.add(at(cylX(fx, 0.035, 0.04, 10), brass(fx), 0.11));
+    const fc = new THREE.CatmullRomCurve3([new THREE.Vector3(0.13, 0, 0), new THREE.Vector3(0.18, 0.03, 0.02), new THREE.Vector3(0.22, 0.01, 0.03)]);
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(fc, 10, 0.006, 4, false)), mat(fx, 0xd8c8a0, 0.9)));
+    g.add(sphere(fx, 0.02, glow(fx, 0xffd060), 0.225, 0.01, 0.03));
+    return g;
+  },
+  dynamite(fx) {                              // ไดนาไมต์: แท่งแดง 3 แท่งพันเทป + สายชนวนมีประกาย
+    const g = new THREE.Group();
+    const red = mat(fx, 0xb02a22, 0.6), tape = mat(fx, 0x2a2a2a, 0.8);
+    for (const [y, z] of [[0.025, 0], [-0.025, 0], [0, 0.04]]) g.add(at(cylX(fx, 0.024, 0.26), red, 0, y, z));
+    for (const x of [-0.07, 0.07]) g.add(at(box(fx, 0.03, 0.1, 0.09), tape, x, 0, 0.015));
+    const fc = new THREE.CatmullRomCurve3([new THREE.Vector3(0.13, 0, 0.02), new THREE.Vector3(0.18, 0.04, 0.04), new THREE.Vector3(0.22, 0.02, 0.05)]);
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(fc, 10, 0.005, 4, false)), mat(fx, 0xd8c8a0, 0.9)));
+    g.add(sphere(fx, 0.018, glow(fx, 0xffd060), 0.225, 0.02, 0.05));
+    return g;
+  },
   shortbow(fx) { return bow(fx, 0.38, 0x7a5030); },
   longbow(fx) { return bow(fx, 0.62, 0x5e3d22); },
   lightxbow(fx) { return crossbow(fx, 0.55, 0.32, 0x6b4426); },
@@ -498,6 +576,22 @@ function gun(fx, barrel, long) {
   const tg = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.02, 0.004, 4, 12, Math.PI)), gold); tg.position.set(-0.02, -0.03, 0.02); tg.rotation.z = Math.PI; g.add(tg);
   const gm = gem(fx, 0xffffff, 0.018, -0.01, 0, 0.05); gm.name = "inlay"; g.add(gm);
   g.userData.muzzle = barrel + 0.02;
+  return g;
+}
+
+
+// ปืนเลเซอร์ (ไซไฟแฟนตาซี): ตัวปืนเพรียวสีขาวมุก ขดลวดเรืองแสงรอบลำกล้อง 3 วง แกนพลังงานกลางตัวปืน ปากกระบอกเป็นเลนส์
+function laser(fx, barrel, long) {
+  const g = new THREE.Group();
+  const shell = metal(fx, 0xeef0f4, 0.2), dark = metal(fx, 0x2a2e38, 0.3);
+  g.add(at(box(fx, barrel, 0.05, 0.05), shell, barrel / 2 - 0.05, 0, 0.02));
+  g.add(at(cylX(fx, 0.018, 0.12), dark, barrel, 0, 0.02));
+  const lens = at(fx.track(new THREE.CircleGeometry(0.02, 14)), glow(fx, 0xffffff), barrel + 0.061, 0, 0.02); lens.rotation.y = Math.PI / 2; lens.name = "inlay"; g.add(lens);
+  for (let i = 0; i < 3; i++) { const r = ring(fx, 0.032, 0.006, glow(fx, 0xffffff), barrel * (0.35 + i * 0.2)); r.name = "inlay"; r.position.z = 0.02; g.add(r); }
+  const cell = at(box(fx, 0.08, 0.02, 0.055), glow(fx, 0xffffff), barrel * 0.2, 0.03, 0.02); cell.name = "inlay"; g.add(cell);
+  if (long) g.add(flat(fx, [[-0.05, 0.025], [-0.35, 0.03], [-0.38, -0.06], [-0.25, -0.05], [-0.05, -0.025]], 0.04, shell, 0.006));
+  else { const gp = flat(fx, [[-0.03, 0.0], [-0.06, -0.01], [-0.14, -0.1], [-0.1, -0.12], [-0.02, -0.03]], 0.04, dark, 0.006); g.add(gp); }
+  g.userData.muzzle = barrel + 0.07;
   return g;
 }
 
@@ -573,6 +667,9 @@ export const WEAPON_THEME = {
   warhammer: ["storm", 0x6fe3ff],
   dart: ["poison", 0x8cff5a], shortbow: ["nature", 0x8fe06a], longbow: ["wind", 0xe0fff8], lightxbow: ["fire", 0xff8a3a],
   handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff], pistol: ["arcane", 0x6fd8ff], musket: ["fire", 0xff8a3a],
+  sling: ["earth", 0xffb060], blowgun: ["poison", 0x8cff5a], net: ["nature", 0xd8c08a],
+  revolver: ["fire", 0xffa040], huntingrifle: ["wind", 0xd8fff4], shotgun: ["fire", 0xff7030],
+  laserpistol: ["storm", 0xff3a5a], laserrifle: ["storm", 0x4affd0], grenade: ["fire", 0xff8a2a], bomb: ["fire", 0xff6a1a], dynamite: ["fire", 0xffb02a],
   shield: ["holy", 0x8fe8ff], claw: ["blood", 0xff4a5a], bite: ["poison", 0x9aff6a],
 };
 // ตกแต่ง: ใบมีด/ใบขวานมีออร่าสีธาตุรอบขอบ + อักขระเรืองแสงกลางใบ 2 หน้า + เหล็กอมสีธาตุ

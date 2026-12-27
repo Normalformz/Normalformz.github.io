@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.29.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.30.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -352,7 +352,7 @@ function fitBox(builder) {
 }
 function wmodel(fx, builder, ...args) {
   const fb = fitBox(builder);
-  const make = builder !== buildArrow && fx.weapon && WEAPON_MODELS[fx.weapon];   // ธนู/หน้าไม้: ลูกที่บินยังเป็นลูกธนู
+  const make = builder !== buildArrow && builder !== buildStone && builder !== buildNeedle && fx.weapon && WEAPON_MODELS[fx.weapon];   // ธนู/หน้าไม้: ลูกที่บินยังเป็นลูกธนู
   let g;
   if (!make) g = builder(fx, ...args);
   else {
@@ -2453,6 +2453,12 @@ const ATTACK_FX = {
   // ====================== ระยะไกล (อาวุธบิน) ======================
   arrow: (fx) => bowShot(fx),
   gunshot: (fx) => gunShot(fx),
+  laser: (fx) => laserShot(fx),
+  slingshot: (fx) => windupThrow(fx, { model: "sling", scale: 1.1, WIND: 0.55, proj: (f) => projectile(f, { build: buildStone, spin: 8, arc: 0.16, speed: 18, trail: "#ffd9a0", stick: 0, hitColor: "#ffcf8a" }) }),
+  blowdart: (fx) => windupThrow(fx, { model: "blowgun", scale: 1.0, WIND: 0.3, spinAxis: "none", proj: (f) => projectile(f, { build: buildNeedle, spin: 0, arc: 0.03, speed: 26, trail: "#c8ffb0", stick: 0.05, hitColor: "#b8ff9a" }) }),
+  hammerthrow: (fx) => projectile(fx, { build: buildHammer, spin: 16, arc: 0.14, speed: 14, trail: "#cfe6ff", stick: 0, hitColor: "#cfe6ff", heavy: true }),
+  netthrow: (fx) => windupThrow(fx, { model: null, WIND: 0, proj: (f) => projectile(f, { build: buildRound, spin: 4, arc: 0.22, speed: 11, trail: "#e8d8b0", stick: 0, hitColor: "#e8d8b0" }), after: (f) => netCover(f, 11) }),
+  explosive: (fx) => windupThrow(fx, { model: null, WIND: 0, proj: (f) => projectile(f, { build: buildRound, spin: 6, arc: 0.3, speed: 10, trail: "#ffb060", stick: 0, hitColor: "#ffb060", heavy: true }), after: (f) => blast(f, 10) }),
   knife: (fx) => projectile(fx, { build: buildKnife, spin: 22, arc: 0.1, speed: 16, trail: "#cfe6ff", stick: 0.08, hitColor: "#e0f0ff" }),
   axe: (fx) => axeThrow(fx),
   throwsword: (fx) => projectile(fx, { build: buildSword, spin: 12, arc: 0.14, speed: 13, trail: "#cfe6ff", stick: 0.2, hitColor: "#e0f0ff", heavy: true }),
@@ -2465,22 +2471,26 @@ const ATTACK_FX = {
 // ยิงปืน: ปืนของอาวุธที่เลือก (ปืนพก/ปืนยาว) ปรากฏที่ผู้ยิง เล็ง → อักขระที่ลำกล้องสว่างขึ้น พลังรวมที่ปากกระบอก
 // → ปัง: ไฟวาบปากกระบอก + วงกระแทก + ควันดินปืน + ปืนสะบัด · กระสุนเวทเรืองแสงพุ่งไปเป้าเร็วพร้อมทางแสงสั้น ๆ → โดน (ระเบิดธาตุ)
 function gunShot(fx) {
-  const id = fx.weapon === "musket" ? "musket" : "pistol";
+  const GUNS = { pistol: 1.25, musket: 1.0, revolver: 1.25, huntingrifle: 0.95, shotgun: 1.05 };
+  const id = GUNS[fx.weapon] ? fx.weapon : "pistol";
+  const pellets = id === "shotgun" ? 7 : 1;
   const T = textures(), th = THEME[id], tc = C(th[1]);
   let L = fx.travel || 0; if (L < 0.5) L = 3;
   const AIM = 0.32;
   const holder = new THREE.Group(); holder.position.set(0.1, 0, 0.35); fx.root.add(holder);
-  const gunM = WEAPON_MODELS[id](fx); gunM.scale.setScalar(id === "musket" ? 1.0 : 1.25); holder.add(gunM);
-  const mx = 0.1 + (gunM.children[0] ? 0 : 0) + (id === "musket" ? 0.97 : 0.34 * 1.25 + 0.02);
-  fx.model = gunM; fx.tipX = id === "musket" ? 0.97 : 0.34;
+  const gunM = WEAPON_MODELS[id](fx); gunM.scale.setScalar(GUNS[id]); holder.add(gunM);
+  const mx = 0.1 + gunM.userData.muzzle * GUNS[id];
+  fx.model = gunM; fx.tipX = gunM.userData.muzzle;
   const charge = fx.add(plane(T.glow, tc, 0.01, 0));
   const flash = fx.add(plane(T.glow, C("#fff2c0"), 0.01, 0));
   const flash2 = fx.add(plane(T.glow, tc, 0.01, 0));
   const blast = [0, 1].map(() => { const m = fx.add(plane(T.ring, tc, 0.01, 0)); m.rotation.order = "YXZ"; m.rotation.y = 1.0; return m; });
   const smoke = fx.particles(80, { tex: T.smoke, blending: THREE.NormalBlending });
   const sparks = fx.particles(120);
-  const bullet = new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.035, 10, 8)), fx.track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })));
+  const bullet = new THREE.Mesh(fx.track(new THREE.SphereGeometry(pellets > 1 ? 0.022 : 0.035, 10, 8)), fx.track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })));
   bullet.visible = false; fx.root.add(bullet);
+  // ลูกซอง: เม็ดลูกปรายกระจายเป็นกรวย (เม็ดแรก = bullet หลัก)
+  const extra = Array.from({ length: pellets - 1 }, (_, i) => { const m = bullet.clone(); m.visible = false; fx.root.add(m); return { m, dy: (i - (pellets - 2) / 2) * 0.09 + (Math.random() - 0.5) * 0.04 }; });
   const bglow = fx.add(plane(T.glow, tc, 0.12, 0));
   const trail = fx.add(plane(T.glow, tc, 1, 0)), trail2 = fx.add(plane(T.glow, C("#ffffff"), 1, 0));
   const hit = makeImpact(fx, tc, { sparks: 40, ring: 0.8 });
@@ -2518,14 +2528,134 @@ function gunShot(fx) {
       const k = Math.min(1, r / FLY), bx = mx + (L - mx) * k, bz = 0.37 + (0.1 - 0.37) * k;
       if (!landed) {
         bullet.position.set(bx, 0, bz); bglow.position.set(bx, 0, bz + 0.01); bglow.material.opacity = 0.9; fx.model = bullet; fx.tipX = 0;
+        for (const p of extra) { p.m.visible = true; p.m.position.set(bx, p.dy * k * (L - mx), bz); }
         const tl = Math.min(0.6, bx - mx), tx = bx - tl / 2;
         for (const [m, wd, op] of [[trail, 0.04, 0.7], [trail2, 0.012, 0.9]]) { m.position.set(tx, 0, (bz + 0.37) / 2); m.scale.set(tl / 2 + 0.001, wd, 1); m.material.opacity = op; }
-        if (k >= 1) { landed = true; bullet.visible = false; bglow.material.opacity = 0; hit.fire(L, 0, 0.08, t); fx.shake(0.18, 0.3); }
+        if (k >= 1) { landed = true; bullet.visible = false; extra.forEach((p) => { p.m.visible = false; }); bglow.material.opacity = 0; hit.fire(L, 0, 0.08, t); fx.shake(pellets > 1 ? 0.25 : 0.18, 0.3); }
       } else {
         const q = Math.min(1, (t - AIM - FLY) / 0.3);
         trail.material.opacity = 0.7 * (1 - q); trail2.material.opacity = 0.9 * (1 - q);
       }
       hit.update(t);
+    },
+  };
+}
+
+
+// ปืนเลเซอร์: เล็ง → ขดลวดเรืองแสงชาร์จ → ลำแสงเลเซอร์พุ่งถึงเป้าทันที (แกนขาว + ขอบสี) ค้างสั้น ๆ แล้วหด → จุดไหม้ที่เป้า
+function laserShot(fx) {
+  const id = fx.weapon === "laserrifle" ? "laserrifle" : "laserpistol", sc = id === "laserrifle" ? 1.0 : 1.3;
+  const T = textures(), tc = C(THEME[id][1]);
+  let L = fx.travel || 0; if (L < 0.5) L = 3;
+  const AIM = 0.35, BEAM = 0.32;
+  const holder = new THREE.Group(); holder.position.set(0.1, 0, 0.35); fx.root.add(holder);
+  const gunM = WEAPON_MODELS[id](fx); gunM.scale.setScalar(sc); holder.add(gunM);
+  const mx = 0.1 + gunM.userData.muzzle * sc;
+  fx.model = gunM; fx.tipX = gunM.userData.muzzle;
+  const charge = fx.add(plane(T.glow, tc, 0.01, 0));
+  const beam = fx.add(plane(T.glow, tc, 1, 0)), core = fx.add(plane(T.glow, C("#ffffff"), 1, 0));
+  const scorch = fx.add(plane(T.disc, C("#1a0a08"), 0.01, 0, THREE.NormalBlending)); scorch.position.set(L, 0, 0.012);
+  const sparks = fx.particles(160);
+  let fired = false;
+  return {
+    duration: AIM + BEAM + 1.0,
+    update(t) {
+      setOpacity(gunM, Math.min(1, t / 0.12) * (1 - Math.min(1, Math.max(0, (t - AIM - BEAM - 0.2) / 0.4))));
+      if (t < AIM) {
+        const k = t / AIM; holder.rotation.y = -0.2 * (1 - k);
+        charge.position.set(mx, 0, 0.37); charge.scale.setScalar(0.03 + 0.1 * k * (0.8 + 0.2 * Math.sin(t * 60))); charge.material.opacity = 0.9 * k;
+        return;
+      }
+      const r = t - AIM;
+      if (!fired) { fired = true; fx.shake(0.12, 0.25); }
+      const on = r < BEAM ? 1 : Math.max(0, 1 - (r - BEAM) / 0.12);
+      const jit = 0.85 + 0.15 * Math.sin(t * 90);
+      const len = (L - mx) / 2, cx = (mx + L) / 2, z = (0.37 + 0.12) / 2;
+      beam.position.set(cx, 0, z); beam.scale.set(len, 0.06 * on * jit + 0.001, 1); beam.material.opacity = 0.85 * on;
+      core.position.set(cx, 0, z); core.scale.set(len, 0.018 * on + 0.001, 1); core.material.opacity = on;
+      charge.scale.setScalar(0.12 * on + 0.001); charge.material.opacity = on;
+      holder.position.x = 0.1 - 0.02 * on * Math.sin(t * 80);
+      if (on > 0) for (let i = 0; i < 4; i++) { const a = Math.random() * TAU; sparks.emit({ x: L, y: 0, z: 0.1, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, vz: Math.random() * 1.5, grav: -4, drag: 1.5, ttl: 0.3 + Math.random() * 0.3, size: 0.025, size1: 0, color: Math.random() < 0.4 ? C("#ffffff") : tc }); }
+      scorch.scale.setScalar(0.15 * Math.min(1, r / 0.2) + 0.001); scorch.material.opacity = 0.6 * Math.max(0, 1 - Math.max(0, r - 0.6) / 0.5);
+    },
+  };
+}
+// ยิงสลิง: สลิงหมุนเหนือหัว 2 รอบ (เร็วขึ้นเรื่อย ๆ) → ปล่อยลูกหินเรืองอำพันบินโค้งไปเป้า
+function buildStone(fx) { const m = new THREE.Mesh(fx.track(new THREE.DodecahedronGeometry(0.05, 0)), fx.track(new THREE.MeshStandardMaterial({ color: 0x8a7a66, roughness: 0.9, emissive: 0x5a3000, emissiveIntensity: 0.6, transparent: true }))); const g = new THREE.Group(); g.add(m); return g; }
+function buildNeedle(fx) { const g = new THREE.Group(); g.add(meshAt(gCylX(fx, 0.004, 0.14), atkMat(fx, 0x6a5a3a))); g.add(meshAt(gConeX(fx, 0.008, 0.03, 5), atkMetal(fx), 0.08)); const f = meshAt(gBox(fx, 0.04, 0.02, 0.002), atkMat(fx, 0x3f9a4a, 0.7), -0.06); g.add(f); return g; }
+function buildRound(fx) { const g = new THREE.Group(); g.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.1, 10, 8)), atkMat(fx, 0x333333))); return g; }
+function windupThrow(fx, { model, scale = 1, WIND = 0.5, spinAxis = "z", proj, after }) {
+  const holder = new THREE.Group(); holder.position.set(0, 0, 0.5); fx.root.add(holder);
+  const m = model ? WEAPON_MODELS[model](fx) : null;
+  if (m) { m.scale.setScalar(scale); holder.add(m); fx.model = m; fx.tipX = 0.42; }
+  const keep = fx.model, ktip = fx.tipX; fx.model = null;
+  const P = proj(fx);
+  const pm = fx.model; if (pm) pm.visible = false;
+  const ptip = fx.tipX;
+  fx.model = keep || pm; if (keep) fx.tipX = ktip;
+  let released = false;
+  const A = after ? after(fx) : null;
+  return {
+    duration: WIND + P.duration + (A ? 0.6 : 0),
+    update(t) {
+      if (m) {
+        const k = Math.min(1, t / WIND);
+        if (spinAxis === "z") holder.rotation.z = (k * k) * TAU * 2.2;            // หมุนเหนือหัวเร็วขึ้นเรื่อย ๆ
+        setOpacity(m, Math.min(1, t / 0.1) * (1 - Math.min(1, Math.max(0, (t - WIND) / 0.25))));
+      }
+      if (t < WIND) return;
+      if (!released) { released = true; if (pm) { pm.visible = true; fx.model = pm; fx.tipX = ptip; } }
+      P.update(t - WIND);
+      if (A) A.update(t - WIND);
+    },
+  };
+}
+// เวลาที่ projectile ใช้บินถึงเป้า (สูตรเดียวกับใน projectile)
+const flyTime = (fx, speed) => { const L = fx.travel || 0, from = L >= 0.5 ? 0 : -4, to = L >= 0.5 ? L : 0; return Math.max(0.18, Math.min(1.1, Math.max(0.5, to - from) / speed + 0.08)); };
+// ตาข่ายกางคลุมเป้า: ตารางเชือกขยายออกแล้วค่อย ๆ ยุบลงพื้น + ลูกตุ้ม 4 มุม
+function netCover(fx, speed) {
+  const T0 = flyTime(fx, speed), L = fx.travel >= 0.5 ? fx.travel : 0;
+  const grp = new THREE.Group(); grp.position.set(L, 0, 0.3); grp.visible = false; fx.root.add(grp);
+  const ropeM = fx.track(new THREE.LineBasicMaterial({ color: 0xd8c08a, transparent: true }));
+  const pts = [], N = 8;
+  for (let i = 0; i <= N; i++) { const u = i / N - 0.5; pts.push(new THREE.Vector3(-0.5, u, 0), new THREE.Vector3(0.5, u, 0), new THREE.Vector3(u, -0.5, 0), new THREE.Vector3(u, 0.5, 0)); }
+  grp.add(new THREE.LineSegments(fx.track(new THREE.BufferGeometry().setFromPoints(pts)), ropeM));
+  const lead = atkMetal(fx, 0x6a6f78);
+  for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) grp.add(meshAt(fx.track(new THREE.SphereGeometry(0.04, 8, 6)), lead, x, y, 0));
+  return {
+    update(r) {
+      if (r < T0 - 0.05) return;
+      grp.visible = true;
+      const k = Math.min(1, (r - T0 + 0.05) / 0.35);
+      grp.scale.setScalar(0.2 + 0.9 * (1 - (1 - k) ** 3));
+      grp.position.z = 0.3 - 0.25 * k; grp.rotation.z = (1 - k) * 0.8;
+      const f = 1 - Math.min(1, Math.max(0, (r - T0 - 1.2) / 0.5));
+      ropeM.opacity = f; lead.opacity = f;
+    },
+  };
+}
+// ระเบิด: ลูกระเบิดบินโค้ง (มีประกายชนวน) → ระเบิดใหญ่ที่เป้า: แสงวาบ ลูกไฟ วงกระแทก 2 ชั้น ควันดำ เศษกระเด็น จอสั่นแรง
+function blast(fx, speed) {
+  const T0 = flyTime(fx, speed), L = fx.travel >= 0.5 ? fx.travel : 0, T = textures();
+  const fire = fx.add(plane(T.glow, C("#ffb040"), 0.01, 0)), core = fx.add(plane(T.glow, C("#fff4d0"), 0.01, 0));
+  const rings = [0, 1].map((i) => { const m = fx.add(plane(T.ring, C(i ? "#ffd080" : "#ff6a1a"), 0.01, 0)); m.position.set(L, 0, 0.03); return m; });
+  const scorch = fx.add(plane(T.disc, C("#120804"), 0.01, 0, THREE.NormalBlending)); scorch.position.set(L, 0, 0.011);
+  const smoke = fx.particles(90, { tex: T.smoke, blending: THREE.NormalBlending }), embers = fx.particles(200);
+  let boom = false;
+  return {
+    update(r) {
+      if (r < T0) return;
+      const q = r - T0;
+      if (!boom) {
+        boom = true; fx.shake(0.45, 0.6);
+        for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, s = 0.3 + Math.random() * 1.2; smoke.emit({ x: L, y: 0, z: 0.1, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 0.3 + Math.random() * 0.8, drag: 1.8, ttl: 1.2 + Math.random() * 0.8, size: 0.3, size1: 0.9, color: C(Math.random() < 0.5 ? "#2a2420" : "#4a3a30"), alpha: 0.6 }); }
+        for (let i = 0; i < 120; i++) { const a = Math.random() * TAU, s = 1 + Math.random() * 3; embers.emit({ x: L, y: 0, z: 0.1, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 1 + Math.random() * 3, grav: -6, drag: 0.8, ttl: 0.5 + Math.random() * 0.8, size: 0.03 + Math.random() * 0.03, size1: 0, color: C(Math.random() < 0.5 ? "#ffd27a" : "#ff6a1a") }); }
+      }
+      const k1 = Math.min(1, q / 0.18), k2 = Math.min(1, q / 0.7);
+      fire.position.set(L, 0, 0.15); fire.scale.setScalar(0.2 + 0.9 * k1); fire.material.opacity = Math.max(0, 1 - q / 0.6);
+      core.position.set(L, 0, 0.16); core.scale.setScalar(0.1 + 0.5 * k1); core.material.opacity = Math.max(0, 1 - q / 0.3);
+      rings.forEach((m, i) => { const k = Math.min(1, Math.max(0, (q - i * 0.08) / 0.6)); m.scale.setScalar(0.2 + 1.6 * k); m.material.opacity = k > 0 ? 0.9 * (1 - k) : 0; });
+      scorch.scale.setScalar(0.5 * Math.min(1, q / 0.1) + 0.001); scorch.material.opacity = 0.75 * Math.max(0, 1 - Math.max(0, q - 1) / 0.6);
     },
   };
 }

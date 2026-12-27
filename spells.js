@@ -49,7 +49,7 @@ export const WEAPONS = [
   { id: "greatclub", g: "simple", name: "กระบองใหญ่", en: "Greatclub", icon: "🪵", acts: [["ทุบ", "bludgeon"]] },
   { id: "handaxe", g: "simple", name: "ขวานมือ", en: "Handaxe", icon: "🪓", acts: [["สับ", "axechop"], ["ขว้าง", "axe"]] },
   { id: "javelin", g: "simple", name: "หอกซัด", en: "Javelin", icon: "🔱", acts: [["ขว้าง", "spear"], ["แทง", "stab_spear"]] },
-  { id: "lighthammer", g: "simple", name: "ค้อนเล็ก", en: "Light Hammer", icon: "🔨", acts: [["ทุบ", "bludgeon"]] },
+  { id: "lighthammer", g: "simple", name: "ค้อนเล็ก", en: "Light Hammer", icon: "🔨", acts: [["ทุบ", "bludgeon"], ["ขว้าง", "hammerthrow"]] },
   { id: "mace", g: "simple", name: "ตะบอง", en: "Mace", icon: "⚙️", acts: [["ฟาด", "morningstar"]] },
   { id: "quarterstaff", g: "simple", name: "กระบองยาว", en: "Quarterstaff", icon: "🥢", acts: [["ควงฟาด", "quarterstaff"]] },
   { id: "sickle", g: "simple", name: "เคียว", en: "Sickle", icon: "🌙", acts: [["ฟัน", "slash"]] },
@@ -74,6 +74,9 @@ export const WEAPONS = [
   { id: "warhammer", g: "martial", name: "ค้อนศึก", en: "Warhammer", icon: "🔨", acts: [["ทุบ", "bludgeon"]] },
   // ระยะไกล (Ranged)
   { id: "dart", g: "ranged", name: "ลูกดอก", en: "Dart", icon: "🎯", acts: [["ขว้าง", "knife"]] },
+  { id: "sling", g: "ranged", name: "สลิง", en: "Sling", icon: "🪨", acts: [["ยิง", "slingshot"]] },
+  { id: "blowgun", g: "ranged", name: "ท่อเป่าลูกดอก", en: "Blowgun", icon: "🎋", acts: [["เป่า", "blowdart"]] },
+  { id: "net", g: "ranged", name: "ตาข่าย", en: "Net", icon: "🕸️", acts: [["เหวี่ยง", "netthrow"]] },
   { id: "shortbow", g: "ranged", name: "ธนูสั้น", en: "Shortbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
   { id: "longbow", g: "ranged", name: "ธนูยาว", en: "Longbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
   { id: "lightxbow", g: "ranged", name: "หน้าไม้เบา", en: "Light Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
@@ -81,12 +84,21 @@ export const WEAPONS = [
   { id: "heavyxbow", g: "ranged", name: "หน้าไม้หนัก", en: "Heavy Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
   { id: "pistol", g: "ranged", name: "ปืนพก", en: "Pistol", icon: "🔫", acts: [["ยิง", "gunshot"]] },
   { id: "musket", g: "ranged", name: "ปืนคาบศิลา", en: "Musket", icon: "🔫", acts: [["ยิง", "gunshot"]] },
+  // คู่มือ DM (DMG): ปืนยุคหลัง / ระเบิด
+  { id: "revolver", g: "dmg", name: "ปืนลูกโม่", en: "Revolver", icon: "🔫", acts: [["ยิง", "gunshot"]] },
+  { id: "huntingrifle", g: "dmg", name: "ไรเฟิลล่าสัตว์", en: "Hunting Rifle", icon: "🔫", acts: [["ยิง", "gunshot"]] },
+  { id: "shotgun", g: "dmg", name: "ปืนลูกซอง", en: "Shotgun", icon: "🔫", acts: [["ยิง", "gunshot"]] },
+  { id: "laserpistol", g: "dmg", name: "ปืนพกเลเซอร์", en: "Laser Pistol", icon: "🔫", acts: [["ยิง", "laser"]] },
+  { id: "laserrifle", g: "dmg", name: "ไรเฟิลเลเซอร์", en: "Laser Rifle", icon: "🔫", acts: [["ยิง", "laser"]] },
+  { id: "grenade", g: "dmg", name: "ระเบิดมือ", en: "Grenade", icon: "💣", acts: [["ขว้าง", "explosive"]] },
+  { id: "bomb", g: "dmg", name: "ระเบิดลูกกลม", en: "Bomb", icon: "💣", acts: [["ขว้าง", "explosive"]] },
+  { id: "dynamite", g: "dmg", name: "ไดนาไมต์", en: "Dynamite", icon: "🧨", acts: [["ขว้าง", "explosive"]] },
   // อื่น ๆ (โล่ / อาวุธธรรมชาติ)
   { id: "shield", g: "other", name: "โล่", en: "Shield", icon: "🛡️", acts: [["กระแทก", "shieldbash"]] },
   { id: "claw", g: "other", name: "กรงเล็บ", en: "Claw", icon: "🐾", acts: [["ข่วน", "claw"]] },
   { id: "bite", g: "other", name: "เขี้ยว", en: "Bite", icon: "🦷", acts: [["กัด", "bite"]] },
 ];
-export const WEAPON_GROUPS = [["simple", "พื้นฐาน (ประชิด)"], ["martial", "สงคราม (ประชิด)"], ["ranged", "ระยะไกล"], ["other", "โล่ / ธรรมชาติ"]];
+export const WEAPON_GROUPS = [["simple", "พื้นฐาน (ประชิด)"], ["martial", "สงคราม (ประชิด)"], ["ranged", "ระยะไกล"], ["dmg", "ปืน / ระเบิด (คู่มือ DM)"], ["other", "โล่ / ธรรมชาติ"]];
 export const MENU_TABS = [{ id: "weapon", name: "อาวุธ" }, { id: "heal", name: "ฟื้นฟู" }, { id: "spell", name: "เวท Invoker" }];
 export const tabOf = (sp) => (sp.cat === "melee" || sp.cat === "ranged" ? "weapon" : sp.cat);
 
@@ -109,6 +121,12 @@ const ATTACKS = [
   { id: "throwsword", name: "ปาดาบ",       en: "Throw sword", cat: "ranged", icon: "⚔️", weapon: "sword", act: "ขว้าง" },
   { id: "spear",      name: "ปาหอก",       en: "Throw spear", cat: "ranged", icon: "🔱", weapon: "spear", act: "ขว้าง" },
   { id: "gunshot",    name: "ยิงปืน",       en: "Gunshot",     cat: "ranged", icon: "🔫", weapon: "pistol", act: "ยิง" },
+  { id: "slingshot",  name: "ยิงสลิง",      en: "Sling shot",  cat: "ranged", icon: "🪨" },
+  { id: "blowdart",   name: "เป่าลูกดอก",    en: "Blowgun dart", cat: "ranged", icon: "🎋" },
+  { id: "hammerthrow", name: "ขว้างค้อน",    en: "Throw hammer", cat: "ranged", icon: "🔨" },
+  { id: "netthrow",   name: "เหวี่ยงตาข่าย",  en: "Throw net",   cat: "ranged", icon: "🕸️" },
+  { id: "laser",      name: "ยิงเลเซอร์",     en: "Laser",       cat: "ranged", icon: "🔫" },
+  { id: "explosive",  name: "ขว้างระเบิด",    en: "Explosive",   cat: "ranged", icon: "💣" },
   { id: "heal",       name: "รักษาบาดแผล",  en: "Cure wounds",  cat: "heal", icon: "💚", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า (มีลูกแสงไหลไปก่อน)" },
   { id: "massheal",   name: "รักษาหมู่",     en: "Mass heal",    cat: "heal", icon: "🌿", hint: "วงเวทรัศมี 3 ช่องรอบจุดที่แตะ/ปล่อย" },
   { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "ประตูสวรรค์เปิด วิญญาณกลับเข้าร่าง หัวใจเต้น แล้วคืนชีพพร้อมปีกแสงยักษ์" },
