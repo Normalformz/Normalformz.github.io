@@ -3,7 +3,7 @@
 //  - คลิก = ร่ายตรงนั้นด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
 //  - ส่งคำสั่งร่ายให้ทุกคนในห้อง แล้วเปิด overlay โปร่งใสเล่นเอฟเฟกต์ 3D
 import OBR, { buildLine } from "@owlbear-rodeo/sdk";
-import { SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.24.0";
+import { WEAPONS, SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.25.0";
 
 const ICON = new URL("/icon.svg", location.origin).href;
 const AIM_COLOR = "#ff8a2a";
@@ -37,7 +37,7 @@ async function castAt(pos, angleOverride, dragDist = 0) {
   if (spell.attack) {
     // การโจมตี: 1 หน่วย = 1 ช่อง × ตัวคูณ · travel = ระยะผู้โจมตี→เป้า (หน่วยเดียวกัน)
     const r = dpi * s.mult;
-    const cast = { id: newId(), spell: spell.id, x: pos.x, y: pos.y, r, angle: s.angle, travel: dragDist > 0 ? dragDist / r : 0 };
+    const cast = { id: newId(), spell: spell.id, weapon: (WEAPONS.find((w) => w.id === s.weapon && w.acts.some((x) => x[1] === spell.id)) || {}).id || null, x: pos.x, y: pos.y, r, angle: s.angle, travel: dragDist > 0 ? dragDist / r : 0 };
     OBR.broadcast.sendMessage(CHANNEL, cast).catch((e) => console.warn(e));
     play(cast);
     return;

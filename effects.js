@@ -4,6 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
+import { WEAPON_MODELS } from "./weapons3d.js?v=2.25.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -336,6 +337,135 @@ function spike(geo, mat, x, y, dir, width) {
 // ===============================================================
 //  เวททั้ง 10 — แต่ละตัวรับ fx (context) แล้วคืน {duration, update}
 // ===============================================================
+
+// ===============================================================
+//  อาวุธ D&D: โมเดลเฉพาะ + ธาตุแฟนตาซีของแต่ละอาวุธ (Attack FX v2.25)
+//  fx.weapon = id อาวุธจากเมนู (spells.js WEAPONS) · ท่าโจมตีเดิมเรียก wmodel(fx, buildXxx) แทน buildXxx(fx)
+//  → ถ้าอาวุธมีโมเดลใหม่ จะย่อ/ขยายให้ยาวเท่าโมเดลเดิมและปลายตรงกัน (ท่าทางเดิมใช้ได้ทันที)
+//  → ธาตุ (THEME): เรืองแสงที่ปลายอาวุธ + ประกายตามรอยปลาย + ระเบิดธาตุตอนโดน (ทับบนเอฟเฟกต์เดิม)
+// ===============================================================
+const THEME = {
+  club: ["earth", 0xd08a3a], greatclub: ["earth", 0xc2763a], handaxe: ["fire", 0xff6a2a], javelin: ["storm", 0x8fd8ff],
+  lighthammer: ["storm", 0x9fc8ff], mace: ["holy", 0xffd66a], sickle: ["nature", 0x7ee05a], spear: ["wind", 0xcff6ff],
+  quarterstaff: ["arcane", 0x5fe0ff], dagger: ["shadow", 0xb86bff],
+  battleaxe: ["fire", 0xff5a1a], flail: ["blood", 0xff3a4a], glaive: ["frost", 0x9fe6ff], greataxe: ["blood", 0xff2a2a],
+  greatsword: ["holy", 0xfff0a0], halberd: ["storm", 0x7fb8ff], lance: ["holy", 0xffe08a], longsword: ["frost", 0x8fdcff],
+  maul: ["earth", 0xe09a4a], morningstar: ["fire", 0xff7a3a], pike: ["wind", 0xd8fff4], rapier: ["arcane", 0xff7ad8],
+  scimitar: ["wind", 0x7fffd0], shortsword: ["arcane", 0x6aa8ff], trident: ["water", 0x3fc8ff], warpick: ["shadow", 0x9a6bff],
+  warhammer: ["storm", 0x6fe3ff],
+  dart: ["poison", 0x8cff5a], shortbow: ["nature", 0x8fe06a], longbow: ["wind", 0xe0fff8], lightxbow: ["fire", 0xff8a3a],
+  handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff],
+  shield: ["holy", 0x8fe8ff], claw: ["blood", 0xff4a5a], bite: ["poison", 0x9aff6a],
+};
+const FIT = new Map();
+function fitBox(builder) {
+  if (!FIT.has(builder)) FIT.set(builder, new THREE.Box3().setFromObject(builder({ track: (x) => x })));
+  return FIT.get(builder);
+}
+function wmodel(fx, builder, ...args) {
+  const fb = fitBox(builder);
+  const make = builder !== buildArrow && fx.weapon && WEAPON_MODELS[fx.weapon];   // ธนู/หน้าไม้: ลูกที่บินยังเป็นลูกธนู
+  let g;
+  if (!make) g = builder(fx, ...args);
+  else {
+    const inner = make(fx), mb = new THREE.Box3().setFromObject(inner);
+    const k = (fb.max.x - fb.min.x) / Math.max(0.01, mb.max.x - mb.min.x);
+    inner.scale.multiplyScalar(k); inner.position.x = fb.max.x - mb.max.x * k;
+    g = new THREE.Group(); g.add(inner);
+    const th = THEME[fx.weapon], gm = gem(fx, th ? th[1] : 0x9fe8ff, 0.028, fb.max.x - (fb.max.x - fb.min.x) * 0.14, 0, 0.035);
+    g.add(gm);
+    g.userData = { rune: gm.material, glint: gm.material, runes: [gm.material], glows: [] };
+  }
+  if (!fx.model) { fx.model = g; fx.tipX = fb.max.x; }
+  return g;
+}
+// เลเยอร์ธาตุ: ห่อ logic เดิม · จับจังหวะโดนจาก fx.flash / fx.shake ครั้งแรก (ไม่มี = 40% ของเวลา)
+function elementLayer(fx, logic) {
+  const th = THEME[fx.weapon]; if (!th || !logic) return logic;
+  const [el, hex] = th, col = C(hex), white = C("#ffffff");
+  const T = textures(), L = fx.travel || 0;
+  const add = fx.particles(260), soft = fx.particles(90, { tex: T.smoke, blending: THREE.NormalBlending });
+  const halo = fx.add(plane(T.glow, col, 0.01, 0)); halo.position.set(L, 0, 0.03);
+  const rng = fx.add(plane(T.ring, col, 0.01, 0)); rng.position.set(L, 0, 0.02);
+  const tipGlow = fx.add(plane(T.glow, col, 0.09, 0));
+  const bolts = [];
+  let hitAt = null, pend = false, lastT = 0;
+  const of = fx.flash, os = fx.shake;
+  fx.flash = (...a) => { pend = true; return of(...a); };
+  fx.shake = (...a) => { pend = true; return os(...a); };
+  const V = new THREE.Vector3(), prev = new THREE.Vector3(); let hasPrev = false;
+  const tipPos = () => {
+    if (!fx.model || !fx.model.parent) return null;
+    V.set(fx.tipX || 0.5, 0, 0); fx.model.localToWorld(V); fx.root.worldToLocal(V); return V;
+  };
+  const r = Math.random;
+  function burst() {
+    const x = L, y = 0;
+    for (let i = 0; i < 70; i++) {
+      const a = r() * TAU, sp = 0.4 + r() * 1.8;
+      const base = { x, y, z: 0.05, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: 0.5 + r() * 0.7, size: 0.04 + r() * 0.05, size1: 0, color: r() < 0.3 ? white : col };
+      if (el === "fire") Object.assign(base, { vz: 0.6 + r() * 1.4, grav: 0.8, drag: 1.5, color: r() < 0.5 ? C("#ffd27a") : col });
+      else if (el === "frost") Object.assign(base, { vz: r() * 0.8, drag: 3, size: 0.03 + r() * 0.04, color: r() < 0.5 ? white : col });
+      else if (el === "holy") Object.assign(base, { vz: 0.5 + r() * 1.5, drag: 2, color: r() < 0.5 ? C("#fff6c8") : col });
+      else if (el === "nature") Object.assign(base, { vz: 0.3 + r() * 0.8, grav: -0.6, drag: 1.2, size: 0.05 + r() * 0.04 });
+      else if (el === "blood") Object.assign(base, { vz: 0.8 + r() * 1.8, grav: -6, drag: 0.6, size: 0.03 + r() * 0.03, color: r() < 0.6 ? C("#b3001b") : col });
+      else if (el === "poison") Object.assign(base, { vz: 0.2 + r() * 0.6, grav: 0.4, drag: 2.5, size: 0.05 + r() * 0.06 });
+      else if (el === "earth") Object.assign(base, { vz: 1 + r() * 2, grav: -7, drag: 0.4, size: 0.025 + r() * 0.03, color: r() < 0.6 ? C("#6b5340") : col });
+      else if (el === "water") Object.assign(base, { vz: 1 + r() * 1.8, grav: -6, drag: 0.5, color: r() < 0.5 ? C("#e8fbff") : col });
+      else if (el === "wind") { const b = a + Math.PI / 2; Object.assign(base, { vx: Math.cos(b) * sp * 1.4 + Math.cos(a) * 0.5, vy: Math.sin(b) * sp * 1.4 + Math.sin(a) * 0.5, drag: 2.2 }); }
+      else if (el === "shadow") Object.assign(base, { vz: 0.2 + r() * 0.6, drag: 2.4, color: r() < 0.5 ? C("#2a0f3a") : col });
+      else Object.assign(base, { vz: r() * 1.2, drag: 1.8 });   // arcane / storm
+      add.emit(base);
+    }
+    const smokeCol = { fire: "#5a2a14", frost: "#dff6ff", poison: "#3f7a2a", shadow: "#1a0a26", earth: "#7a6450", water: "#bfeaff", holy: "#fff2c0", blood: "#4a0a10" }[el];
+    if (smokeCol) for (let i = 0; i < 18; i++) {
+      const a = r() * TAU;
+      soft.emit({ x: x + Math.cos(a) * 0.1, y: y + Math.sin(a) * 0.1, z: 0.05, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, vz: 0.2, drag: 2, ttl: 0.9 + r() * 0.6, size: 0.25, size1: 0.6, color: C(smokeCol), alpha: 0.5 });
+    }
+    if (el === "storm" || el === "arcane") for (let i = 0; i < (el === "storm" ? 5 : 3); i++) {
+      const pts = [], a = r() * TAU, len = 0.4 + r() * 0.5;
+      for (let k = 0; k <= 7; k++) pts.push(new THREE.Vector3(x + Math.cos(a) * len * k / 7 + (r() - 0.5) * 0.08, y + Math.sin(a) * len * k / 7 + (r() - 0.5) * 0.08, 0.06 + (el === "storm" ? 0 : k * 0.04)));
+      const ln = new THREE.Line(fx.track(new THREE.BufferGeometry().setFromPoints(pts)), fx.track(new THREE.LineBasicMaterial({ color: hex, transparent: true, blending: THREE.AdditiveBlending })));
+      fx.add(ln); bolts.push({ ln, a, len });
+    }
+  }
+  const dur = logic.duration;
+  return {
+    ...logic,
+    update(t) {
+      const dt = Math.max(0, t - lastT); lastT = t;
+      logic.update(t);
+      if (hitAt == null && (pend || (dur && t > dur * 0.4))) { hitAt = t; burst(); }
+      // ปลายอาวุธเรืองแสง + ประกายตามรอย
+      const p = tipPos();
+      const fade = dur ? 1 - Math.min(1, Math.max(0, (t - dur * 0.7) / (dur * 0.25))) : 1;
+      if (p && fx.model.visible !== false) {
+        tipGlow.position.copy(p); tipGlow.position.z += 0.02;
+        tipGlow.material.opacity = 0.55 * fade * (0.8 + 0.2 * Math.sin(t * 20));
+        if (hasPrev) {
+          const d = p.distanceTo(prev), n = Math.min(4, Math.floor(d * 30) + (r() < 0.4 ? 1 : 0));
+          for (let i = 0; i < n; i++) {
+            const k = r();
+            add.emit({ x: prev.x + (p.x - prev.x) * k, y: prev.y + (p.y - prev.y) * k, z: prev.z + (p.z - prev.z) * k, vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.3, vz: el === "fire" || el === "holy" ? 0.4 : 0.05,
+              drag: 2, ttl: 0.25 + r() * 0.3, size: 0.035, size1: 0, color: r() < 0.25 ? white : col, alpha: fade });
+          }
+        }
+        prev.copy(p); hasPrev = true;
+      } else tipGlow.material.opacity = 0;
+      if (hitAt != null) {
+        const k = (t - hitAt) / 0.7;
+        halo.scale.setScalar(0.1 + 0.55 * Math.min(1, k * 2.5)); halo.material.opacity = Math.max(0, 0.85 * (1 - k));
+        rng.scale.setScalar(0.15 + 0.9 * Math.min(1, k)); rng.material.opacity = Math.max(0, 0.8 * (1 - k)); rng.rotation.z = t * 2;
+        for (const b of bolts) {
+          const pos = b.ln.geometry.attributes.position;
+          for (let i = 1; i < pos.count - 1; i++) pos.setXY(i, L + Math.cos(b.a) * b.len * i / 7 + (r() - 0.5) * 0.09, Math.sin(b.a) * b.len * i / 7 + (r() - 0.5) * 0.09);
+          pos.needsUpdate = true; b.ln.material.opacity = Math.max(0, 1 - (t - hitAt) / 0.4);
+        }
+      }
+    },
+  };
+}
+
 const SPELL_FX = {
   // ------------------------------ EEE
   sunstrike(fx) {
@@ -1592,7 +1722,7 @@ const ATTACK_FX = {
     g.add(blurA, blurB);
     const mkBlade = (op) => {
       const piv = new THREE.Group();
-      const sw = buildSword(fx); sw.position.x = 0.5; sw.scale.set(1.05, 1.15, 1.15); piv.add(sw);
+      const sw = wmodel(fx, buildSword); sw.position.x = 0.5; sw.scale.set(1.05, 1.15, 1.15); piv.add(sw);
       if (op < 1) setOpacity(sw, op);
       g.add(piv);
       return { piv, sw, o: op };
@@ -1652,7 +1782,7 @@ const ATTACK_FX = {
     const L = fx.travel || 0;
     const T = textures();
     const holder = new THREE.Group(); fx.root.add(holder);
-    const shield = buildShield(fx); shield.scale.setScalar(1.15); shield.rotation.y = Math.PI / 2 - 0.75; holder.add(shield);
+    const shield = wmodel(fx, buildShield); shield.scale.setScalar(1.15); shield.rotation.y = Math.PI / 2 - 0.75; holder.add(shield);
     const rune = shield.userData.rune;
     const runeFlash = fx.add(plane(T.glow, C("#9feeff"), 0.01, 0));
     // ระลอกลมอัดพุ่งไปข้างหน้าจากจุดกระแทก (แทนคลื่นแสงแบบเดิม)
@@ -1783,14 +1913,14 @@ const ATTACK_FX = {
     const T = textures();
     const SC = AXE.scale;
     const pivot = new THREE.Group(); pivot.position.set(L - 0.95, 0, 0.15); fx.root.add(pivot);
-    const axe = buildAxe(fx);
+    const axe = wmodel(fx, buildAxe);
     axe.rotation.x = -Math.PI / 2;                 // คมขวานหันลงพื้น
     axe.position.set(0.95 - AXE.headX * SC, 0, -0.13 + AXE.edgeY * SC);
     pivot.add(axe);
     // ภาพติดตา 2 ชั้นตามหลังขวานตอนเหวี่ยง
     const ghosts = [0.18, 0.36].map((lag) => {
       const pg = new THREE.Group(); pg.position.copy(pivot.position); fx.root.add(pg);
-      const ga = buildAxe(fx); ga.rotation.copy(axe.rotation); ga.position.copy(axe.position); pg.add(ga); setOpacity(ga, 0);
+      const ga = wmodel(fx, buildAxe); ga.rotation.copy(axe.rotation); ga.position.copy(axe.position); pg.add(ga); setOpacity(ga, 0);
       return { pg, ga, lag };
     });
     const swoosh = fx.particles(1600), swooshCore = fx.particles(600), air = fx.particles(200, { tex: T.smoke, blending: THREE.NormalBlending });
@@ -1898,7 +2028,7 @@ const ATTACK_FX = {
     const SC = HAMMER.scale;
     const reach = HAMMER.headX * SC;
     const pivot = new THREE.Group(); pivot.position.set(L - reach, 0, HAMMER.faceZ * SC + 0.02); fx.root.add(pivot);
-    const hammer = buildHammer(fx); pivot.add(hammer);
+    const hammer = wmodel(fx, buildHammer); pivot.add(hammer);
     const rune = hammer.userData.rune;
     const hit = makeImpact(fx, C("#ffe2b0"), { sparks: 50, ring: 1.6, size: 1.3 });
     const crater = fx.add(plane(T.disc, C("#120b07"), 0.01, 0, THREE.NormalBlending)); crater.position.set(L, 0, 0.011);
@@ -1994,7 +2124,7 @@ const ATTACK_FX = {
     const SC = MSTAR.scale;
     const reach = MSTAR.headX * SC;
     const pivot = new THREE.Group(); pivot.position.set(L - reach, 0, MSTAR.faceZ * SC + 0.02); fx.root.add(pivot);
-    const hammer = buildMorningstar(fx); pivot.add(hammer);
+    const hammer = wmodel(fx, buildMorningstar); pivot.add(hammer);
     const rune = hammer.userData.glint;
     const hit = makeImpact(fx, C("#ffe2b0"), { sparks: 50, ring: 1.6, size: 1.3 });
     const crater = fx.add(plane(T.disc, C("#120b07"), 0.01, 0, THREE.NormalBlending)); crater.position.set(L, 0, 0.011);
@@ -2347,7 +2477,7 @@ function projectile(fx, o) {
   const z0 = 0.4, z1 = o.ground ? 0.06 : 0.3;
   const pivot = new THREE.Group(); fx.root.add(pivot);
   const spinner = new THREE.Group(); pivot.add(spinner);
-  const weapon = o.build(fx); spinner.add(weapon);
+  const weapon = wmodel(fx, o.build); spinner.add(weapon);
   const shadow = fx.add(plane(T.disc, C("#000000"), 0.18, 0, THREE.NormalBlending));
   const trail = fx.particles(500);
   const hit = makeImpact(fx, C(o.hitColor), { sparks: o.heavy ? 45 : 30, ring: o.heavy ? 0.9 : 0.5 });
@@ -2448,7 +2578,7 @@ function thrust(fx, o) {
   const T = textures();
   const sc = o.scale || 1;
   const holder = new THREE.Group(); holder.position.set(L, 0, 0.32); fx.root.add(holder);
-  const w = o.build(fx); w.scale.setScalar(sc); w.position.x = -o.tip * sc; holder.add(w);   // ปลายอาวุธอยู่ที่จุดหมุน
+  const w = wmodel(fx, o.build); w.scale.setScalar(sc); w.position.x = -o.tip * sc; holder.add(w);   // ปลายอาวุธอยู่ที่จุดหมุน
   const streak = fx.add(plane(T.glow, C(o.streak || "#e6f3ff"), 1, 0)); streak.position.set(L - 0.3, 0, 0.32);
   const cone = new THREE.Mesh(fx.track(new THREE.RingGeometry(0.15, 0.3, 32, 1, -0.6, 1.2)),
     fx.track(new THREE.MeshBasicMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
@@ -2501,7 +2631,7 @@ function axeThrow(fx) {
   const pivot = new THREE.Group(); fx.root.add(pivot);
   const tilt = new THREE.Group(); pivot.add(tilt);
   const spinner = new THREE.Group(); tilt.add(spinner);
-  const axe = buildAxe(fx); spinner.add(axe);
+  const axe = wmodel(fx, buildAxe); spinner.add(axe);
   axe.position.x = -0.2 * SC;      // จุดหมุนอยู่ค่อนไปทางหัวขวาน (จุดศูนย์ถ่วง)
   const blur = fx.add(plane(T.ring, C("#e8eef6"), 0.75, 0));
   const shadow = fx.add(plane(T.disc, C("#000000"), 0.3, 0, THREE.NormalBlending));
@@ -6444,7 +6574,7 @@ export function createStage(parent = document.body, zIndex = null) {
     // follow (ถ้ามี) = ฟังก์ชันคืน {sx, sy, rpx} ทุกเฟรม ใช้ตามแผนที่ที่เลื่อน/ซูม (คืน null = ซ่อน)
     // persist = เวทค้าง (ตอนนี้ใช้กับ Ice Wall) จนกว่าจะเรียก handle.release() · startAt = เริ่มเล่นจากวินาทีนี้ (ข้ามช่วงก่อตัว)
     // area (ถ้ามี) = { kind: "cells", cells: [[x,y],...] } ในหน่วยรัศมี · ใช้กับพื้นที่แบบบล็อก
-    cast({ spell, sx, sy, rpx, angle = 0, travel = 0, follow = null, persist = false, startAt = 0, area = null, tint = null }) {
+    cast({ spell, sx, sy, rpx, angle = 0, travel = 0, follow = null, persist = false, startAt = 0, area = null, tint = null, weapon = null }) {
       const build = SPELL_FX[spell];
       if (!build) { console.warn("unknown spell", spell); return null; }
       const root = new THREE.Group();
@@ -6458,6 +6588,7 @@ export function createStage(parent = document.body, zIndex = null) {
         travel, // ระยะเคลื่อนที่ เป็นหน่วยรัศมี
         persist,
         area,
+        weapon, // อาวุธ D&D ที่เลือก (โมเดล + ธาตุ)
         tint,   // สีที่ผู้เล่นเลือก (hex) สำหรับเอฟเฟกต์ที่เปลี่ยนสีได้
         endAt: null,
         add(o) { root.add(o); return o; },
@@ -6474,7 +6605,7 @@ export function createStage(parent = document.body, zIndex = null) {
         setView(nsx, nsy, nrpx) { handle.sx = nsx; handle.sy = nsy; handle.rpx = nrpx; },
       };
       handleRef.h = handle;
-      handle.logic = build(fx);
+      handle.logic = elementLayer(fx, build(fx));
       effects.push(handle);
       return handle;
     },

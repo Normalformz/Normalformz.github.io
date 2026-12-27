@@ -3,9 +3,9 @@
 //  - fx.html?walls=1  วาด Ice Wall ทุกอันที่ค้างอยู่ในฉาก (เปิด/ปิดโดย background)
 // ทั้งสองแบบตามตำแหน่งบนแผนที่ตลอด แม้ผู้เล่นจะเลื่อนหรือซูม
 import OBR from "@owlbear-rodeo/sdk";
-import { createStage } from "./effects.js?v=2.24.0";
-import { trackTokens } from "./tokens.js?v=2.24.0";
-import { wallsFromMeta, SOUND_CH, SOUNDS, SPELLS } from "./spells.js?v=2.24.0";
+import { createStage } from "./effects.js?v=2.25.0";
+import { trackTokens } from "./tokens.js?v=2.25.0";
+import { wallsFromMeta, SOUND_CH, SOUNDS, SPELLS } from "./spells.js?v=2.25.0";
 
 const params = new URLSearchParams(location.search);
 const wallsMode = params.get("walls") === "1";
@@ -72,7 +72,7 @@ OBR.onReady(async () => {
   stage.onIdle = () => { done = true; clearTimeout(safety); close(); };
   pollView(() => done);
   const handle = stage.cast({
-    spell: cast.spell, angle: cast.angle || 0, travel: cast.travel || 0, area: cast.area || null, tint: cast.tint || null,
+    spell: cast.spell, angle: cast.angle || 0, travel: cast.travel || 0, area: cast.area || null, tint: cast.tint || null, weapon: cast.weapon || null,
     sx: innerWidth / 2, sy: innerHeight / 2, rpx: 1, follow: follow(cast),
   });
   if (!handle) { close(); return; }
