@@ -138,6 +138,7 @@ export function loadSettings() {
   return {
     spell: s.spell || "slash",
     weapon: typeof s.weapon === "string" ? s.weapon : "longsword",
+    slots: Array.isArray(s.slots) && s.slots.length === 2 ? s.slots : null,
     mult: typeof s.mult === "number" ? s.mult : 1,
     angle: typeof s.angle === "number" ? s.angle : 0,
     radius: s.radius && typeof s.radius === "object" ? s.radius : {},

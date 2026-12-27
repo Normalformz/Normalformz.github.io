@@ -8,14 +8,21 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="./ui.css" />
   <style>
-    .spells .grp { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin: 2px 0 -2px; }
-    .spells .wrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .grp { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin: 2px 0 -2px; }
+    .wrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .wpn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font: inherit; font-size: 11.5px; color: var(--text);
       background: var(--card, #1d1a29); border: 1px solid var(--line, #3a3550); border-radius: 10px; cursor: pointer; }
     .wpn .ico { font-size: 18px; line-height: 1.1; }
     .now { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; font: inherit; color: var(--text);
       background: #2c2440; border: 1px solid var(--accent); border-radius: 10px; cursor: pointer; }
     .now .ico { font-size: 22px; } .now small { display: block; color: var(--muted); font-size: 11.5px; }
+    .slots { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .slot { display: grid; justify-items: center; gap: 1px; padding: 8px 6px 10px; font: inherit; color: var(--text); background: #2c2440; border: 1px solid var(--accent); border-radius: 12px; cursor: pointer; }
+    .slot small { color: var(--muted); font-size: 11px; } .slot .ico { font-size: 28px; line-height: 1.15; } .slot b { font-size: 14px; } .slot em { font-style: normal; color: var(--muted); font-size: 11px; }
+    .slot.empty { background: transparent; border-style: dashed; border-color: var(--line); } .slot.empty .ico { color: var(--muted); }
+    .act .name { font-size: 15px; }
+    .sheet .plist { max-height: 62vh; overflow-y: auto; display: grid; gap: 6px; }
+    .sheet .pbtns { display: grid; gap: 6px; }
     .sheet { position: fixed; inset: 0; background: rgba(8, 6, 14, .6); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
     .sheet .card { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 14px 14px 0 0; padding: 12px 12px 14px; display: grid; gap: 10px; }
     .sheet .ttl { display: flex; align-items: center; gap: 8px; } .sheet .ttl .ico { font-size: 24px; } .sheet .ttl small { display: block; color: var(--muted); font-size: 12px; margin-left: 4px; }
@@ -26,12 +33,12 @@
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./popover.js?v=2.27.5"></script>
+  <script type="module" src="./popover.js?v=2.28.0"></script>
 </head>
 <body>
   <header>
     <h1>Attack FX</h1>
-    <p class="sub">เลือกอาวุธ → เลือกท่า แล้วลากจากผู้โจมตีไปหาเป้าบนแผนที่</p>
+    <p class="sub">สวมอาวุธ 2 ช่อง → กด Action แล้วลากจากผู้โจมตีไปหาเป้าบนแผนที่</p>
   </header>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <div id="grid" class="spells"></div>

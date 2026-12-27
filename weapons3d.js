@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.5" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.28.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;

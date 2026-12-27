@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.27.5";
+import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.28.0";
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
@@ -43,46 +43,67 @@ function renderGrid() {
 }
 
 // แท็บอาวุธ: แถวอาวุธ (ปุ่มเล็ก) → แถวท่าของอาวุธที่เลือก
+// แท็บอาวุธ: ช่องสวมใส่ 2 ช่อง (มือหลัก / มือรอง) · แตะช่อง = เลือกอาวุธจากรายการ · ใต้ช่อง = ปุ่ม Action ของอาวุธที่สวมอยู่
+const SLOT_NAMES = ["มือหลัก", "มือรอง"];
+function slots() {
+  if (!Array.isArray(settings.slots)) settings.slots = [curWeapon().id, null];
+  return settings.slots;
+}
 function renderWeapons(grid) {
-  const w = curWeapon();
-  const cur = w.acts.find((a) => a[1] === settings.spell);
+  const sl = slots();
   const head = (t) => { const h = document.createElement("div"); h.className = "grp"; h.textContent = t; grid.appendChild(h); };
-  // แถบบอกว่าตอนนี้ใช้อะไรอยู่ (แตะ = เลือกท่าใหม่)
-  const now = document.createElement("button"); now.type = "button"; now.className = "now";
-  now.innerHTML = `<span class="ico">${w.icon}</span><span><b>${w.name}</b> · ${cur ? cur[0] : "-"}<small>${w.en} · แตะเพื่อเปลี่ยนท่า</small></span>`;
-  now.addEventListener("click", () => openActs(w));
-  grid.appendChild(now);
-  for (const [g, label] of WEAPON_GROUPS) {
-    head(label);
-    const row = document.createElement("div"); row.className = "wrow"; grid.appendChild(row);
-    for (const wp of WEAPONS.filter((x) => x.g === g)) {
+  head("อาวุธที่สวมใส่ (แตะเพื่อเลือก/เปลี่ยน)");
+  const row = document.createElement("div"); row.className = "slots"; grid.appendChild(row);
+  sl.forEach((id, i) => {
+    const wp = WEAPONS.find((x) => x.id === id);
+    const b = document.createElement("button"); b.type = "button"; b.className = "slot" + (wp ? "" : " empty");
+    b.innerHTML = wp ? `<small>${SLOT_NAMES[i]}</small><span class="ico">${wp.icon}</span><b>${wp.name}</b><em>${wp.en}</em>`
+                     : `<small>${SLOT_NAMES[i]}</small><span class="ico">＋</span><b>เลือกอาวุธ</b><em>ว่าง</em>`;
+    b.addEventListener("click", () => openPicker(i));
+    row.appendChild(b);
+  });
+  head("Action");
+  let any = false;
+  sl.forEach((id) => {
+    const wp = WEAPONS.find((x) => x.id === id); if (!wp) return;
+    for (const [act, sid] of wp.acts) {
+      const sp = SPELLS.find((x) => x.id === sid); if (!sp) continue;
+      any = true;
       const b = document.createElement("button");
-      b.type = "button"; b.className = "wpn" + (wp.id === w.id ? " on" : ""); b.title = wp.en;
+      b.className = "spell act" + (settings.weapon === wp.id && sid === settings.spell ? " on" : "");
+      b.dataset.id = sid;
+      b.innerHTML = `<span class="name">${wp.icon} ${act}</span><span class="en">${wp.name} · ${sp.cat === "ranged" ? "ระยะไกล" : "ระยะประชิด"}</span>`;
+      b.addEventListener("click", () => { settings.weapon = wp.id; selectSpell(sid); renderGrid(); });
+      grid.appendChild(b);
+    }
+  });
+  if (!any) { const n = document.createElement("div"); n.className = "grp"; n.textContent = "ยังไม่ได้สวมอาวุธ แตะช่องด้านบนเพื่อเลือก"; grid.appendChild(n); }
+}
+// แผ่นเลือกอาวุธสำหรับช่อง i
+function closePicker() { const s = $("picker"); if (s) s.remove(); }
+function openPicker(i) {
+  closePicker();
+  const sl = slots();
+  const sheet = document.createElement("div"); sheet.id = "picker"; sheet.className = "sheet";
+  sheet.innerHTML = `<div class="card"><div class="ttl"><b>เลือกอาวุธ · ${SLOT_NAMES[i]}</b><small>แตะอาวุธเพื่อสวมใส่</small></div><div class="plist"></div><div class="pbtns"></div></div>`;
+  const list = sheet.querySelector(".plist");
+  for (const [g, label] of WEAPON_GROUPS) {
+    const h = document.createElement("div"); h.className = "grp"; h.textContent = label; list.appendChild(h);
+    const row = document.createElement("div"); row.className = "wrow"; list.appendChild(row);
+    for (const wp of WEAPONS.filter((x) => x.g === g)) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "wpn" + (sl[i] === wp.id ? " on" : ""); b.title = wp.en;
       b.innerHTML = `<span class="ico" aria-hidden="true">${wp.icon}</span><span>${wp.name}</span>`;
-      b.addEventListener("click", () => openActs(wp));
+      b.addEventListener("click", () => {
+        sl[i] = wp.id; settings.weapon = wp.id; closePicker(); selectSpell(wp.acts[0][1]); renderGrid();
+      });
       row.appendChild(b);
     }
   }
-}
-// แตะอาวุธ → แผ่นเลือกท่าของอาวุธนั้น (ท่าเดียว = เลือกให้เลย)
-function pickAct(wp, id) { settings.weapon = wp.id; closeActs(); selectSpell(id); renderGrid(); }
-function closeActs() { const s = $("acts"); if (s) s.remove(); }
-function openActs(wp) {
-  if (wp.acts.length === 1) return pickAct(wp, wp.acts[0][1]);
-  closeActs();
-  const sheet = document.createElement("div"); sheet.id = "acts"; sheet.className = "sheet";
-  sheet.innerHTML = `<div class="card"><div class="ttl"><span class="ico">${wp.icon}</span><b>${wp.name}</b><small>${wp.en} · จะทำอะไร?</small></div><div class="opts"></div><button type="button" class="cancel">ยกเลิก</button></div>`;
-  const opts = sheet.querySelector(".opts");
-  for (const [act, id] of wp.acts) {
-    const sp = SPELLS.find((x) => x.id === id); if (!sp) continue;
-    const b = document.createElement("button"); b.type = "button";
-    b.className = "spell" + (settings.weapon === wp.id && id === settings.spell ? " on" : "");
-    b.innerHTML = `<span class="name">${act}</span><span class="en">${sp.cat === "ranged" ? "ระยะไกล" : "ระยะประชิด"} · ${sp.en}</span>`;
-    b.addEventListener("click", () => pickAct(wp, id));
-    opts.appendChild(b);
-  }
-  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeActs(); });
-  sheet.querySelector(".cancel").addEventListener("click", closeActs);
+  const btns = sheet.querySelector(".pbtns");
+  if (sl[i]) { const off = document.createElement("button"); off.type = "button"; off.className = "cancel"; off.textContent = "ถอดอาวุธช่องนี้";
+    off.addEventListener("click", () => { sl[i] = null; saveSettings(settings); closePicker(); renderGrid(); }); btns.appendChild(off); }
+  const c = document.createElement("button"); c.type = "button"; c.className = "cancel"; c.textContent = "ยกเลิก"; c.addEventListener("click", closePicker); btns.appendChild(c);
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closePicker(); });
   document.body.appendChild(sheet);
 }
 
