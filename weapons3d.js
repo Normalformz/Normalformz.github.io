@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.4" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.5" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -394,10 +394,35 @@ const RAW = {
     g.add(sphere(fx, 0.03, b, -0.19));
     return g;
   },
-  scimitar(fx) {                              // ดาบโค้ง: ใบโค้งกว้างขึ้นทางปลาย คมเดียว
-    const g = new THREE.Group();
-    g.add(flat(fx, [[0, 0.025], [0.3, 0.06, 0.55, 0.14], [0.66, 0.19, 0.72, 0.24], [0.66, 0.15, 0.6, 0.11], [0.36, 0.0, 0, -0.03]], 0.012, metal(fx, 0xdfe6ef)));
-    hilt(fx, g, -0.01, { guard: 0.14, grip: 0.15, pommel: 0.028, gemColor: 0xffb33f });
+  scimitar(fx) {                              // ดาบโค้งแห่งสายลม (แบบชัมชีร์): ใบเงินโค้งเรียบสม่ำเสมอ ปลายกว้างขึ้นเล็กน้อย
+    const g = new THREE.Group();                // คมฝั่งนอกโค้งเรืองเขียวมรกต · อักขระลมเรียงตามแนวโค้งของใบ · การ์ดทองปลายม้วน · ด้ามพันหนังเขียวเข้ม ปุ่มท้ายทรงหยดน้ำ
+    const steel = metal(fx, 0xe8eef2, 0.16), gold = brass(fx), wind = glow(fx, 0x7fffd0), soft = glow(fx, 0xd8fff2);
+    const N = 18, Lb = 0.74;
+    const cy = (x) => 0.2 * (x / Lb) ** 2.2;                 // แนวกลางใบโค้งขึ้นไปทางปลาย
+    const wd = (x) => 0.036 + 0.016 * (x / Lb) ** 1.5;       // กว้างขึ้นนิด ๆ ตรงปลาย
+    const top = [], bot = [];
+    for (let i = 0; i <= N; i++) { const x = (i / N) * (Lb - 0.06); top.push([x, cy(x) + wd(x) * 0.45]); bot.push([x, cy(x) - wd(x) * 0.55]); }
+    const tipX = Lb, tipY = cy(Lb) + 0.01;
+    const pts = [...top, [tipX, tipY], ...bot.reverse()];
+    const blade = flat(fx, pts, 0.011, steel, 0.003); delete blade.userData.blade; g.add(blade);   // ตกแต่งเอง ไม่ใช้ออร่าอัตโนมัติ
+    // คมเรืองแสงตามขอบโค้งด้านนอก (ล่าง) + ประกายจาง ๆ ตามสัน
+    const edgeC = new THREE.CatmullRomCurve3([...bot.slice().reverse().map(([x, y]) => new THREE.Vector3(x, y, 0)), new THREE.Vector3(tipX, tipY, 0)]);
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(edgeC, 60, 0.0045, 5, false)), wind));
+    const spineC = new THREE.CatmullRomCurve3(top.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(spineC, 40, 0.0025, 4, false)), gold));
+    for (let i = 1; i < 9; i++) {                 // อักขระลมตามแนวกลางใบ (ทั้งสองหน้า)
+      const x = 0.05 + i * 0.07, y = cy(x), ang = Math.atan(0.2 * 2.2 * (x / Lb) ** 1.2 / Lb);
+      for (const z of [1, -1]) { const r = at(box(fx, 0.026, 0.006, 0.002), i % 3 ? wind : soft, x, y, z * 0.0072); r.rotation.z = ang + (i % 2 ? 0.5 : -0.5); g.add(r); }
+    }
+    // การ์ดทองปลายม้วน
+    g.add(at(box(fx, 0.03, 0.11, 0.03), gold, -0.005));
+    for (const sg of [1, -1]) { const c = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.02, 0.006, 5, 12, Math.PI * 1.5)), gold); c.position.set(0.012, sg * 0.062, 0); c.rotation.z = sg > 0 ? -0.6 : Math.PI * 0.35; g.add(c); }
+    g.add(gem(fx, 0x5fffc0, 0.018, -0.005, 0, 0.018));
+    // ด้ามโค้งลงเล็กน้อย + ปุ่มท้าย
+    const grip = at(cylX(fx, 0.018, 0.15), mat(fx, 0x123a2c, 0.9), -0.09, -0.004); grip.rotation.z = 0.06; g.add(grip);
+    for (const x of [-0.04, -0.09, -0.14]) g.add(ring(fx, 0.019, 0.003, gold, x));
+    const pm = sphere(fx, 0.026, gold, -0.185, -0.01); pm.scale.set(1.4, 1, 1); g.add(pm);
+    g.add(gem(fx, 0x5fffc0, 0.014, -0.205, -0.01));
     return g;
   },
   shortsword(fx) {                            // ดาบสั้น: ใบกว้างทรงใบไม้ (แบบกลาดิอุส) การ์ดสั้น
