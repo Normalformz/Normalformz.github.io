@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.2";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.3";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -6752,6 +6752,6 @@ export function createStage(parent = document.body, zIndex = null) {
 
 // โมเดลอาวุธเดิม (ใช้ในหน้าดูโมเดล weapons.html)
 export const BASE_WEAPON_MODELS = {
-  dagger: buildKnife, quarterstaff: buildQuarterstaff, spear: buildSpear, battleaxe: buildAxe,
+  quarterstaff: buildQuarterstaff, spear: buildSpear, battleaxe: buildAxe,
   longsword: buildSword, morningstar: buildMorningstar, warhammer: buildHammer, shield: buildShield,
 };
