@@ -79,6 +79,8 @@ export const WEAPONS = [
   { id: "lightxbow", g: "ranged", name: "หน้าไม้เบา", en: "Light Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
   { id: "handxbow", g: "ranged", name: "หน้าไม้มือ", en: "Hand Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
   { id: "heavyxbow", g: "ranged", name: "หน้าไม้หนัก", en: "Heavy Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  { id: "pistol", g: "ranged", name: "ปืนพก", en: "Pistol", icon: "🔫", acts: [["ยิง", "gunshot"]] },
+  { id: "musket", g: "ranged", name: "ปืนคาบศิลา", en: "Musket", icon: "🔫", acts: [["ยิง", "gunshot"]] },
   // อื่น ๆ (โล่ / อาวุธธรรมชาติ)
   { id: "shield", g: "other", name: "โล่", en: "Shield", icon: "🛡️", acts: [["กระแทก", "shieldbash"]] },
   { id: "claw", g: "other", name: "กรงเล็บ", en: "Claw", icon: "🐾", acts: [["ข่วน", "claw"]] },
@@ -106,6 +108,7 @@ const ATTACKS = [
   { id: "axe",        name: "ปาขวาน",      en: "Throw axe",   cat: "ranged", icon: "🪓", weapon: "axe", act: "ขว้าง" },
   { id: "throwsword", name: "ปาดาบ",       en: "Throw sword", cat: "ranged", icon: "⚔️", weapon: "sword", act: "ขว้าง" },
   { id: "spear",      name: "ปาหอก",       en: "Throw spear", cat: "ranged", icon: "🔱", weapon: "spear", act: "ขว้าง" },
+  { id: "gunshot",    name: "ยิงปืน",       en: "Gunshot",     cat: "ranged", icon: "🔫", weapon: "pistol", act: "ยิง" },
   { id: "heal",       name: "รักษาบาดแผล",  en: "Cure wounds",  cat: "heal", icon: "💚", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า (มีลูกแสงไหลไปก่อน)" },
   { id: "massheal",   name: "รักษาหมู่",     en: "Mass heal",    cat: "heal", icon: "🌿", hint: "วงเวทรัศมี 3 ช่องรอบจุดที่แตะ/ปล่อย" },
   { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "ประตูสวรรค์เปิด วิญญาณกลับเข้าร่าง หัวใจเต้น แล้วคืนชีพพร้อมปีกแสงยักษ์" },

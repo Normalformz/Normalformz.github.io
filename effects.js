@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.28.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.29.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2452,6 +2452,7 @@ const ATTACK_FX = {
 
   // ====================== ระยะไกล (อาวุธบิน) ======================
   arrow: (fx) => bowShot(fx),
+  gunshot: (fx) => gunShot(fx),
   knife: (fx) => projectile(fx, { build: buildKnife, spin: 22, arc: 0.1, speed: 16, trail: "#cfe6ff", stick: 0.08, hitColor: "#e0f0ff" }),
   axe: (fx) => axeThrow(fx),
   throwsword: (fx) => projectile(fx, { build: buildSword, spin: 12, arc: 0.14, speed: 13, trail: "#cfe6ff", stick: 0.2, hitColor: "#e0f0ff", heavy: true }),
@@ -2459,6 +2460,75 @@ const ATTACK_FX = {
 };
 
 // อาวุธบินจากผู้โจมตีไปเป้าเป็นโค้ง แล้วปักค้างไว้สักพัก
+
+
+// ยิงปืน: ปืนของอาวุธที่เลือก (ปืนพก/ปืนยาว) ปรากฏที่ผู้ยิง เล็ง → อักขระที่ลำกล้องสว่างขึ้น พลังรวมที่ปากกระบอก
+// → ปัง: ไฟวาบปากกระบอก + วงกระแทก + ควันดินปืน + ปืนสะบัด · กระสุนเวทเรืองแสงพุ่งไปเป้าเร็วพร้อมทางแสงสั้น ๆ → โดน (ระเบิดธาตุ)
+function gunShot(fx) {
+  const id = fx.weapon === "musket" ? "musket" : "pistol";
+  const T = textures(), th = THEME[id], tc = C(th[1]);
+  let L = fx.travel || 0; if (L < 0.5) L = 3;
+  const AIM = 0.32;
+  const holder = new THREE.Group(); holder.position.set(0.1, 0, 0.35); fx.root.add(holder);
+  const gunM = WEAPON_MODELS[id](fx); gunM.scale.setScalar(id === "musket" ? 1.0 : 1.25); holder.add(gunM);
+  const mx = 0.1 + (gunM.children[0] ? 0 : 0) + (id === "musket" ? 0.97 : 0.34 * 1.25 + 0.02);
+  fx.model = gunM; fx.tipX = id === "musket" ? 0.97 : 0.34;
+  const charge = fx.add(plane(T.glow, tc, 0.01, 0));
+  const flash = fx.add(plane(T.glow, C("#fff2c0"), 0.01, 0));
+  const flash2 = fx.add(plane(T.glow, tc, 0.01, 0));
+  const blast = [0, 1].map(() => { const m = fx.add(plane(T.ring, tc, 0.01, 0)); m.rotation.order = "YXZ"; m.rotation.y = 1.0; return m; });
+  const smoke = fx.particles(80, { tex: T.smoke, blending: THREE.NormalBlending });
+  const sparks = fx.particles(120);
+  const bullet = new THREE.Mesh(fx.track(new THREE.SphereGeometry(0.035, 10, 8)), fx.track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })));
+  bullet.visible = false; fx.root.add(bullet);
+  const bglow = fx.add(plane(T.glow, tc, 0.12, 0));
+  const trail = fx.add(plane(T.glow, tc, 1, 0)), trail2 = fx.add(plane(T.glow, C("#ffffff"), 1, 0));
+  const hit = makeImpact(fx, tc, { sparks: 40, ring: 0.8 });
+  const FLY = Math.max(0.08, (L - mx) / 30);
+  let fired = false, landed = false;
+  return {
+    duration: AIM + FLY + 1.3,
+    update(t) {
+      const appear = Math.min(1, t / 0.12);
+      setOpacity(gunM, appear * (1 - Math.min(1, Math.max(0, (t - AIM - 0.5) / 0.4))));
+      if (t < AIM) {
+        const k = t / AIM;
+        holder.rotation.y = -0.25 * (1 - k);                               // ยกปืนขึ้นเล็ง
+        charge.position.set(mx, 0, 0.37); charge.scale.setScalar(0.03 + 0.07 * k); charge.material.opacity = 0.8 * k;
+        if (Math.random() < 0.6) sparks.emit({ x: mx + (Math.random() - 0.5) * 0.15, y: (Math.random() - 0.5) * 0.15, z: 0.37 + (Math.random() - 0.5) * 0.15, vx: 0, ttl: 0.25, size: 0.025, size1: 0, color: tc });
+        return;
+      }
+      const r = t - AIM;
+      if (!fired) {
+        fired = true; charge.material.opacity = 0; bullet.visible = true;
+        for (let i = 0; i < 22; i++) {
+          const a = (Math.random() - 0.5) * 1.4;
+          smoke.emit({ x: mx + 0.05, y: 0, z: 0.37, vx: Math.cos(a) * (0.4 + Math.random() * 0.8), vy: Math.sin(a) * 0.6, vz: 0.1 + Math.random() * 0.2, drag: 2.2, ttl: 0.9 + Math.random() * 0.6, size: 0.12, size1: 0.45, color: C("#c9c2b8"), alpha: 0.5 });
+          sparks.emit({ x: mx, y: 0, z: 0.37, vx: Math.cos(a) * (1.5 + Math.random() * 2.5), vy: Math.sin(a) * 1.5, vz: (Math.random() - 0.3) * 1, drag: 3, ttl: 0.3 + Math.random() * 0.3, size: 0.03, size1: 0, color: Math.random() < 0.5 ? C("#ffd27a") : tc });
+        }
+      }
+      // ไฟวาบปากกระบอก + วงกระแทก + ปืนสะบัด
+      const f = Math.max(0, 1 - r / 0.12);
+      flash.position.set(mx + 0.05, 0, 0.37); flash.scale.set(0.22 * f + 0.001, 0.12 * f + 0.001, 1); flash.material.opacity = f;
+      flash2.position.copy(flash.position); flash2.scale.setScalar(0.3 * Math.max(0, 1 - r / 0.25) + 0.001); flash2.material.opacity = 0.7 * Math.max(0, 1 - r / 0.25);
+      blast.forEach((m, i) => { const q = Math.min(1, Math.max(0, (r - i * 0.05) / 0.4)); m.position.set(mx + 0.05 + q * 0.3, 0, 0.37); m.scale.setScalar(0.05 + 0.25 * q); m.material.opacity = q > 0 ? 0.8 * (1 - q) : 0; m.rotation.z = r * 4; });
+      holder.rotation.y = 0.35 * Math.exp(-r * 9) * Math.sin(Math.min(Math.PI, r * 25));   // สะบัดขึ้นแล้วลง
+      holder.position.x = 0.1 - 0.05 * Math.exp(-r * 10);
+      // กระสุน
+      const k = Math.min(1, r / FLY), bx = mx + (L - mx) * k, bz = 0.37 + (0.1 - 0.37) * k;
+      if (!landed) {
+        bullet.position.set(bx, 0, bz); bglow.position.set(bx, 0, bz + 0.01); bglow.material.opacity = 0.9; fx.model = bullet; fx.tipX = 0;
+        const tl = Math.min(0.6, bx - mx), tx = bx - tl / 2;
+        for (const [m, wd, op] of [[trail, 0.04, 0.7], [trail2, 0.012, 0.9]]) { m.position.set(tx, 0, (bz + 0.37) / 2); m.scale.set(tl / 2 + 0.001, wd, 1); m.material.opacity = op; }
+        if (k >= 1) { landed = true; bullet.visible = false; bglow.material.opacity = 0; hit.fire(L, 0, 0.08, t); fx.shake(0.18, 0.3); }
+      } else {
+        const q = Math.min(1, (t - AIM - FLY) / 0.3);
+        trail.material.opacity = 0.7 * (1 - q); trail2.material.opacity = 0.9 * (1 - q);
+      }
+      hit.update(t);
+    },
+  };
+}
 
 // ยิงธนู/หน้าไม้: ตัวธนูของอาวุธที่เลือกปรากฏที่ผู้ยิง หันไปทางเป้า → ง้างสาย (หน้าไม้ = เล็ง) แสงธาตุรวมที่หัวลูก
 // → ปล่อย: ลูกธนูบินไปเป้า (projectile เดิม) ธนูดีดสะท้อน แล้วจางหาย · ไม่ได้เลือกธนู = ธนูยาว

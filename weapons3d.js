@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.28.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.29.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -465,12 +465,41 @@ const RAW = {
     for (let i = 0; i < 3; i++) { const v = at(box(fx, 0.07, 0.04, 0.002), f, -0.08); v.rotation.x = (i / 3) * Math.PI; v.position.y = 0; g.add(v); }
     return g;
   },
+  pistol(fx) { return gun(fx, 0.32, false); },
+  musket(fx) { return gun(fx, 0.95, true); },
   shortbow(fx) { return bow(fx, 0.38, 0x7a5030); },
   longbow(fx) { return bow(fx, 0.62, 0x5e3d22); },
   lightxbow(fx) { return crossbow(fx, 0.55, 0.32, 0x6b4426); },
   handxbow(fx) { return crossbow(fx, 0.32, 0.2, 0x3a2416, true); },
   heavyxbow(fx) { return crossbow(fx, 0.75, 0.42, 0x4a301c, false, true); },
 };
+
+
+// ปืนแฟนตาซี (คาบศิลา): ลำกล้องทองเหลืองแปดเหลี่ยม มีวงอักขระเรืองแสงรอบลำกล้อง (สีธาตุใส่ใน enchant) · ปากกระบอกบานทรงดอกไม้
+// ไกนกสับ (flintlock) · พานท้ายไม้แกะลาย · ปืนพก = ด้ามโค้งลงแบบปืนพก · ปืนยาว = พานท้ายยาว + ปลอกทอง 3 วง
+// ปากกระบอกอยู่ที่ x = barrel (ชี้ +x) · userData.muzzle = ระยะ x ของปากกระบอก
+function gun(fx, barrel, long) {
+  const g = new THREE.Group();
+  const gold = brass(fx), dark = metal(fx, 0x3a3e46, 0.3), wood = mat(fx, 0x5a3320, 0.55);
+  const bg = new THREE.CylinderGeometry(0.022, 0.026, barrel, 8); bg.rotateZ(-Math.PI / 2);
+  g.add(at(fx.track(bg), gold, barrel / 2, 0, 0.02));
+  const flare = new THREE.Mesh(fx.track(new THREE.CylinderGeometry(0.036, 0.022, 0.05, 10, 1, true)), gold); flare.rotation.z = -Math.PI / 2; flare.position.set(barrel - 0.01, 0, 0.02); g.add(flare);
+  for (let i = 0; i < (long ? 4 : 2); i++) { const r = ring(fx, 0.027, 0.005, glow(fx, 0xffffff), barrel * (0.3 + i * 0.18)); r.name = "inlay"; r.position.z = 0.02; g.add(r); }
+  const lk = at(box(fx, 0.09, 0.03, 0.05), dark, -0.02, 0, 0.02); g.add(lk);                       // กลไกไก
+  const ham = at(box(fx, 0.012, 0.05, 0.012), dark, -0.04, 0, 0.055); ham.rotation.y = 0.5; g.add(ham);
+  if (long) {
+    g.add(at(box(fx, barrel * 0.85, 0.035, 0.03), wood, barrel * 0.38, 0, -0.005));                  // ไม้รองลำกล้อง
+    for (const k of [0.25, 0.55, 0.8]) g.add(ring(fx, 0.03, 0.006, gold, barrel * k));
+    g.add(flat(fx, [[-0.06, 0.02], [-0.36, 0.035], [-0.42, 0.06], [-0.44, -0.07], [-0.3, -0.05], [-0.06, -0.02]], 0.04, wood, 0.006));
+  } else {
+    const gp = flat(fx, [[-0.05, 0.02], [-0.1, 0.0], [-0.2, -0.09], [-0.18, -0.13], [-0.12, -0.11], [-0.04, -0.03], [-0.02, -0.015]], 0.04, wood, 0.006); g.add(gp);
+    g.add(sphere(fx, 0.025, gold, -0.19, -0.12));
+  }
+  const tg = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.02, 0.004, 4, 12, Math.PI)), gold); tg.position.set(-0.02, -0.03, 0.02); tg.rotation.z = Math.PI; g.add(tg);
+  const gm = gem(fx, 0xffffff, 0.018, -0.01, 0, 0.05); gm.name = "inlay"; g.add(gm);
+  g.userData.muzzle = barrel + 0.02;
+  return g;
+}
 
 // ธนู: คันโค้งในระนาบ xy (คันอยู่ที่ x ≈ 0 โค้งไปทาง +x) สาย + ลูกธนูพาด (ชี้ +x)
 function bow(fx, half, wood) {
@@ -543,7 +572,7 @@ export const WEAPON_THEME = {
   scimitar: ["wind", 0x7fffd0], shortsword: ["arcane", 0x6aa8ff], trident: ["water", 0x3fc8ff], warpick: ["shadow", 0x9a6bff],
   warhammer: ["storm", 0x6fe3ff],
   dart: ["poison", 0x8cff5a], shortbow: ["nature", 0x8fe06a], longbow: ["wind", 0xe0fff8], lightxbow: ["fire", 0xff8a3a],
-  handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff],
+  handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff], pistol: ["arcane", 0x6fd8ff], musket: ["fire", 0xff8a3a],
   shield: ["holy", 0x8fe8ff], claw: ["blood", 0xff4a5a], bite: ["poison", 0x9aff6a],
 };
 // ตกแต่ง: ใบมีด/ใบขวานมีออร่าสีธาตุรอบขอบ + อักขระเรืองแสงกลางใบ 2 หน้า + เหล็กอมสีธาตุ
