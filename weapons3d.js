@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.3" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.27.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -361,8 +361,8 @@ function bow(fx, half, wood) {
   g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(curve, 40, 0.014, 6, false)), mat(fx, wood, 0.6)));
   g.add(at(box(fx, 0.03, 0.1, 0.035), mat(fx, 0x2b1c14, 0.95), 0.1));
   const str = fx.track(new THREE.BufferGeometry().setFromPoints([tipCurl(-1), new THREE.Vector3(-0.03, 0, 0), tipCurl(1)]));
-  g.add(new THREE.Line(str, fx.track(new THREE.LineBasicMaterial({ color: 0xe8e2d0, transparent: true }))));
-  const arr = new THREE.Group(); arr.position.x = -0.03;
+  const strLine = new THREE.Line(str, fx.track(new THREE.LineBasicMaterial({ color: 0xe8e2d0, transparent: true }))); strLine.name = "string"; g.add(strLine);
+  const arr = new THREE.Group(); arr.position.x = -0.03; arr.name = "nock";
   arr.add(at(cylX(fx, 0.007, 0.5), mat(fx, 0x8a5a32), 0.25));
   arr.add(at(coneX(fx, 0.018, 0.06, 6), metal(fx), 0.52));
   const fl = mat(fx, 0xd23a2a, 0.6);
@@ -383,8 +383,9 @@ function crossbow(fx, len, span, wood, pistol = false, heavy = false) {
   const sx = bx - len * 0.45;
   const str = fx.track(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(bx - 0.06, -span, 0.02), new THREE.Vector3(sx, 0, 0.02), new THREE.Vector3(bx - 0.06, span, 0.02)]));
   g.add(new THREE.Line(str, fx.track(new THREE.LineBasicMaterial({ color: 0xe8e2d0, transparent: true }))));
-  g.add(at(cylX(fx, 0.008, len * 0.5), mat(fx, 0x8a5a32), sx + len * 0.25, 0, 0.03));
-  g.add(at(coneX(fx, 0.016, 0.05, 6), metal(fx), sx + len * 0.5 + 0.02, 0, 0.03));
+  const nock = new THREE.Group(); nock.name = "nock"; g.add(nock);
+  nock.add(at(cylX(fx, 0.008, len * 0.5), mat(fx, 0x8a5a32), sx + len * 0.25, 0, 0.03));
+  nock.add(at(coneX(fx, 0.016, 0.05, 6), metal(fx), sx + len * 0.5 + 0.02, 0, 0.03));
   g.add(at(box(fx, 0.05, 0.03, 0.05), b, sx, 0, 0.0));
   if (heavy) { g.add(at(cylX(fx, 0.03, 0.05, 10), steel, -0.05, 0, 0.05)); g.add(ring(fx, 0.04, 0.008, steel, bx + 0.08)); }
   g.add(at(box(fx, 0.01, 0.05, 0.01), steel, sx - 0.02, -0.045));

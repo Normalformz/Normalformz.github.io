@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.26.3";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2451,7 +2451,7 @@ const ATTACK_FX = {
   },
 
   // ====================== ระยะไกล (อาวุธบิน) ======================
-  arrow: (fx) => projectile(fx, { build: buildArrow, spin: 0, arc: 0.12, speed: 22, trail: "#ffffff", stick: 0.12, hitColor: "#ffe6b0", wind: true }),
+  arrow: (fx) => bowShot(fx),
   knife: (fx) => projectile(fx, { build: buildKnife, spin: 22, arc: 0.1, speed: 16, trail: "#cfe6ff", stick: 0.08, hitColor: "#e0f0ff" }),
   axe: (fx) => axeThrow(fx),
   throwsword: (fx) => projectile(fx, { build: buildSword, spin: 12, arc: 0.14, speed: 13, trail: "#cfe6ff", stick: 0.2, hitColor: "#e0f0ff", heavy: true }),
@@ -2459,6 +2459,58 @@ const ATTACK_FX = {
 };
 
 // อาวุธบินจากผู้โจมตีไปเป้าเป็นโค้ง แล้วปักค้างไว้สักพัก
+
+// ยิงธนู/หน้าไม้: ตัวธนูของอาวุธที่เลือกปรากฏที่ผู้ยิง หันไปทางเป้า → ง้างสาย (หน้าไม้ = เล็ง) แสงธาตุรวมที่หัวลูก
+// → ปล่อย: ลูกธนูบินไปเป้า (projectile เดิม) ธนูดีดสะท้อน แล้วจางหาย · ไม่ได้เลือกธนู = ธนูยาว
+function bowShot(fx) {
+  const id = ["shortbow", "longbow", "lightxbow", "handxbow", "heavyxbow"].includes(fx.weapon) ? fx.weapon : "longbow";
+  const xbow = id.endsWith("xbow");
+  const DRAW = xbow ? 0.28 : 0.45;
+  const holder = new THREE.Group(); holder.position.set(0.12, 0, 0.4); fx.root.add(holder);
+  const bow = WEAPON_MODELS[id](fx); bow.scale.setScalar(xbow ? 1.0 : 1.1); holder.add(bow);
+  const nock = bow.getObjectByName("nock"), string = bow.getObjectByName("string");
+  const sp = string && string.geometry.attributes.position, sx0 = sp ? sp.getX(1) : 0;
+  const nx0 = nock ? nock.position.x : 0;
+  // ลูกที่บินจริง (projectile เดิม) · ซ่อนไว้จนกว่าจะปล่อย
+  const keep = fx.model; fx.model = null;
+  const proj = projectile(fx, { build: buildArrow, spin: 0, arc: xbow ? 0.06 : 0.12, speed: xbow ? 28 : 22, trail: "#ffffff", stick: 0.12, hitColor: "#ffe6b0", wind: !xbow, heavy: id === "heavyxbow" });
+  const arrowModel = fx.model; arrowModel.visible = false;
+  const tipX = fx.tipX;
+  fx.model = bow; fx.tipX = nock ? 0.55 : 0.5;
+  const T = textures(), th = THEME[fx.weapon] || THEME.longbow;
+  const charge = fx.add(plane(T.glow, C(th[1]), 0.01, 0));
+  const ringC = fx.add(plane(T.ring, C(th[1]), 0.01, 0)); ringC.rotation.y = Math.PI / 2;
+  let released = false;
+  return {
+    duration: DRAW + proj.duration,
+    update(t) {
+      const appear = Math.min(1, t / 0.15);
+      setOpacity(bow, appear * (1 - Math.min(1, Math.max(0, (t - DRAW - 0.35) / 0.4))));
+      bow.scale.setScalar((xbow ? 1.0 : 1.1) * (0.7 + 0.3 * appear));
+      if (t < DRAW) {
+        const k = t / DRAW, pull = xbow ? 0 : 0.16 * (k * k * (3 - 2 * k));
+        if (sp) { sp.setX(1, sx0 - pull); sp.needsUpdate = true; }
+        if (nock) nock.position.x = nx0 - pull;
+        holder.position.x = 0.12 - (xbow ? 0.02 * k : 0);
+        charge.position.set(0.12 + 0.55 - pull, 0, 0.42); charge.scale.setScalar(0.04 + 0.12 * k); charge.material.opacity = 0.8 * k;
+        ringC.position.copy(charge.position); ringC.scale.setScalar(0.05 + 0.1 * k); ringC.material.opacity = 0.6 * k; ringC.rotation.x = t * 6;
+      } else {
+        if (!released) {
+          released = true;
+          if (nock) nock.visible = false;
+          if (sp) { sp.setX(1, sx0); sp.needsUpdate = true; }
+          arrowModel.visible = true; fx.model = arrowModel; fx.tipX = tipX;
+          charge.material.opacity = 0; ringC.material.opacity = 0;
+        }
+        const r = t - DRAW;
+        holder.position.x = 0.12 - 0.06 * Math.exp(-r * 10) * Math.cos(r * 40);   // ดีดสะท้อนหลังปล่อย
+        if (sp) { sp.setX(1, sx0 + 0.03 * Math.exp(-r * 12) * Math.sin(r * 70)); sp.needsUpdate = true; }   // สายสั่น
+        proj.update(r);
+      }
+    },
+  };
+}
+
 function projectile(fx, o) {
   const T = textures();
   let L = fx.travel || 0;
