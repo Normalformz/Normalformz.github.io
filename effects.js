@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS } from "./weapons3d.js?v=2.25.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.26.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -344,19 +344,7 @@ function spike(geo, mat, x, y, dir, width) {
 //  → ถ้าอาวุธมีโมเดลใหม่ จะย่อ/ขยายให้ยาวเท่าโมเดลเดิมและปลายตรงกัน (ท่าทางเดิมใช้ได้ทันที)
 //  → ธาตุ (THEME): เรืองแสงที่ปลายอาวุธ + ประกายตามรอยปลาย + ระเบิดธาตุตอนโดน (ทับบนเอฟเฟกต์เดิม)
 // ===============================================================
-const THEME = {
-  club: ["earth", 0xd08a3a], greatclub: ["earth", 0xc2763a], handaxe: ["fire", 0xff6a2a], javelin: ["storm", 0x8fd8ff],
-  lighthammer: ["storm", 0x9fc8ff], mace: ["holy", 0xffd66a], sickle: ["nature", 0x7ee05a], spear: ["wind", 0xcff6ff],
-  quarterstaff: ["arcane", 0x5fe0ff], dagger: ["shadow", 0xb86bff],
-  battleaxe: ["fire", 0xff5a1a], flail: ["blood", 0xff3a4a], glaive: ["frost", 0x9fe6ff], greataxe: ["blood", 0xff2a2a],
-  greatsword: ["holy", 0xfff0a0], halberd: ["storm", 0x7fb8ff], lance: ["holy", 0xffe08a], longsword: ["frost", 0x8fdcff],
-  maul: ["earth", 0xe09a4a], morningstar: ["fire", 0xff7a3a], pike: ["wind", 0xd8fff4], rapier: ["arcane", 0xff7ad8],
-  scimitar: ["wind", 0x7fffd0], shortsword: ["arcane", 0x6aa8ff], trident: ["water", 0x3fc8ff], warpick: ["shadow", 0x9a6bff],
-  warhammer: ["storm", 0x6fe3ff],
-  dart: ["poison", 0x8cff5a], shortbow: ["nature", 0x8fe06a], longbow: ["wind", 0xe0fff8], lightxbow: ["fire", 0xff8a3a],
-  handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff],
-  shield: ["holy", 0x8fe8ff], claw: ["blood", 0xff4a5a], bite: ["poison", 0x9aff6a],
-};
+const THEME = WEAPON_THEME;
 const FIT = new Map();
 function fitBox(builder) {
   if (!FIT.has(builder)) FIT.set(builder, new THREE.Box3().setFromObject(builder({ track: (x) => x })));
@@ -435,6 +423,9 @@ function elementLayer(fx, logic) {
     update(t) {
       const dt = Math.max(0, t - lastT); lastT = t;
       logic.update(t);
+      if (fx.model) {   // ประกายรอบหัวอาวุธหมุน + ออร่ากระพริบ
+        const mo = fx.model.getObjectByName("motes"); if (mo) mo.rotation.x = t * 3;
+      }
       if (hitAt == null && (pend || (dur && t > dur * 0.4))) { hitAt = t; burst(); }
       // ปลายอาวุธเรืองแสง + ประกายตามรอย
       const p = tipPos();
@@ -1288,7 +1279,7 @@ const gBox = (fx, w, h, d) => fx.track(new THREE.BoxGeometry(w, h, d));
 const gCylX = (fx, r, len, seg = 8) => { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2); return fx.track(g); };
 const gConeX = (fx, r, len, seg = 6) => { const g = new THREE.ConeGeometry(r, len, seg); g.rotateZ(-Math.PI / 2); return fx.track(g); };
 const meshAt = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
-function setOpacity(group, o) { group.traverse((m) => { if (m.material) m.material.opacity = o; }); }
+function setOpacity(group, o) { group.traverse((m) => { if (m.material) m.material.opacity = (m.material.userData && m.material.userData.glowBase != null ? m.material.userData.glowBase : 1) * o; }); }
 
 // ---- อาวุธ 3D (ปลายชี้ +x) ----
 function buildArrow(fx) {

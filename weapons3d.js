@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.25.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.26.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -22,7 +22,7 @@ function flat(fx, pts, depth, m, bevel = 0.004) {            // รูปแบ�
   sh.closePath();
   const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 12 });
   geo.translate(0, 0, -depth / 2);
-  return new THREE.Mesh(fx.track(geo), m);
+  const o = new THREE.Mesh(fx.track(geo), m); o.userData.blade = depth; return o;
 }
 const gem = (fx, color, s, x, y = 0, z = 0) => at(fx.track(new THREE.OctahedronGeometry(s)), glow(fx, color), x, y, z);
 const sphere = (fx, r, m, x, y = 0, z = 0) => at(fx.track(new THREE.SphereGeometry(r, 14, 10)), m, x, y, z);
@@ -49,7 +49,7 @@ function straightBlade(fx, g, x0, len, w, { tip = 0.12, steel = 0xdde6f2, fuller
   if (fuller) { const d = metal(fx, 0x8f9aa8); for (const z of [0.0075, -0.0075]) g.add(at(box(fx, len * 0.7, w * 0.28, 0.002), d, x0 + len * 0.38, 0, z)); }
 }
 
-export const WEAPON_MODELS = {
+const RAW = {
   // ---------------- อาวุธพื้นฐาน ----------------
   club(fx) {                                  // กระบอง: ไม้หนาโคนเล็กปลายใหญ่ มีปุ่มไม้ ตอกหมุดเหล็ก
     const g = new THREE.Group();
@@ -309,3 +309,71 @@ function crossbow(fx, len, span, wood, pistol = false, heavy = false) {
   g.add(at(box(fx, 0.01, 0.05, 0.01), steel, sx - 0.02, -0.045));
   return g;
 }
+
+// ---------------- ธาตุ + ตกแต่งแฟนตาซี ----------------
+// [ธาตุ, สี] ของแต่ละอาวุธ (ใช้ทั้งโมเดลและเอฟเฟกต์ตอนโดนใน effects.js)
+export const WEAPON_THEME = {
+  club: ["earth", 0xd08a3a], greatclub: ["earth", 0xc2763a], handaxe: ["fire", 0xff6a2a], javelin: ["storm", 0x8fd8ff],
+  lighthammer: ["storm", 0x9fc8ff], mace: ["holy", 0xffd66a], sickle: ["nature", 0x7ee05a], spear: ["wind", 0xcff6ff],
+  quarterstaff: ["arcane", 0x5fe0ff], dagger: ["shadow", 0xb86bff],
+  battleaxe: ["fire", 0xff5a1a], flail: ["blood", 0xff3a4a], glaive: ["frost", 0x9fe6ff], greataxe: ["blood", 0xff2a2a],
+  greatsword: ["holy", 0xfff0a0], halberd: ["storm", 0x7fb8ff], lance: ["holy", 0xffe08a], longsword: ["frost", 0x8fdcff],
+  maul: ["earth", 0xe09a4a], morningstar: ["fire", 0xff7a3a], pike: ["wind", 0xd8fff4], rapier: ["arcane", 0xff7ad8],
+  scimitar: ["wind", 0x7fffd0], shortsword: ["arcane", 0x6aa8ff], trident: ["water", 0x3fc8ff], warpick: ["shadow", 0x9a6bff],
+  warhammer: ["storm", 0x6fe3ff],
+  dart: ["poison", 0x8cff5a], shortbow: ["nature", 0x8fe06a], longbow: ["wind", 0xe0fff8], lightxbow: ["fire", 0xff8a3a],
+  handxbow: ["shadow", 0xc07aff], heavyxbow: ["storm", 0x8fc8ff],
+  shield: ["holy", 0x8fe8ff], claw: ["blood", 0xff4a5a], bite: ["poison", 0x9aff6a],
+};
+// ตกแต่ง: ใบมีด/ใบขวานมีออร่าสีธาตุรอบขอบ + อักขระเรืองแสงกลางใบ 2 หน้า + เหล็กอมสีธาตุ
+// + อัญมณีสีธาตุที่ท้ายด้าม + ประกายเล็ก ๆ ลอยรอบหัวอาวุธ · userData.aura = วัสดุออร่า (effects ใช้ทำให้กระพริบ)
+function enchant(fx, g, color) {
+  const auraMat = fx.track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  auraMat.userData.glowBase = 0.5;   // setOpacity ใน effects คูณค่านี้แทนการตั้งเป็น 1
+  const runeMat = fx.track(new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity: 0.95 }));
+  const blades = [];
+  g.traverse((o) => { if (o.isMesh && o.userData.blade) blades.push(o); });
+  for (const b of blades) {
+    b.geometry.computeBoundingBox();
+    const bb = b.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+    if (b.material.emissive) { b.material = b.material.clone(); fx.track(b.material); b.material.emissive.set(color); b.material.emissiveIntensity = 0.22; }
+    for (const [s, op] of [[1.18, 1], [1.4, 0.45]]) {           // ออร่า 2 ชั้นรอบขอบใบ
+      const m = new THREE.Mesh(b.geometry, op === 1 ? auraMat : auraMat.clone());
+      if (op !== 1) { fx.track(m.material); m.material.opacity = 0.2; m.material.userData = { glowBase: 0.2 }; }
+      m.scale.set(1 + (s - 1) * 0.5, s, 1.3); m.position.copy(c).multiply(new THREE.Vector3(1 - m.scale.x, 1 - m.scale.y, 0));
+      m.renderOrder = -1; b.add(m);
+    }
+    // อักขระ: ขีดสั้นเรียงตามแกนยาวของใบ
+    const long = sz.x >= sz.y, n = Math.max(3, Math.min(9, Math.round((long ? sz.x : sz.y) / 0.06)));
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n;
+      for (const z of [1, -1]) {
+        const r = new THREE.Mesh(fx.track(new THREE.BoxGeometry(long ? 0.022 : 0.008, long ? 0.008 : 0.022, 0.002)), runeMat);
+        r.position.set(long ? bb.min.x + sz.x * (0.12 + 0.7 * k) : c.x, long ? c.y : bb.min.y + sz.y * (0.12 + 0.7 * k), z * (b.userData.blade / 2 + 0.006));
+        r.rotation.z = (i % 3 - 1) * 0.6; b.add(r);
+      }
+    }
+  }
+  // เหล็ก/ทองเหลืองทุกชิ้นอมสีธาตุนิด ๆ (อาวุธทื่อที่ไม่มีใบก็ดูมีมนตร์)
+  const seen = new Set();
+  g.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.emissive || seen.has(o.material) || o.material.metalness < 0.3) return;
+    seen.add(o.material); o.material.emissive.lerp(new THREE.Color(color), 0.5); o.material.emissiveIntensity = Math.max(o.material.emissiveIntensity, 0.3);
+  });
+  const box = new THREE.Box3().setFromObject(g), len = box.max.x - box.min.x;
+  const gemM = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(Math.max(0.025, len * 0.025))), runeMat);
+  gemM.position.set(box.min.x + 0.01, 0, 0); gemM.scale.set(1.4, 1, 1); g.add(gemM);
+  const halo = new THREE.Mesh(fx.track(new THREE.SphereGeometry(Math.max(0.04, len * 0.04), 10, 8)), auraMat); halo.position.copy(gemM.position); g.add(halo);
+  // ประกายลอยรอบหัวอาวุธ (ส่วน 30% หน้าสุด)
+  const motes = new THREE.Group(); motes.name = "motes";
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(fx.track(new THREE.OctahedronGeometry(0.012)), runeMat);
+    const a = (i / 6) * Math.PI * 2;
+    m.position.set(box.max.x - len * (0.08 + 0.22 * ((i * 0.37) % 1)), Math.cos(a) * (box.max.y - box.min.y) * 0.7, Math.sin(a) * 0.06);
+    motes.add(m);
+  }
+  g.add(motes);
+  g.userData.aura = auraMat;
+  return g;
+}
+export const WEAPON_MODELS = Object.fromEntries(Object.entries(RAW).map(([id, make]) => [id, (fx) => enchant(fx, make(fx), (WEAPON_THEME[id] || [0, 0x9fe8ff])[1])]));
