@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.23.0";
+import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.24.0";
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
@@ -45,18 +45,13 @@ function renderGrid() {
 // แท็บอาวุธ: แถวอาวุธ (ปุ่มเล็ก) → แถวท่าของอาวุธที่เลือก
 function renderWeapons(grid) {
   const w = curWeapon();
+  const cur = w.acts.find((a) => a[1] === settings.spell);
   const head = (t) => { const h = document.createElement("div"); h.className = "grp"; h.textContent = t; grid.appendChild(h); };
-  // ท่าของอาวุธที่เลือก (บนสุด จะได้ไม่ต้องเลื่อนหา)
-  head(`ท่าของ ${w.icon} ${w.name} (${w.en})`);
-  for (const [act, id] of w.acts) {
-    const sp = SPELLS.find((x) => x.id === id); if (!sp) continue;
-    const b = document.createElement("button");
-    b.className = "spell" + (id === settings.spell ? " on" : "");
-    b.dataset.id = id;
-    b.innerHTML = `<span class="name">${act}</span><span class="en">เอฟเฟกต์: ${sp.name}</span>`;
-    b.addEventListener("click", () => { settings.weapon = w.id; selectSpell(id); });
-    grid.appendChild(b);
-  }
+  // แถบบอกว่าตอนนี้ใช้อะไรอยู่ (แตะ = เลือกท่าใหม่)
+  const now = document.createElement("button"); now.type = "button"; now.className = "now";
+  now.innerHTML = `<span class="ico">${w.icon}</span><span><b>${w.name}</b> · ${cur ? cur[0] : "-"}<small>${w.en} · แตะเพื่อเปลี่ยนท่า</small></span>`;
+  now.addEventListener("click", () => openActs(w));
+  grid.appendChild(now);
   for (const [g, label] of WEAPON_GROUPS) {
     head(label);
     const row = document.createElement("div"); row.className = "wrow"; grid.appendChild(row);
@@ -64,14 +59,31 @@ function renderWeapons(grid) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "wpn" + (wp.id === w.id ? " on" : ""); b.title = wp.en;
       b.innerHTML = `<span class="ico" aria-hidden="true">${wp.icon}</span><span>${wp.name}</span>`;
-      b.addEventListener("click", () => {
-        const cur = w.acts.find((a) => a[1] === settings.spell);
-        const keep = cur && wp.acts.find((a) => a[0] === cur[0]);   // เปลี่ยนอาวุธแล้วใช้ท่าเดิมถ้ามี
-        settings.weapon = wp.id; selectSpell((keep || wp.acts[0])[1]); renderGrid();
-      });
+      b.addEventListener("click", () => openActs(wp));
       row.appendChild(b);
     }
   }
+}
+// แตะอาวุธ → แผ่นเลือกท่าของอาวุธนั้น (ท่าเดียว = เลือกให้เลย)
+function pickAct(wp, id) { settings.weapon = wp.id; closeActs(); selectSpell(id); renderGrid(); }
+function closeActs() { const s = $("acts"); if (s) s.remove(); }
+function openActs(wp) {
+  if (wp.acts.length === 1) return pickAct(wp, wp.acts[0][1]);
+  closeActs();
+  const sheet = document.createElement("div"); sheet.id = "acts"; sheet.className = "sheet";
+  sheet.innerHTML = `<div class="card"><div class="ttl"><span class="ico">${wp.icon}</span><b>${wp.name}</b><small>${wp.en} · จะทำอะไร?</small></div><div class="opts"></div><button type="button" class="cancel">ยกเลิก</button></div>`;
+  const opts = sheet.querySelector(".opts");
+  for (const [act, id] of wp.acts) {
+    const sp = SPELLS.find((x) => x.id === id); if (!sp) continue;
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "spell" + (settings.weapon === wp.id && id === settings.spell ? " on" : "");
+    b.innerHTML = `<span class="name">${act}</span><span class="en">${sp.cat === "ranged" ? "ระยะไกล" : "ระยะประชิด"} · ${sp.en}</span>`;
+    b.addEventListener("click", () => pickAct(wp, id));
+    opts.appendChild(b);
+  }
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeActs(); });
+  sheet.querySelector(".cancel").addEventListener("click", closeActs);
+  document.body.appendChild(sheet);
 }
 
 function renderPanel() {
