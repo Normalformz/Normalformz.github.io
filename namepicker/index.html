@@ -2,18 +2,18 @@
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>สุ่มชื่อลุ้นๆ</title>
-<meta name="claude:search" content="โปรแกรมสุ่มชื่อแบบลุ้น หน้าตาเหมือนตู้เสี่ยงโชคงานวัดสีแดงเหลือง พิมพ์รายชื่อหรือนำเข้าไฟล์ Excel กดสุ่ม แล้ววงล้อชื่อจะหมุนช้าลงจนหยุดที่ผู้โชคดี เลือกระดับความลุ้น จำนวนผู้โชคดี และตัดชื่อที่ได้แล้วออกได้ Random name picker, raffle, lucky draw, slot machine.">
+<meta name="claude:search" content="โปรแกรมสุ่มชื่อแบบลุ้น หน้าตาเป็นเวทีงานวัดม่านแดง มีตู้เสี่ยงโชคสีเขียวทองและตั๋วทองประกาศผล มีโหมดเต็มจอ พิมพ์รายชื่อหรือนำเข้าไฟล์ Excel กดสุ่ม แล้ววงล้อชื่อจะหมุนช้าลงจนหยุดที่ผู้โชคดี เลือกระดับความลุ้น จำนวนผู้โชคดี และตัดชื่อที่ได้แล้วออกได้ Random name picker, raffle, lucky draw, slot machine.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Mitr:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#d9232e,#4a0a14);--deep:light-dark(#a81220,#2e050c);--on:#fff6e0;
 --gold:#ffc81e;--ink:#3a0710;--panel:light-dark(#fff6e0,#24070d);--text:light-dark(#3a0710,#ffeccb);
---line:light-dark(#dcb98f,#6b2a34);--teal:light-dark(#00756f,#4fd0c5);--field:light-dark(#fff,#35101a)}
+--line:light-dark(#dcb98f,#6b2a34);--teal:light-dark(#00756f,#4fd0c5);--field:light-dark(#fff,#35101a);--c1:light-dark(#00524f,#032e30);--c2:light-dark(#008c83,#075a58)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;color:var(--on);font:16px/1.55 Mitr,"Noto Sans Thai",Tahoma,sans-serif;overflow-x:clip;
-background:repeating-conic-gradient(from 0deg at 50% 330px,var(--bg) 0 10deg,var(--deep) 10deg 20deg) var(--bg)}
-main{max-width:1160px;margin:auto;padding:24px max(16px,3vw) 40px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+background:repeating-conic-gradient(from 0deg at var(--sx,50%) 400px,var(--bg) 0 10deg,var(--deep) 10deg 20deg) var(--bg)}
+main{max-width:1160px;margin:auto;padding:26px max(16px,3vw) 48px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
 h1{font:400 clamp(34px,6vw,50px)/1.25 Chonburi,Mitr,serif;margin:0 0 12px;text-align:center}
 h2{font-size:20px;font-weight:600;line-height:1.3;margin:0}
@@ -22,34 +22,61 @@ button{min-height:44px;cursor:pointer;border:0;border-radius:10px;padding:8px 14
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 
+/* ม่านและเวที */
+.drape{display:block;width:100%;height:74px;position:relative;filter:drop-shadow(0 8px 0 #0003)}
 /* ตู้ */
-.rig{position:relative;padding-right:46px;transition:transform 1.2s}
-.box{position:relative;background:var(--gold);border-radius:28px;padding:34px;box-shadow:0 10px 0 #b97d00,0 22px 0 #0004}
-.bulb{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff3b8;box-shadow:0 0 0 2px #b97d00}
-.bulb.off{background:#c98a08}
-.win{position:relative;height:clamp(270px,44vw,370px);overflow:hidden;border-radius:12px;background:#fff6e0;color:var(--ink);box-shadow:0 0 0 5px var(--ink)}
-.row{position:absolute;left:0;right:0;top:50%;height:70px;margin-top:-35px;padding:0 34px;display:flex;align-items:center;justify-content:center;font-weight:600;white-space:nowrap;will-change:transform}
+.rig{position:relative;padding:0 44px;transition:transform 1.2s}
+.cab{position:relative;border-radius:34px 34px 20px 20px;padding:0 20px 22px;background:linear-gradient(90deg,var(--c1),var(--c2) 14% 86%,var(--c1));box-shadow:inset 0 0 0 5px var(--gold),inset 0 0 0 8px #8a5600,0 14px 0 #5a0009,0 34px 40px -8px #0008}
+.sign{position:relative;width:max-content;max-width:100%;margin:0 auto 14px;top:-14px;padding:6px 34px 10px;border-radius:18px;background:linear-gradient(#fff0a8,#ffc81e 45%,#e79a00);box-shadow:inset 0 0 0 3px #fff6cf,0 0 0 5px #a81220,0 0 0 8px var(--gold),0 12px 14px #0005}
+.sign h1{margin:0;color:#8e0a18;text-shadow:0 2px 0 #fff3b8}
+.box{position:relative;background:linear-gradient(160deg,#fff0a8,#ffc81e 30%,#dd9100 62%,#ffd54a);border-radius:26px;padding:32px;box-shadow:inset 0 3px 0 #fffbe0,inset 0 -5px 0 #a86600,0 8px 14px #0006}
+.bulb{position:absolute;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#fff2a6 60%);box-shadow:0 0 0 2px #9a5c00,0 0 12px 4px #fff7c4}
+.bulb.off{background:radial-gradient(circle at 40% 35%,#e0a02a,#a86600);box-shadow:0 0 0 2px #9a5c00}
+.win{position:relative;height:clamp(250px,40vw,350px);overflow:hidden;border-radius:14px;background:#fff8e6;color:var(--ink);box-shadow:0 0 0 5px #4a0710,0 0 0 8px #fff0a8}
+.row{position:absolute;left:0;right:0;top:50%;height:80px;margin-top:-40px;padding:0 34px;display:flex;align-items:center;justify-content:center;font-weight:600;white-space:nowrap;will-change:transform}
 .row span{overflow:hidden;text-overflow:ellipsis;line-height:1.7}
-.shade{position:absolute;inset:0;background:linear-gradient(#3a0710d9,#3a071000 36% 64%,#3a0710d9);pointer-events:none}
-.mark{position:absolute;left:0;right:0;top:50%;height:76px;margin-top:-38px;border-block:4px solid #d9232e;pointer-events:none}
-.mark::before,.mark::after{content:"";position:absolute;top:50%;margin-top:-15px;border:15px solid #0000}
-.mark::before{left:0;border-left:22px solid #d9232e}.mark::after{right:0;border-right:22px solid #d9232e}
+.shade{position:absolute;inset:0;background:linear-gradient(#2a040b,#2a040bb0 14%,#2a040b00 37% 63%,#2a040bb0 86%,#2a040b);box-shadow:inset 0 0 30px #2a040b80;pointer-events:none}
+.shade::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,#fff0 20%,#ffffff14 30% 36%,#fff0 37% 42%,#ffffff10 43% 46%,#fff0 47%)}
+.mark{position:absolute;left:0;right:0;top:50%;height:76px;transform:translateY(-50%);border-block:4px solid #d9232e;pointer-events:none}
+.mark::before,.mark::after{content:"";position:absolute;top:50%;margin-top:-16px;border:16px solid #0000}
+.mark::before{left:0;border-left:24px solid #d9232e}.mark::after{right:0;border-right:24px solid #d9232e}
 .won .win{background:#ffe27a}.won .mark{border-color:#00756f}
 .won .mark::before{border-left-color:#00756f}.won .mark::after{border-right-color:#00756f}
-.lever{position:absolute;right:0;top:50%;width:46px;height:200px;margin-top:-150px;padding:0;background:none;transform-origin:50% 100%;transition:transform .3s}
-.lever::before{content:"";position:absolute;left:18px;top:30px;bottom:0;width:11px;background:linear-gradient(90deg,#f3f3f3,#8a8a90);border-radius:4px}
-.lever::after{content:"";position:absolute;left:4px;top:0;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7ff0e4,#00756f 65%)}
+.lever{position:absolute;right:0;top:120px;width:46px;height:200px;padding:0;background:none;transform-origin:50% 100%;transition:transform .3s}
+.lever::before{content:"";position:absolute;left:17px;top:30px;bottom:0;width:13px;background:linear-gradient(90deg,#8a8a90,#fff 40%,#77777d);border-radius:4px}
+.lever::after{content:"";position:absolute;left:1px;top:0;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 6%,#ff8b8b 14%,#d9232e 48%,#7d0712);box-shadow:0 4px 6px #0005}
 .lever:disabled{opacity:1}.lever.down{transform:scaleY(-.55)}
-#say{min-height:62px;margin:28px 46px 10px 0;text-align:center;font-size:clamp(20px,3vw,26px);font-weight:500;line-height:1.35;overflow-wrap:anywhere;display:grid;place-items:center}
-.go{display:block;width:calc(100% - 46px);min-height:68px;background:var(--on);color:#a81220;font-size:26px;font-weight:600;border-radius:16px;box-shadow:0 6px 0 var(--ink)}
-.go:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+.hub{position:absolute;right:8px;top:304px;width:30px;height:46px;border-radius:0 12px 12px 0;background:linear-gradient(#ffe27a,#c98000);box-shadow:0 4px 0 #0004}
+#say{min-height:58px;margin:18px 0 14px;padding:8px 16px;text-align:center;font-size:clamp(18px,2.6vw,24px);font-weight:500;line-height:1.35;overflow-wrap:anywhere;display:grid;place-items:center;border-radius:12px;background:#2a040b;color:#ffe27a;box-shadow:inset 0 3px 8px #000a,0 0 0 3px var(--gold)}
+.go{display:block;width:100%;min-height:72px;background:linear-gradient(#ff5a5f,#d9232e 55%,#b81420);color:#fff;font-size:28px;font-weight:600;border-radius:18px;box-shadow:inset 0 3px 0 #ffb0a8,0 0 0 4px var(--gold),0 11px 0 #6d0510;text-shadow:0 2px 0 #7d0712}
+.go:active{transform:translateY(6px);box-shadow:inset 0 3px 0 #ffb0a8,0 0 0 4px var(--gold),0 4px 0 #6d0510}
+.go:disabled{opacity:1;filter:saturate(.45)}
+.full{display:block;margin:34px auto 0;background:#fff6e0;color:#8e0a18;font-weight:500;padding:8px 22px}
 body::before{content:"";position:fixed;inset:0;background:#1c0207;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:1}
-.tense::before{opacity:.72}.tense .rig{transform:scale(1.03)}
+.tense::before{opacity:.75}.tense .rig{transform:scale(1.03)}
 .stage{position:relative;z-index:2}
-#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+/* โหมดเต็มจอ */
+.show .panel{display:none}.show main{grid-template-columns:minmax(0,1fr);max-width:1080px;padding-top:14px}
+.show .win{height:clamp(230px,calc(100vh - 552px),560px)}.show .full{margin-top:28px}
+/* ตั๋วทอง */
+#prize{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;overflow:hidden auto;background:#1c0207cc}
+#prize::before{content:"";position:absolute;left:50%;top:50%;width:1500px;height:1500px;margin:-750px;background:repeating-conic-gradient(#ffc81e40 0 9deg,#ffc81e00 9deg 22deg);-webkit-mask:radial-gradient(#000 10%,#0000 66%);mask:radial-gradient(#000 10%,#0000 66%);animation:turn 40s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+@keyframes pop{0%{transform:scale(.3) rotate(-9deg)}65%{transform:scale(1.05) rotate(1deg)}}
+.tick{position:relative;width:min(760px,100%);padding:clamp(28px,5vw,48px) clamp(40px,8vw,84px);text-align:center;color:#5d0812;animation:pop .55s ease-out;
+background:linear-gradient(135deg,#fff3b8,#ffd23c 38%,#f2a900 70%,#ffe58a);
+-webkit-mask:radial-gradient(circle at 0 50%,#0000 11px,#000 12px) 0 0/51% 34px repeat-y,radial-gradient(circle at 100% 50%,#0000 11px,#000 12px) 100% 0/51% 34px repeat-y;
+mask:radial-gradient(circle at 0 50%,#0000 11px,#000 12px) 0 0/51% 34px repeat-y,radial-gradient(circle at 100% 50%,#0000 11px,#000 12px) 100% 0/51% 34px repeat-y}
+.tick::before{content:"";position:absolute;inset:14px 26px;border:3px solid #a81220;border-radius:14px;pointer-events:none}
+.tick p{margin:0;font-size:20px;font-weight:500}
+.tick h2{font:400 clamp(32px,6.4vw,62px)/1.4 Chonburi,Mitr,serif;color:#a81220;margin:6px 0 10px;overflow-wrap:anywhere;text-wrap:balance}
+.tick h2 span{display:inline-block;max-width:100%}
+.tick h2.many{font-size:clamp(20px,3.2vw,30px);line-height:1.55;max-height:46vh;overflow:auto;text-wrap:wrap}.many div{padding:2px 0}
+.tick .btns{justify-content:center;position:relative}.tick .btns button{border:0;background:#fff6e0;color:#5d0812;padding:10px 24px;font-weight:500}.tick .btns #again{background:#a81220;color:#fff}
 
 /* แผงรายชื่อ */
-.panel{background:var(--panel);color:var(--text);border-radius:20px;padding:20px;display:grid;gap:16px}
+.panel{position:relative;box-shadow:0 0 0 4px var(--gold),0 14px 0 #0003;background:var(--panel);color:var(--text);border-radius:20px;padding:20px;display:grid;gap:16px}
 .head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 .head b{color:var(--teal);font-weight:600}
 textarea{width:100%;height:230px;resize:vertical;background:var(--field);border:2px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.7}
@@ -67,16 +94,18 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-weight:500}
 .opt input[type=number]{width:84px;min-height:44px;text-align:center;background:var(--field);border:2px solid var(--line);border-radius:10px}
 ol{list-style:none;margin:0;padding:0}li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:2px solid var(--line)}
 li i{font-style:normal;font-weight:600;font-size:22px;color:var(--teal);min-width:1.4em}li span{flex:1;overflow-wrap:anywhere}
-@media(max-width:520px){.box{padding:26px 24px}.rig{padding-right:36px}.lever{right:-8px}#say{margin-right:36px}.go{width:calc(100% - 36px)}.row{padding:0 26px}}
-@media(prefers-reduced-motion:reduce){*,::before{transition:none!important}}
+@media(max-width:520px){main{padding-inline:12px}.rig{padding:0 30px 0 0}.cab{padding:0 12px 18px}.box{padding:25px}.lever{right:-10px}.hub{right:2px;width:22px}.row{padding:0 26px}.sign{padding-inline:22px}.drape{height:54px}}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important;animation:none!important}}
 </style></head><body>
+<svg class="drape" id="drape" aria-hidden="true"></svg>
 <main>
 <section class="stage">
-  <h1>สุ่มชื่อลุ้นๆ</h1>
-  <div class="rig" id="rig"><div class="box" id="box"><div class="win" id="win" aria-hidden="true"><div id="rows"></div><div class="shade"></div><div class="mark"></div></div></div>
-  <button class="lever" id="lever" tabindex="-1" aria-hidden="true"></button></div>
+  <div class="rig" id="rig"><i class="hub"></i><div class="cab"><div class="sign"><h1>สุ่มชื่อลุ้นๆ</h1></div>
+  <div class="box" id="box"><div class="win" id="win" aria-hidden="true"><div id="rows"></div><div class="shade"></div><div class="mark" id="mark"></div></div></div>
   <div id="say" role="status"></div>
-  <button class="go" id="go">สุ่มเลย</button>
+  <button class="go" id="go">สุ่มเลย</button></div>
+  <button class="lever" id="lever" tabindex="-1" aria-hidden="true"></button></div>
+  <button class="full" id="full">โหมดเต็มจอ</button>
 </section>
 <section class="panel">
   <div class="head"><h2><label for="names">รายชื่อ</label></h2><b id="count"></b></div>
@@ -97,6 +126,7 @@ li i{font-style:normal;font-weight:600;font-size:22px;color:var(--teal);min-widt
   <ol id="log"></ol>
 </section>
 </main>
+<div id="prize" role="dialog" aria-modal="true" aria-labelledby="pn" hidden><div class="tick"><p id="pt"></p><h2 id="pn"></h2><div class="btns" id="pb"><button id="again">สุ่มต่อ</button><button id="shut">ปิด</button></div></div></div>
 <canvas id="conf"></canvas>
 <script>
 {
@@ -124,7 +154,7 @@ const fanfare=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i==3?.8:.16,'triangl
 
 /* วงล้อ */
 const rows=Array.from({length:9},()=>{const d=document.createElement('div');d.className='row';d.append(document.createElement('span'));$('rows').append(d);return d});
-const size=s=>{const n=Math.max(1,s.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g,'').length);return Math.max(16,Math.min(46,($('win').clientWidth-76)/n*1.45))};
+const size=s=>{const n=Math.max(1,s.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g,'').length);return Math.max(16,Math.min($('win').clientHeight*.128,($('win').clientWidth-76)/n*1.45))};
 function draw(){
   const R=$('win').clientHeight/2,c=Math.round(pos);
   rows.forEach((d,k)=>{const i=c-4+(((k-c)%9)+9)%9,a=(i-pos)*.44,n=seq[i]??'';
@@ -133,6 +163,25 @@ function draw(){
     d.style.transform=`translateY(${R*Math.sin(a)}px) scale(${.55+.45*Math.cos(a)},${Math.cos(a)})`});
 }
 function idle(){const L=list();seq=Array.from({length:9},(_,i)=>L.length?L[i%L.length]:'');pos=4;$('rig').classList.remove('won');draw()}
+
+/* ม่าน */
+function drape(){const w=innerWidth,h=$('drape').clientHeight,n=Math.max(4,Math.round(w/150)),u=w/n;let o='<defs><linearGradient id="vg"><stop offset="0" stop-color="#6d0510"/><stop offset=".3" stop-color="#d9232e"/><stop offset=".5" stop-color="#ff5a5f"/><stop offset=".7" stop-color="#d9232e"/><stop offset="1" stop-color="#6d0510"/></linearGradient></defs>';
+  for(let i=0;i<n;i++){const x=i*u,c=`M${x} 0V${h*.42}Q${x+u/2} ${h*1.36} ${x+u} ${h*.42}V0Z`;
+    o+=`<path d="${c}" fill="url(#vg)"/><path d="M${x} ${h*.42}Q${x+u/2} ${h*1.36} ${x+u} ${h*.42}" fill="none" stroke="#ffc81e" stroke-width="6"/><path d="M${x+u*.2} 0Q${x+u*.24} ${h*.4} ${x+u*.38} ${h*.72}M${x+u*.8} 0Q${x+u*.76} ${h*.4} ${x+u*.62} ${h*.72}" fill="none" stroke="#7d0712" stroke-width="3" opacity=".55"/>`}
+  for(let i=0;i<=n;i++)o+=`<path d="M${i*u-7} ${h*.5}h14l4 ${h*.34}h-22z" fill="#e79a00"/><circle cx="${i*u}" cy="${h*.44}" r="9" fill="#ffe27a"/>`;
+  $('drape').innerHTML=o+`<rect width="${w}" height="9" fill="#ffc81e"/>`;
+  const b=$('rig').getBoundingClientRect();document.body.style.setProperty('--sx',b.left+b.width/2+'px')}
+
+/* ตั๋วทอง */
+let back=null;
+function prize(names,first,wait){$('pt').textContent=names.length>1?`ผู้โชคดี ${names.length} คน`:`ผู้โชคดีคนที่ ${first}`;
+  $('pn').className=names.length>1?'many':'';$('pn').replaceChildren(...(names.length>1?names.map((n,i)=>Object.assign(document.createElement('div'),{textContent:`${first+i}. ${n}`})):names[0].split(' ').flatMap((w,i)=>[i?' ':'',Object.assign(document.createElement('span'),{textContent:w})])));
+  $('pb').hidden=wait;$('again').hidden=!list().length;$('prize').hidden=true;void $('prize').offsetWidth;$('prize').hidden=false;
+  if(!wait)($('again').hidden?$('shut'):$('again')).focus({preventScroll:true})}
+const shut=()=>{$('prize').hidden=true;$('go').focus({preventScroll:true})};
+function show(on){document.body.classList.toggle('show',on);$('full').textContent=on?'ออกจากโหมดเต็มจอ':'โหมดเต็มจอ';
+  try{if(on)document.documentElement.requestFullscreen?.()?.catch?.(()=>{});else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch{}
+  scrollTo(0,0);drape()}
 
 /* หลอดไฟรอบตู้ */
 let bulbs=[];
@@ -176,7 +225,8 @@ async function play(){
   if(busy){skip=true;return}
   if(!list().length)return;
   busy=true;skip=false;wake();ui();
-  const n=S.cut?Math.min(S.num,list().length):S.num;
+  const n=S.cut?Math.min(S.num,list().length):S.num,first=S.log.length+1,got=[];
+  $('prize').hidden=true;
   try{for(let r=0;r<n;r++){
     const L=list(),w=rnd(L.length),name=L[w];
     await spin(L,w);
@@ -184,10 +234,11 @@ async function play(){
     $('say').textContent=`ผู้โชคดีคือ ${name}`;fanfare();party();
     S.log.push({n:name,cut:S.cut});
     if(S.cut){L.splice(w,1);S.text=L.join('\n')}
-    save();ui();
-    if(r<n-1)await wait(2200);
+    got.push(name);save();ui();await wait(650);
+    if(r<n-1){prize([name],first+r,true);await wait(2400);$('prize').hidden=true}
     if(r<n-1&&skip)await new Promise(r=>setTimeout(r,250));
   }}finally{busy=false;skip=false;document.body.classList.remove('tense');ui()}
+  if(got.length){prize(got,first,false);if(got.length>1)party()}
 }
 
 /* กระดาษสี */
@@ -278,6 +329,13 @@ function start(d){
   if(!Array.isArray(S.log))S.log=[];if(!LV[S.lv])S.lv=1;
   $('go').onclick=play;$('lever').onclick=play;
   $('names').oninput=e=>{S.text=e.target.value;lastClear=null;fresh()};
+  $('shut').onclick=shut;$('again').onclick=()=>{shut();play()};
+  $('prize').onclick=e=>{if(e.target!==$('prize'))return;busy?skip=true:shut()};
+  $('full').onclick=()=>show(!document.body.classList.contains('show'));
+  addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('show'))show(false)});
+  addEventListener('keydown',e=>{if($('prize').hidden){if(e.key==='Escape'&&document.body.classList.contains('show'))show(false);return}
+    if(busy)return;if(e.key==='Escape')shut();
+    if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('again')||$('again').hidden?$('shut'):$('again')).focus()}});
   $('pick').onclick=()=>$('file').click();$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
   $('sheet').onchange=e=>useSheet(+e.target.value);
   const pn=document.querySelector('.panel');addEventListener('dragover',e=>{e.preventDefault();pn.classList.add('over')});
@@ -291,7 +349,7 @@ function start(d){
   $('reset').onclick=()=>{const a=S.log.filter(x=>x.cut).map(x=>x.n);S.log=[];giveBack(a)};
   $('copy').onclick=async()=>{const t=S.log.map((x,i)=>`${i+1}. ${x.n}`).join('\n');let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}
     $('copy').textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>$('copy').textContent='คัดลอก',1500)};
-  const ro=new ResizeObserver(()=>{lamps();draw()});ro.observe($('box'));
+  const ro=new ResizeObserver(()=>{$('mark').style.height=$('win').clientHeight*.215+'px';lamps();draw();drape()});ro.observe($('box'));ro.observe(document.body);
   idle();lamps();ui();
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
