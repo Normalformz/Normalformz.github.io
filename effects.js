@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.1";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.27.2";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2488,7 +2488,7 @@ function bowShot(fx) {
   const motes = fx.particles(220);
   const charge = fx.add(plane(T.glow, C(th[1]), 0.01, 0));
   const ringC = fx.add(plane(T.ring, C(th[1]), 0.01, 0)); ringC.rotation.y = Math.PI / 2;
-  let released = false;
+  let released = false, headX = 0.7; const AV = new THREE.Vector3();
   return {
     duration: DRAW + proj.duration,
     update(t) {
@@ -2516,15 +2516,15 @@ function bowShot(fx) {
           if (sp) { sp.setX(1, sx0); sp.needsUpdate = true; }
           arrowModel.visible = true; fx.model = arrowModel; fx.tipX = tipX;
           charge.material.opacity = 0; ringC.material.opacity = 0;
-          fx.flash(0.25, 0.2);
         }
         const r = t - DRAW;
         holder.position.x = 0.12 - 0.06 * Math.exp(-r * 10) * Math.cos(r * 40);   // ดีดสะท้อนหลังปล่อย
         if (sp) { sp.setX(1, sx0 + 0.03 * Math.exp(-r * 12) * Math.sin(r * 70)); sp.needsUpdate = true; }   // สายสั่น
         proj.update(r);
-        const f = Math.max(0, 1 - r / 0.45), len = Math.max(0.3, Math.max(L, 0.7) - 0.7);
-        streak.scale.set(len / 2 * Math.min(1, r / 0.08), 0.05 * f + 0.005, 1); streak.material.opacity = 0.75 * f;
-        streak2.scale.set(len / 2 * Math.min(1, r / 0.08), 0.015 * f + 0.002, 1); streak2.material.opacity = 0.9 * f;
+        // ทางแสงวิ่งตามหลังลูกธนู (จากคันธนูถึงตำแหน่งลูกตอนนี้) แล้วค่อย ๆ จาง · ไม่วิ่งนำหน้าลูก
+        if (arrowModel.parent) { AV.set(0, 0, 0); arrowModel.localToWorld(AV); fx.root.worldToLocal(AV); headX = Math.max(headX, AV.x); }
+        const f = Math.max(0, 1 - r / 0.6), x0 = 0.7, len = Math.max(0.01, headX - x0);
+        for (const [m, w, op] of [[streak, 0.05, 0.7], [streak2, 0.015, 0.9]]) { m.position.set(x0 + len / 2, 0, 0.42); m.scale.set(len / 2, w * f + 0.002, 1); m.material.opacity = op * f; }
         sig.forEach((m, i) => { const q = Math.min(1, r / 0.5); m.scale.setScalar((0.24 + 0.35 * q) * (i ? 0.7 : 1)); m.material.opacity = 0.85 * (1 - q); m.rotation.z = (i ? -1 : 1) * (DRAW + r) * 3; });
         waves.forEach((m, i) => { const q = Math.min(1, Math.max(0, (r - i * 0.06) / 0.5)); m.position.x = 0.3 + q * (0.4 + i * 0.25); m.scale.setScalar(0.08 + 0.35 * q); m.material.opacity = q > 0 ? 0.8 * (1 - q) : 0; });
         { const q = Math.min(1, r / 0.6); gring.scale.setScalar(0.4 + 0.9 * q); gring.material.opacity = 0.5 * (1 - q); }
