@@ -7,15 +7,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="./ui.css" />
+  <style>
+    .spells .grp { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin: 2px 0 -2px; }
+    .spells .wrow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .wpn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font: inherit; font-size: 11.5px; color: var(--text);
+      background: var(--card, #1d1a29); border: 1px solid var(--line, #3a3550); border-radius: 10px; cursor: pointer; }
+    .wpn .ico { font-size: 18px; line-height: 1.1; }
+    .wpn.on { border-color: var(--accent); background: #2c2440; box-shadow: 0 0 0 1px var(--accent) inset; }
+  </style>
   <script type="importmap">
     { "imports": { "@owlbear-rodeo/sdk": "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk/+esm" } }
   </script>
-  <script type="module" src="./popover.js?v=2.22.0"></script>
+  <script type="module" src="./popover.js?v=2.23.0"></script>
 </head>
 <body>
   <header>
     <h1>Attack FX</h1>
-    <p class="sub">เลือกการโจมตี แล้วลากจากผู้โจมตีไปหาเป้าบนแผนที่</p>
+    <p class="sub">เลือกอาวุธ → เลือกท่า แล้วลากจากผู้โจมตีไปหาเป้าบนแผนที่</p>
   </header>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <div id="grid" class="spells"></div>

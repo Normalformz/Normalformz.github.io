@@ -41,24 +41,71 @@ export const CATEGORIES = [
   { id: "spell", name: "เวท Invoker" },
 ];
 
+// แท็บอาวุธ (popover): เลือกอาวุธ → เลือกท่า · ท่าแต่ละท่าคือการโจมตีเดิมใน ATTACKS (ผูกด้วย weapon/act)
+export const WEAPONS = [
+  // อาวุธพื้นฐานระยะประชิด (Simple melee)
+  { id: "club", g: "simple", name: "กระบอง", en: "Club", icon: "🏏", acts: [["ทุบ", "bludgeon"]] },
+  { id: "dagger", g: "simple", name: "กริช", en: "Dagger", icon: "🔪", acts: [["แทง", "stab_knife"], ["ขว้าง", "knife"]] },
+  { id: "greatclub", g: "simple", name: "กระบองใหญ่", en: "Greatclub", icon: "🪵", acts: [["ทุบ", "bludgeon"]] },
+  { id: "handaxe", g: "simple", name: "ขวานมือ", en: "Handaxe", icon: "🪓", acts: [["สับ", "axechop"], ["ขว้าง", "axe"]] },
+  { id: "javelin", g: "simple", name: "หอกซัด", en: "Javelin", icon: "🔱", acts: [["ขว้าง", "spear"], ["แทง", "stab_spear"]] },
+  { id: "lighthammer", g: "simple", name: "ค้อนเล็ก", en: "Light Hammer", icon: "🔨", acts: [["ทุบ", "bludgeon"]] },
+  { id: "mace", g: "simple", name: "ตะบอง", en: "Mace", icon: "⚙️", acts: [["ฟาด", "morningstar"]] },
+  { id: "quarterstaff", g: "simple", name: "กระบองยาว", en: "Quarterstaff", icon: "🥢", acts: [["ควงฟาด", "quarterstaff"]] },
+  { id: "sickle", g: "simple", name: "เคียว", en: "Sickle", icon: "🌙", acts: [["ฟัน", "slash"]] },
+  { id: "spear", g: "simple", name: "หอก", en: "Spear", icon: "🔱", acts: [["แทง", "stab_spear"], ["ขว้าง", "spear"]] },
+  // อาวุธสงครามระยะประชิด (Martial melee)
+  { id: "battleaxe", g: "martial", name: "ขวานศึก", en: "Battleaxe", icon: "🪓", acts: [["สับ", "axechop"]] },
+  { id: "flail", g: "martial", name: "ตะบองโซ่", en: "Flail", icon: "⛓️", acts: [["ฟาด", "morningstar"]] },
+  { id: "glaive", g: "martial", name: "ง้าว", en: "Glaive", icon: "🗡️", acts: [["ฟัน", "slash"], ["แทง", "stab_spear"]] },
+  { id: "greataxe", g: "martial", name: "ขวานใหญ่", en: "Greataxe", icon: "🪓", acts: [["สับ", "axechop"]] },
+  { id: "greatsword", g: "martial", name: "ดาบใหญ่", en: "Greatsword", icon: "⚔️", acts: [["ฟัน", "slash"], ["แทง", "stab_sword"]] },
+  { id: "halberd", g: "martial", name: "ง้าวขวาน", en: "Halberd", icon: "🪓", acts: [["สับ", "axechop"], ["แทง", "stab_spear"]] },
+  { id: "lance", g: "martial", name: "ทวนทหารม้า", en: "Lance", icon: "🔱", acts: [["แทง", "stab_spear"]] },
+  { id: "longsword", g: "martial", name: "ดาบยาว", en: "Longsword", icon: "🗡️", acts: [["ฟัน", "slash"], ["แทง", "stab_sword"], ["ขว้าง", "throwsword"]] },
+  { id: "maul", g: "martial", name: "ค้อนใหญ่", en: "Maul", icon: "🔨", acts: [["ทุบ", "bludgeon"]] },
+  { id: "morningstar", g: "martial", name: "ตะบองหนาม", en: "Morningstar", icon: "⚙️", acts: [["ฟาด", "morningstar"]] },
+  { id: "pike", g: "martial", name: "ทวน", en: "Pike", icon: "🔱", acts: [["แทง", "stab_spear"]] },
+  { id: "rapier", g: "martial", name: "ดาบเรเพียร์", en: "Rapier", icon: "🤺", acts: [["แทง", "stab_sword"]] },
+  { id: "scimitar", g: "martial", name: "ดาบโค้ง", en: "Scimitar", icon: "🗡️", acts: [["ฟัน", "slash"]] },
+  { id: "shortsword", g: "martial", name: "ดาบสั้น", en: "Shortsword", icon: "🗡️", acts: [["แทง", "stab_sword"], ["ฟัน", "slash"]] },
+  { id: "trident", g: "martial", name: "สามง่าม", en: "Trident", icon: "🔱", acts: [["แทง", "stab_spear"], ["ขว้าง", "spear"]] },
+  { id: "warpick", g: "martial", name: "ค้อนจอบ", en: "War Pick", icon: "⛏️", acts: [["ทุบ", "bludgeon"]] },
+  { id: "warhammer", g: "martial", name: "ค้อนศึก", en: "Warhammer", icon: "🔨", acts: [["ทุบ", "bludgeon"]] },
+  // ระยะไกล (Ranged)
+  { id: "dart", g: "ranged", name: "ลูกดอก", en: "Dart", icon: "🎯", acts: [["ขว้าง", "knife"]] },
+  { id: "shortbow", g: "ranged", name: "ธนูสั้น", en: "Shortbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  { id: "longbow", g: "ranged", name: "ธนูยาว", en: "Longbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  { id: "lightxbow", g: "ranged", name: "หน้าไม้เบา", en: "Light Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  { id: "handxbow", g: "ranged", name: "หน้าไม้มือ", en: "Hand Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  { id: "heavyxbow", g: "ranged", name: "หน้าไม้หนัก", en: "Heavy Crossbow", icon: "🏹", acts: [["ยิง", "arrow"]] },
+  // อื่น ๆ (โล่ / อาวุธธรรมชาติ)
+  { id: "shield", g: "other", name: "โล่", en: "Shield", icon: "🛡️", acts: [["กระแทก", "shieldbash"]] },
+  { id: "claw", g: "other", name: "กรงเล็บ", en: "Claw", icon: "🐾", acts: [["ข่วน", "claw"]] },
+  { id: "bite", g: "other", name: "เขี้ยว", en: "Bite", icon: "🦷", acts: [["กัด", "bite"]] },
+];
+export const WEAPON_GROUPS = [["simple", "พื้นฐาน (ประชิด)"], ["martial", "สงคราม (ประชิด)"], ["ranged", "ระยะไกล"], ["other", "โล่ / ธรรมชาติ"]];
+export const MENU_TABS = [{ id: "weapon", name: "อาวุธ" }, { id: "heal", name: "ฟื้นฟู" }, { id: "spell", name: "เวท Invoker" }];
+export const tabOf = (sp) => (sp.cat === "melee" || sp.cat === "ranged" ? "weapon" : sp.cat);
+
 // การโจมตี: ลากจากผู้โจมตีไปเป้า (แตะเฉยๆ = เกิดที่จุดที่แตะ) · ขนาดอิงช่อง grid × ตัวคูณ
 const ATTACKS = [
-  { id: "slash",      name: "ฟันดาบ",      en: "Slash",       cat: "melee",  icon: "🗡️" },
-  { id: "stab_spear", name: "แทงหอก",      en: "Spear thrust", cat: "melee", icon: "🔱" },
-  { id: "stab_sword", name: "แทงดาบ",      en: "Sword thrust", cat: "melee", icon: "🤺" },
-  { id: "stab_knife", name: "แทงมีด",      en: "Dagger stab",  cat: "melee", icon: "🔪" },
-  { id: "bludgeon",   name: "ทุบ / ค้อน",   en: "Bludgeon",    cat: "melee",  icon: "🔨" },
-  { id: "axechop",    name: "สับขวาน",     en: "Axe chop",    cat: "melee",  icon: "🪓" },
-  { id: "morningstar", name: "ตะบองหนาม",  en: "Morningstar", cat: "melee", icon: "⚙️" },
-  { id: "quarterstaff", name: "กระบองยาว",  en: "Quarterstaff", cat: "melee", icon: "🥢" },
-  { id: "shieldbash", name: "กระแทกโล่",   en: "Shield bash", cat: "melee",  icon: "🛡️" },
-  { id: "claw",       name: "กรงเล็บ",      en: "Claw",        cat: "melee",  icon: "🐾" },
-  { id: "bite",       name: "กัด",          en: "Bite",        cat: "melee",  icon: "🦷" },
-  { id: "arrow",      name: "ยิงธนู",       en: "Arrow",       cat: "ranged", icon: "🏹" },
-  { id: "knife",      name: "ขว้างมีด",     en: "Throw knife", cat: "ranged", icon: "🔪" },
-  { id: "axe",        name: "ปาขวาน",      en: "Throw axe",   cat: "ranged", icon: "🪓" },
-  { id: "throwsword", name: "ปาดาบ",       en: "Throw sword", cat: "ranged", icon: "⚔️" },
-  { id: "spear",      name: "ปาหอก",       en: "Throw spear", cat: "ranged", icon: "🔱" },
+  { id: "slash",      name: "ฟันดาบ",      en: "Slash",       cat: "melee",  icon: "🗡️", weapon: "sword", act: "ฟัน" },
+  { id: "stab_spear", name: "แทงหอก",      en: "Spear thrust", cat: "melee", icon: "🔱", weapon: "spear", act: "แทง" },
+  { id: "stab_sword", name: "แทงดาบ",      en: "Sword thrust", cat: "melee", icon: "🤺", weapon: "sword", act: "แทง" },
+  { id: "stab_knife", name: "แทงมีด",      en: "Dagger stab",  cat: "melee", icon: "🔪", weapon: "knife", act: "แทง" },
+  { id: "bludgeon",   name: "ทุบ / ค้อน",   en: "Bludgeon",    cat: "melee",  icon: "🔨", weapon: "hammer", act: "ทุบ" },
+  { id: "axechop",    name: "สับขวาน",     en: "Axe chop",    cat: "melee",  icon: "🪓", weapon: "axe", act: "สับ" },
+  { id: "morningstar", name: "ตะบองหนาม",  en: "Morningstar", cat: "melee", icon: "⚙️", weapon: "mstar", act: "ฟาด" },
+  { id: "quarterstaff", name: "กระบองยาว",  en: "Quarterstaff", cat: "melee", icon: "🥢", weapon: "staff", act: "ควงฟาด" },
+  { id: "shieldbash", name: "กระแทกโล่",   en: "Shield bash", cat: "melee",  icon: "🛡️", weapon: "shield", act: "กระแทก" },
+  { id: "claw",       name: "กรงเล็บ",      en: "Claw",        cat: "melee",  icon: "🐾", weapon: "claw", act: "ข่วน" },
+  { id: "bite",       name: "กัด",          en: "Bite",        cat: "melee",  icon: "🦷", weapon: "bite", act: "กัด" },
+  { id: "arrow",      name: "ยิงธนู",       en: "Arrow",       cat: "ranged", icon: "🏹", weapon: "bow", act: "ยิง" },
+  { id: "knife",      name: "ขว้างมีด",     en: "Throw knife", cat: "ranged", icon: "🔪", weapon: "knife", act: "ขว้าง" },
+  { id: "axe",        name: "ปาขวาน",      en: "Throw axe",   cat: "ranged", icon: "🪓", weapon: "axe", act: "ขว้าง" },
+  { id: "throwsword", name: "ปาดาบ",       en: "Throw sword", cat: "ranged", icon: "⚔️", weapon: "sword", act: "ขว้าง" },
+  { id: "spear",      name: "ปาหอก",       en: "Throw spear", cat: "ranged", icon: "🔱", weapon: "spear", act: "ขว้าง" },
   { id: "heal",       name: "รักษาบาดแผล",  en: "Cure wounds",  cat: "heal", icon: "💚", hint: "แตะที่เป้า หรือลากจากผู้ร่ายไปเป้า (มีลูกแสงไหลไปก่อน)" },
   { id: "massheal",   name: "รักษาหมู่",     en: "Mass heal",    cat: "heal", icon: "🌿", hint: "วงเวทรัศมี 3 ช่องรอบจุดที่แตะ/ปล่อย" },
   { id: "revive",     name: "ฟื้นคืนชีพ",    en: "Revivify",     cat: "heal", icon: "👼", hint: "ประตูสวรรค์เปิด วิญญาณกลับเข้าร่าง หัวใจเต้น แล้วคืนชีพพร้อมปีกแสงยักษ์" },
@@ -90,6 +137,7 @@ export function loadSettings() {
   try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { s = {}; }
   return {
     spell: s.spell || "slash",
+    weapon: typeof s.weapon === "string" ? s.weapon : "longsword",
     mult: typeof s.mult === "number" ? s.mult : 1,
     angle: typeof s.angle === "number" ? s.angle : 0,
     radius: s.radius && typeof s.radius === "object" ? s.radius : {},

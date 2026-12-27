@@ -1,14 +1,19 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELLS, CATEGORIES, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.22.0";
+import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.23.0";
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
-let tab = (SPELLS.find((x) => x.id === settings.spell) || SPELLS[0]).cat;
+let tab = tabOf(SPELLS.find((x) => x.id === settings.spell) || SPELLS[0]);
+const curWeapon = () => {   // อาวุธที่เลือกไว้ (ต้องมีท่าที่ตรงกับการโจมตีที่เลือกอยู่) · ไม่งั้นหาอาวุธแรกที่มีท่านั้น
+  const w = WEAPONS.find((x) => x.id === settings.weapon);
+  if (w && w.acts.some((a) => a[1] === settings.spell)) return w;
+  return WEAPONS.find((x) => x.acts.some((a) => a[1] === settings.spell)) || w || WEAPONS[0];
+};
 
 function renderTabs() {
   const nav = $("tabs");
   nav.innerHTML = "";
-  for (const c of CATEGORIES) {
+  for (const c of MENU_TABS) {
     const b = document.createElement("button");
     b.className = "tab" + (c.id === tab ? " on" : "");
     b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(c.id === tab));
@@ -21,6 +26,7 @@ function renderTabs() {
 function renderGrid() {
   const grid = $("grid");
   grid.innerHTML = "";
+  if (tab === "weapon") return renderWeapons(grid);
   for (const sp of SPELLS.filter((x) => x.cat === tab)) {
     const b = document.createElement("button");
     b.className = "spell" + (sp.id === settings.spell ? " on" : "");
@@ -33,6 +39,38 @@ function renderGrid() {
     }
     b.addEventListener("click", () => selectSpell(sp.id));
     grid.appendChild(b);
+  }
+}
+
+// แท็บอาวุธ: แถวอาวุธ (ปุ่มเล็ก) → แถวท่าของอาวุธที่เลือก
+function renderWeapons(grid) {
+  const w = curWeapon();
+  const head = (t) => { const h = document.createElement("div"); h.className = "grp"; h.textContent = t; grid.appendChild(h); };
+  // ท่าของอาวุธที่เลือก (บนสุด จะได้ไม่ต้องเลื่อนหา)
+  head(`ท่าของ ${w.icon} ${w.name} (${w.en})`);
+  for (const [act, id] of w.acts) {
+    const sp = SPELLS.find((x) => x.id === id); if (!sp) continue;
+    const b = document.createElement("button");
+    b.className = "spell" + (id === settings.spell ? " on" : "");
+    b.dataset.id = id;
+    b.innerHTML = `<span class="name">${act}</span><span class="en">เอฟเฟกต์: ${sp.name}</span>`;
+    b.addEventListener("click", () => { settings.weapon = w.id; selectSpell(id); });
+    grid.appendChild(b);
+  }
+  for (const [g, label] of WEAPON_GROUPS) {
+    head(label);
+    const row = document.createElement("div"); row.className = "wrow"; grid.appendChild(row);
+    for (const wp of WEAPONS.filter((x) => x.g === g)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "wpn" + (wp.id === w.id ? " on" : ""); b.title = wp.en;
+      b.innerHTML = `<span class="ico" aria-hidden="true">${wp.icon}</span><span>${wp.name}</span>`;
+      b.addEventListener("click", () => {
+        const cur = w.acts.find((a) => a[1] === settings.spell);
+        const keep = cur && wp.acts.find((a) => a[0] === cur[0]);   // เปลี่ยนอาวุธแล้วใช้ท่าเดิมถ้ามี
+        settings.weapon = wp.id; selectSpell((keep || wp.acts[0])[1]); renderGrid();
+      });
+      row.appendChild(b);
+    }
   }
 }
 
