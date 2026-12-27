@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สุ่มชื่อลุ้นๆ</title>
+<meta name="claude:search" content="โปรแกรมสุ่มชื่อแบบลุ้น หน้าตาเหมือนตู้เสี่ยงโชคงานวัดสีแดงเหลือง พิมพ์รายชื่อหรือนำเข้าไฟล์ Excel กดสุ่ม แล้ววงล้อชื่อจะหมุนช้าลงจนหยุดที่ผู้โชคดี เลือกระดับความลุ้น จำนวนผู้โชคดี และตัดชื่อที่ได้แล้วออกได้ Random name picker, raffle, lucky draw, slot machine.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Mitr:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#d9232e,#4a0a14);--deep:light-dark(#a81220,#2e050c);--on:#fff6e0;
+--gold:#ffc81e;--ink:#3a0710;--panel:light-dark(#fff6e0,#24070d);--text:light-dark(#3a0710,#ffeccb);
+--line:light-dark(#dcb98f,#6b2a34);--teal:light-dark(#00756f,#4fd0c5);--field:light-dark(#fff,#35101a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--on);font:16px/1.55 Mitr,"Noto Sans Thai",Tahoma,sans-serif;overflow-x:clip;
+background:repeating-conic-gradient(from 0deg at 50% 330px,var(--bg) 0 10deg,var(--deep) 10deg 20deg) var(--bg)}
+main{max-width:1160px;margin:auto;padding:24px max(16px,3vw) 40px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
+h1{font:400 clamp(34px,6vw,50px)/1.25 Chonburi,Mitr,serif;margin:0 0 12px;text-align:center}
+h2{font-size:20px;font-weight:600;line-height:1.3;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border:0;border-radius:10px;padding:8px 14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+/* ตู้ */
+.rig{position:relative;padding-right:46px;transition:transform 1.2s}
+.box{position:relative;background:var(--gold);border-radius:28px;padding:34px;box-shadow:0 10px 0 #b97d00,0 22px 0 #0004}
+.bulb{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff3b8;box-shadow:0 0 0 2px #b97d00}
+.bulb.off{background:#c98a08}
+.win{position:relative;height:clamp(270px,44vw,370px);overflow:hidden;border-radius:12px;background:#fff6e0;color:var(--ink);box-shadow:0 0 0 5px var(--ink)}
+.row{position:absolute;left:0;right:0;top:50%;height:70px;margin-top:-35px;padding:0 34px;display:flex;align-items:center;justify-content:center;font-weight:600;white-space:nowrap;will-change:transform}
+.row span{overflow:hidden;text-overflow:ellipsis;line-height:1.7}
+.shade{position:absolute;inset:0;background:linear-gradient(#3a0710d9,#3a071000 36% 64%,#3a0710d9);pointer-events:none}
+.mark{position:absolute;left:0;right:0;top:50%;height:76px;margin-top:-38px;border-block:4px solid #d9232e;pointer-events:none}
+.mark::before,.mark::after{content:"";position:absolute;top:50%;margin-top:-15px;border:15px solid #0000}
+.mark::before{left:0;border-left:22px solid #d9232e}.mark::after{right:0;border-right:22px solid #d9232e}
+.won .win{background:#ffe27a}.won .mark{border-color:#00756f}
+.won .mark::before{border-left-color:#00756f}.won .mark::after{border-right-color:#00756f}
+.lever{position:absolute;right:0;top:50%;width:46px;height:200px;margin-top:-150px;padding:0;background:none;transform-origin:50% 100%;transition:transform .3s}
+.lever::before{content:"";position:absolute;left:18px;top:30px;bottom:0;width:11px;background:linear-gradient(90deg,#f3f3f3,#8a8a90);border-radius:4px}
+.lever::after{content:"";position:absolute;left:4px;top:0;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7ff0e4,#00756f 65%)}
+.lever:disabled{opacity:1}.lever.down{transform:scaleY(-.55)}
+#say{min-height:62px;margin:28px 46px 10px 0;text-align:center;font-size:clamp(20px,3vw,26px);font-weight:500;line-height:1.35;overflow-wrap:anywhere;display:grid;place-items:center}
+.go{display:block;width:calc(100% - 46px);min-height:68px;background:var(--on);color:#a81220;font-size:26px;font-weight:600;border-radius:16px;box-shadow:0 6px 0 var(--ink)}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+body::before{content:"";position:fixed;inset:0;background:#1c0207;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:1}
+.tense::before{opacity:.72}.tense .rig{transform:scale(1.03)}
+.stage{position:relative;z-index:2}
+#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+
+/* แผงรายชื่อ */
+.panel{background:var(--panel);color:var(--text);border-radius:20px;padding:20px;display:grid;gap:16px}
+.head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.head b{color:var(--teal);font-weight:600}
+textarea{width:100%;height:230px;resize:vertical;background:var(--field);border:2px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.7}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns button,.back{background:none;border:2px solid var(--line)}
+small{font-size:14px;display:block}
+[hidden]{display:none!important}select{width:100%;min-height:44px;margin-top:6px;padding:0 10px;background:var(--field);border:2px solid var(--line);border-radius:10px}
+.panel.over{outline:4px dashed var(--gold);outline-offset:4px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg label{position:relative;display:grid;place-items:center;min-height:44px;text-align:center;cursor:pointer;line-height:1.3}
+.seg input{position:absolute;opacity:0;inset:0}.seg label:has(:checked){background:#00756f;color:#fff}
+.seg label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:-4px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+.opt input[type=checkbox]{width:26px;height:26px;accent-color:#00756f;flex:none}
+.opt input[type=number]{width:84px;min-height:44px;text-align:center;background:var(--field);border:2px solid var(--line);border-radius:10px}
+ol{list-style:none;margin:0;padding:0}li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:2px solid var(--line)}
+li i{font-style:normal;font-weight:600;font-size:22px;color:var(--teal);min-width:1.4em}li span{flex:1;overflow-wrap:anywhere}
+@media(max-width:520px){.box{padding:26px 24px}.rig{padding-right:36px}.lever{right:-8px}#say{margin-right:36px}.go{width:calc(100% - 36px)}.row{padding:0 26px}}
+@media(prefers-reduced-motion:reduce){*,::before{transition:none!important}}
+</style></head><body>
+<main>
+<section class="stage">
+  <h1>สุ่มชื่อลุ้นๆ</h1>
+  <div class="rig" id="rig"><div class="box" id="box"><div class="win" id="win" aria-hidden="true"><div id="rows"></div><div class="shade"></div><div class="mark"></div></div></div>
+  <button class="lever" id="lever" tabindex="-1" aria-hidden="true"></button></div>
+  <div id="say" role="status"></div>
+  <button class="go" id="go">สุ่มเลย</button>
+</section>
+<section class="panel">
+  <div class="head"><h2><label for="names">รายชื่อ</label></h2><b id="count"></b></div>
+  <div><textarea id="names" spellcheck="false" placeholder="พิมพ์หรือวางรายชื่อ บรรทัดละ 1 ชื่อ"></textarea>
+  <small id="hint"></small></div>
+  <div class="btns"><button id="pick">นำเข้า Excel</button><button id="mix">สลับลำดับ</button><button id="clear">ล้างรายชื่อ</button></div>
+  <input type="file" id="file" accept=".xlsx,.csv,.txt" hidden>
+  <div id="from" hidden><label for="sheet">ใช้รายชื่อจาก</label><select id="sheet"></select></div>
+  <fieldset><legend>ระดับความลุ้น</legend><div class="seg">
+    <label><input type="radio" name="lv" id="lv0" value="0">เร็ว</label>
+    <label><input type="radio" name="lv" id="lv1" value="1">ลุ้น</label>
+    <label><input type="radio" name="lv" id="lv2" value="2">ใจจะขาด</label></div></fieldset>
+  <div>
+  <label class="opt">จำนวนผู้โชคดีต่อรอบ<input type="number" id="num" min="1" max="50" inputmode="numeric"></label>
+  <label class="opt">ตัดชื่อที่ได้แล้วออก<input type="checkbox" id="cut"></label>
+  <label class="opt">เปิดเสียง<input type="checkbox" id="snd"></label></div>
+  <div class="head"><h2>ผู้โชคดี</h2><div class="btns"><button id="copy">คัดลอก</button><button id="reset">เริ่มใหม่</button></div></div>
+  <ol id="log"></ol>
+</section>
+</main>
+<canvas id="conf"></canvas>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='namepicker-v1';
+const SAMPLE=['ต้นกล้า','ข้าวหอม','ภูผา','น้ำตาล','มะลิ','เจ้าสัว','ใบเตย','ปลื้ม','ฟ้าใส','โฟกัส'];
+const LV=[{T:3200,D:28},{T:8000,D:70},{T:13000,D:120}];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let S={text:SAMPLE.join('\n'),lv:1,num:1,cut:true,snd:true,log:[]};
+let busy=false,skip=false,seq=[],pos=4,lastClear=null;
+
+// สุ่มแบบไม่ลำเอียงด้วยตัวสุ่มของระบบ
+const rnd=n=>{const a=new Uint32Array(1),lim=2**32-2**32%n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
+const list=()=>S.text.split(/[\n,\t]+/).map(s=>s.trim()).filter(Boolean);
+const wait=ms=>new Promise(r=>{const t0=performance.now();(function f(){skip||performance.now()-t0>=ms?r():setTimeout(f,30)})()});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+
+/* เสียง */
+let ac;
+const wake=()=>{if(!S.snd)return;try{ac??=new (window.AudioContext||webkitAudioContext)();ac.resume().catch(()=>{})}catch{}};
+const tone=(f,d,type='square',v=.06,at=0,to=f)=>{if(!S.snd||!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)};
+const heart=()=>{tone(75,.16,'sine',.6,0,40);tone(65,.2,'sine',.45,.22,36)};
+const fanfare=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i==3?.8:.16,'triangle',.22,i*.13));[659,784].forEach(f=>tone(f,.8,'triangle',.12,.39))};
+
+/* วงล้อ */
+const rows=Array.from({length:9},()=>{const d=document.createElement('div');d.className='row';d.append(document.createElement('span'));$('rows').append(d);return d});
+const size=s=>{const n=Math.max(1,s.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g,'').length);return Math.max(16,Math.min(46,($('win').clientWidth-76)/n*1.45))};
+function draw(){
+  const R=$('win').clientHeight/2,c=Math.round(pos);
+  rows.forEach((d,k)=>{const i=c-4+(((k-c)%9)+9)%9,a=(i-pos)*.44,n=seq[i]??'';
+    if(Math.abs(a)>1.5){d.style.visibility='hidden';return}
+    d.style.visibility='';if(d.n!==n||d.w!==R){d.n=n;d.w=R;d.firstChild.textContent=n;d.style.fontSize=size(n)+'px'}
+    d.style.transform=`translateY(${R*Math.sin(a)}px) scale(${.55+.45*Math.cos(a)},${Math.cos(a)})`});
+}
+function idle(){const L=list();seq=Array.from({length:9},(_,i)=>L.length?L[i%L.length]:'');pos=4;$('rig').classList.remove('won');draw()}
+
+/* หลอดไฟรอบตู้ */
+let bulbs=[];
+function lamps(){const b=$('box'),w=b.clientWidth,h=b.clientHeight,m=14,q=[];bulbs.forEach(e=>e.remove());
+  const nx=Math.round(w/44),ny=Math.round(h/44),X=i=>m+(w-2*m)*i/nx,Y=i=>m+(h-2*m)*i/ny;
+  for(let i=0;i<nx;i++)q.push([X(i),m]);for(let i=0;i<ny;i++)q.push([w-m,Y(i)]);
+  for(let i=nx;i>0;i--)q.push([X(i),h-m]);for(let i=ny;i>0;i--)q.push([m,Y(i)]);
+  bulbs=q.map(([x,y])=>{const e=document.createElement('i');e.className='bulb';e.style.left=x+'px';e.style.top=y+'px';b.append(e);return e})}
+let step=0;const chase=()=>{step++;bulbs.forEach((e,i)=>e.classList.toggle('off',(i+step)%3==0))};
+const blink=on=>bulbs.forEach(e=>e.classList.toggle('off',!on));
+if(!calm)setInterval(()=>{if(!busy)$('rig').classList.contains('won')?blink(++step%2):chase()},420);
+
+/* ขยับตามเวลา: f รับ 0..1 คืนตำแหน่ง */
+const run=(ms,f)=>new Promise(done=>{const t0=performance.now();let last=Math.round(pos);
+  requestAnimationFrame(function fr(now){const t=skip?1:Math.min(1,Math.max(0,(now-t0)/ms));pos=f(t);draw();
+    const c=Math.round(pos);if(c!==last){last=c;chase();tone(700+500*(1-t),.035,'square',.05)}
+    t<1?requestAnimationFrame(fr):done()})});
+
+async function spin(L,w){
+  // ผู้ชนะ w ถูกสุ่มไว้แล้ว ที่เหลือคือการแสดงให้ลุ้น
+  const lv=LV[S.lv],goal=4+lv.D+rnd(8),c=Math.round(pos),ids=[];
+  const other=x=>{if(L.length<2)return 0;const i=rnd(L.length-1);return i>=x?i+1:i};
+  ids[goal]=w;for(let i=goal-1;i>=0;i--)ids[i]=other(ids[i+1]);for(let i=goal+1;i<goal+6;i++)ids[i]=other(ids[i-1]);
+  const old=Array.from({length:9},(_,i)=>seq[c-4+i]??'');
+  seq=ids.map((x,i)=>i<9?old[i]:L[x]);pos=4;
+  $('rig').classList.remove('won');$('say').textContent='กำลังหมุน…';
+  $('lever').classList.add('down');tone(180,.2,'sawtooth',.08,0,90);
+  if(calm){await wait(1200);pos=goal;draw();$('lever').classList.remove('down');return}
+  await run(320,t=>4-.35*Math.sin(t*Math.PI/2));$('lever').classList.remove('down');
+  // บางครั้งไปค้างที่รอยต่อระหว่างสองชื่อก่อนตัดสิน
+  const k=S.lv==2?rnd(2):S.lv==1?rnd(3):2,end=goal+[-.56,.56,0][k],from=pos;let dark=false;
+  await run(lv.T,t=>{const p=end-(end-from)*(1-t)**3;
+    if(!dark&&S.lv&&end-p<4){dark=true;document.body.classList.add('tense');$('say').textContent='ใครกันนะ…'}return p});
+  if(k<2&&!skip){$('say').textContent='จะไหล หรือจะค้าง…';
+    for(let b=0;b<S.lv+1&&!skip;b++){heart();await run(850,t=>end+.035*Math.sin(t*Math.PI*6)*(1-t))}
+    await run(480,t=>{const u=t-1;return end+(goal-end)*(1+2.7*u**3+1.7*u**2)})}
+  pos=goal;draw();
+}
+
+async function play(){
+  if(busy){skip=true;return}
+  if(!list().length)return;
+  busy=true;skip=false;wake();ui();
+  const n=S.cut?Math.min(S.num,list().length):S.num;
+  try{for(let r=0;r<n;r++){
+    const L=list(),w=rnd(L.length),name=L[w];
+    await spin(L,w);
+    document.body.classList.remove('tense');$('rig').classList.add('won');blink(true);
+    $('say').textContent=`ผู้โชคดีคือ ${name}`;fanfare();party();
+    S.log.push({n:name,cut:S.cut});
+    if(S.cut){L.splice(w,1);S.text=L.join('\n')}
+    save();ui();
+    if(r<n-1)await wait(2200);
+    if(r<n-1&&skip)await new Promise(r=>setTimeout(r,250));
+  }}finally{busy=false;skip=false;document.body.classList.remove('tense');ui()}
+}
+
+/* กระดาษสี */
+let bits=[],flying=false;const cv=$('conf'),cx=cv.getContext('2d');
+function party(){if(calm)return;const d=Math.min(2,devicePixelRatio||1);cv.width=innerWidth*d;cv.height=innerHeight*d;cx.setTransform(d,0,0,d,0,0);
+  const b=$('win').getBoundingClientRect(),C=['#ffc81e','#fff6e0','#00a79d','#ff7a8a','#2f6fe0'];
+  for(let i=0;i<130;i++){const s=i%2?1:-1;bits.push({x:s>0?b.left:b.right,y:b.top+b.height/2,vx:s*(1+Math.random()*9),vy:-4-Math.random()*11,a:Math.random()*6,c:C[i%5],w:6+Math.random()*7})}
+  if(!flying){flying=true;requestAnimationFrame(fly)}}
+function fly(){cx.clearRect(0,0,cv.width,cv.height);bits=bits.filter(p=>p.y<innerHeight+20);
+  for(const p of bits){p.x+=p.vx;p.y+=p.vy;p.vy+=.28;p.vx*=.985;p.a+=.15;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.scale(1,Math.cos(p.a*1.7));cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.w/3,p.w,p.w*.66);cx.restore()}
+  flying=bits.length>0;if(flying)requestAnimationFrame(fly)}
+
+/* นำเข้าไฟล์: อ่านในเครื่องนี้เท่านั้น ไม่ส่งออกไปไหน
+   .xlsx คือ zip ของ XML จึงแกะเองได้โดยไม่ต้องพึ่งไลบรารี */
+async function unzip(buf){
+  const v=new DataView(buf),td=new TextDecoder(),out={};let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('zip');
+  for(let n=v.getUint16(e+10,true),o=v.getUint32(e+16,true);n--;){
+    const m=v.getUint16(o+10,true),z=v.getUint32(o+20,true),nl=v.getUint16(o+28,true),h=v.getUint32(o+42,true);
+    const name=td.decode(new Uint8Array(buf,o+46,nl)),at=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true);
+    out[name]=async()=>{const b=new Blob([new Uint8Array(buf,at,z)]);
+      const t=await new Response(m?b.stream().pipeThrough(new DecompressionStream('deflate-raw')):b).text();
+      return new DOMParser().parseFromString(t,'text/xml')};
+    o+=46+nl+v.getUint16(o+30,true)+v.getUint16(o+32,true)}
+  return out}
+const tags=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+const words=n=>tags(n,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
+const colNo=a=>[...a.replace(/\d/g,'')].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+async function readXlsx(buf){
+  const z=await unzip(buf),str=z['xl/sharedStrings.xml']?tags(await z['xl/sharedStrings.xml'](),'si').map(words):[];
+  const rel=Object.fromEntries(tags(await z['xl/_rels/workbook.xml.rels'](),'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+  const out=[];
+  for(const s of tags(await z['xl/workbook.xml'](),'sheet')){
+    const id=[...s.attributes].find(a=>a.localName==='id'&&a.name!=='id')?.value,t=rel[id]||'',f=z[t[0]==='/'?t.slice(1):'xl/'+t];
+    if(!f||!/worksheets/.test(t))continue;
+    out.push({name:s.getAttribute('name'),rows:tags(await f(),'row').map(r=>{const a=[];
+      tags(r,'c').forEach((c,i)=>{const ty=c.getAttribute('t'),x=tags(c,'v')[0]?.textContent??'';
+        a[c.hasAttribute('r')?colNo(c.getAttribute('r')):i]=ty==='s'?str[x]??'':ty==='inlineStr'?words(c):x});return a})})}
+  return out}
+const tidy=x=>String(x??'').replace(/[\s,\u200b\ufeff]+/g,' ').trim();
+// หาคอลัมน์ชื่อจากหัวตาราง รวมนามสกุลจากช่องถัดไป และนับเฉพาะแถวที่มีเลขลำดับ
+function pull(rows){
+  const isName=x=>/^(ชื่อ|รายชื่อ|(full ?)?name|first ?name)/i.test(tidy(x)),h=rows.findIndex(r=>r.some(isName));
+  if(h<0)return rows.map(r=>tidy(r.find(tidy))).filter(Boolean);
+  const H=Array.from(rows[h],tidy),c=H.findIndex(isName),no=H.findIndex(x=>/^(ลำดับ|ที่|no\.?$|#)/i.test(x));
+  const two=/สกุล|last|surname/i.test(H[c+1]||'')||(!H[c+1]&&/สกุล/.test(H[c]));
+  return rows.slice(h+1).filter(r=>tidy(r[c])&&!isName(r[c])&&(no<0||/^[\d๐-๙]+\.?$/.test(tidy(r[no])))).map(r=>{
+    const a=tidy(r[c]),b=two?tidy(r[c+1]):'';return b&&!a.endsWith(' '+b)?a+' '+b:a})}
+const uniq=a=>[...new Set(a)];
+let sheets=[];
+function useSheet(i){S.text=sheets[i].names.join('\n');S.log.forEach(x=>x.cut=false);lastClear=null;fresh()}
+async function take(f){
+  if(!f||busy)return;
+  try{
+    let got;
+    if(/\.xlsx$/i.test(f.name))got=(await readXlsx(await f.arrayBuffer())).map(s=>({name:s.name,names:uniq(pull(s.rows))}));
+    else if(/\.(csv|txt)$/i.test(f.name)){const t=await f.text();got=[{name:f.name,names:uniq(pull(t.split(/\r?\n/).map(l=>l.split(/[,\t]/).map(x=>x.replace(/^"|"$/g,'')))))}]}
+    else throw Error('type');
+    got=got.filter(s=>s.names.length);if(!got.length)throw Error('empty');
+    if(got.length>1)got.unshift({name:'ทุกชีต ตัดชื่อซ้ำแล้ว',names:uniq(got.flatMap(s=>s.names))});
+    sheets=got;$('sheet').replaceChildren(...got.map((s,i)=>new Option(`${s.name} (${s.names.length} ชื่อ)`,i)));
+    $('from').hidden=false;useSheet(0);$('say').textContent=`นำเข้าแล้ว ${got[0].names.length} ชื่อ`;
+  }catch(e){$('say').textContent='อ่านไฟล์นี้ไม่ได้ ใช้ไฟล์ .xlsx, .csv หรือ .txt'}
+}
+
+/* หน้าจอ */
+function ui(){const n=list().length;
+  if($('names').value!==S.text)$('names').value=S.text;
+  $('names').readOnly=busy;$('count').textContent=`${n} ชื่อ`;
+  $('hint').textContent=S.text===SAMPLE.join('\n')?'นี่คือรายชื่อตัวอย่าง ลบแล้วใส่ของคุณได้เลย':'บรรทัดละ 1 ชื่อ ใส่ชื่อซ้ำได้ถ้าอยากเพิ่มโอกาส';
+  $('go').textContent=busy?'เฉลยเลย':n?'สุ่มเลย':'ใส่รายชื่อก่อน';$('go').disabled=!busy&&!n;$('lever').disabled=busy||!n;
+  $('mix').disabled=busy||n<2;$('clear').disabled=busy||(!n&&lastClear===null);$('clear').textContent=lastClear!==null?'เลิกล้าง':'ล้างรายชื่อ';
+  $('lv'+S.lv).checked=true;$('cut').checked=S.cut;$('snd').checked=S.snd;if(document.activeElement!==$('num'))$('num').value=S.num;
+  for(const i of ['lv0','lv1','lv2','num','cut','pick','sheet'])$(i).disabled=busy;
+  $('copy').disabled=!S.log.length;$('reset').disabled=busy||!S.log.length;
+  $('log').replaceChildren(...(S.log.length?S.log.map((x,i)=>{const l=document.createElement('li'),a=document.createElement('i'),s=document.createElement('span');
+    a.textContent=i+1;s.textContent=x.n;l.append(a,s);
+    if(x.cut){const b=document.createElement('button');b.className='back';b.textContent='คืนชื่อ';b.setAttribute('aria-label','คืนชื่อ '+x.n);b.disabled=busy;
+      b.onclick=()=>{S.log.splice(i,1);giveBack([x.n]);};l.append(b)}return l}):[Object.assign(document.createElement('li'),{textContent:'ยังไม่มีใครได้ กดสุ่มเพื่อเริ่ม'})]));
+  if(!busy&&!$('rig').classList.contains('won')&&!$('say').textContent)$('say').textContent='ใครจะเป็นผู้โชคดี?';
+}
+const fresh=()=>{$('say').textContent='';idle();save();ui()};
+const giveBack=a=>{S.text=[...list(),...a].join('\n');lastClear=null;fresh()};
+
+function start(d){
+  try{const o=d?.S??JSON.parse(localStorage.getItem(KEY));if(o&&typeof o.text=='string')S={...S,...o}}catch{}
+  if(!Array.isArray(S.log))S.log=[];if(!LV[S.lv])S.lv=1;
+  $('go').onclick=play;$('lever').onclick=play;
+  $('names').oninput=e=>{S.text=e.target.value;lastClear=null;fresh()};
+  $('pick').onclick=()=>$('file').click();$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+  $('sheet').onchange=e=>useSheet(+e.target.value);
+  const pn=document.querySelector('.panel');addEventListener('dragover',e=>{e.preventDefault();pn.classList.add('over')});
+  addEventListener('dragleave',e=>{if(!e.relatedTarget)pn.classList.remove('over')});
+  addEventListener('drop',e=>{e.preventDefault();pn.classList.remove('over');take(e.dataTransfer.files[0])});
+  $('mix').onclick=()=>{const L=list();for(let i=L.length-1;i>0;i--){const j=rnd(i+1);[L[i],L[j]]=[L[j],L[i]]}S.text=L.join('\n');fresh()};
+  $('clear').onclick=()=>{if(lastClear!==null){S.text=lastClear;lastClear=null}else{lastClear=S.text;S.text=''}fresh()};
+  for(const i of [0,1,2])$('lv'+i).onchange=()=>{S.lv=i;save()};
+  $('num').oninput=e=>{S.num=Math.min(50,Math.max(1,parseInt(e.target.value)||1));save()};$('num').onblur=()=>$('num').value=S.num;
+  $('cut').onchange=e=>{S.cut=e.target.checked;save()};$('snd').onchange=e=>{S.snd=e.target.checked;wake();save()};
+  $('reset').onclick=()=>{const a=S.log.filter(x=>x.cut).map(x=>x.n);S.log=[];giveBack(a)};
+  $('copy').onclick=async()=>{const t=S.log.map((x,i)=>`${i+1}. ${x.n}`).join('\n');let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}
+    $('copy').textContent=ok?'คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>$('copy').textContent='คัดลอก',1500)};
+  const ro=new ResizeObserver(()=>{lamps();draw()});ro.observe($('box'));
+  idle();lamps();ui();
+}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script></body></html>
