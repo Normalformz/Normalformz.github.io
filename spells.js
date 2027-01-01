@@ -135,7 +135,7 @@ const ATTACKS = [
 ].map((a) => ({ ...a, attack: true }));
 
 const INVOKER = [
-  { id: "coldsnap",       name: "Cold Snap",       orbs: "QQQ", radiusFt: 10, fromCaster: true, hint: "ลากจากตัวผู้ร่ายไปหาเป้า (ลูกศรน้ำแข็งยิงขึ้นฟ้าแล้วดิ่งลงใส่เป้า) · แตะเฉย ๆ = ร่ายตรงนั้น" },
+  { id: "coldsnap",       name: "Cold Snap",       orbs: "QQQ", radiusFt: 10 },
   { id: "ghostwalk",      name: "Ghost Walk",      orbs: "QQW", radiusFt: 10 },
   { id: "icewall",        name: "Ice Wall",        orbs: "QQE", radiusFt: 15, directional: true, hint: "รัศมี = ครึ่งความยาวกำแพง" },
   { id: "emp",            name: "E.M.P.",          orbs: "WWW", radiusFt: 20, fromCaster: true, hint: "ลากจากตัวผู้ร่ายไปจุดที่จะให้ระเบิด (ลูกพลังจะออกจากผู้ร่าย) · แตะเฉย ๆ = ระเบิดตรงนั้น" },

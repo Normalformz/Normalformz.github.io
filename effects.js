@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.33.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.33.1";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -635,103 +635,76 @@ const SPELL_FX = {
   },
 
   // ------------------------------ QQQ
-  // Cold Snap (v2.33 ตามคลิปตัวอย่าง): วงอักขระน้ำแข็งที่ผู้ร่าย → ยิงลูกศรน้ำแข็งขึ้นฟ้า → ลูกศรดิ่งลงจากฟ้าที่เป้า
-  // → แสงวาบ + คลื่นเย็น → ผลึกน้ำแข็งแหลมผุดจากพื้นแผ่เป็นดาวรอบจุดโดน (ไล่จากกลางออกไปขอบ) → ค้างส่องประกาย → แตกละลายเหลือรอยน้ำแข็งบนพื้น
-  // ลากจากผู้ร่าย → จุดเป้า (travel > 0) · แตะเฉย ๆ = ร่ายตรงจุดนั้น
   coldsnap(fx) {
     const T = textures();
-    const ice = C("#bfeaff"), blue = C("#5fb8ff"), white = C("#ffffff"), deep = C("#2f7fd0");
-    const DX = fx.travel > 0.3 ? fx.travel : 0;
-    const H = Math.min(3.5, fx.zCap || 3.5);
-    const CHARGE = 0.55, FALL = 1.05, HIT = CHARGE + FALL * (DX ? 1 : 0.6), END = HIT + 2.3;
-    // --- ช่วงชาร์จที่ผู้ร่าย
-    const rune = fx.add(plane(T.sigil, blue, 0.01, 0)); rune.position.set(0, 0, 0.35); rune.rotation.order = "YXZ"; rune.rotation.y = 0.9;
-    const rune2 = fx.add(plane(T.ring, ice, 0.01, 0)); rune2.position.set(0, 0, 0.02);
-    const glowC = fx.add(plane(T.glow, ice, 0.01, 0)); glowC.position.set(0, 0, 0.4);
-    const snow = fx.particles(500);
-    // --- ลูกศรขึ้นฟ้า / ดิ่งลง (แท่งแสงแนวตั้ง)
-    const mkBeam = () => { const m = new THREE.Mesh(fx.track(new THREE.CylinderGeometry(0.02, 0.05, 1, 8, 1, true)), fx.track(new THREE.MeshBasicMaterial({ color: ice, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))); m.rotation.x = Math.PI / 2; fx.root.add(m); return m; };
-    const up = mkBeam(), down = mkBeam();
-    const arrowHead = fx.add(plane(T.glow, white, 0.01, 0));
-    // --- จุดโดน
-    const flash = fx.add(plane(T.glow, white, 0.01, 0)); flash.position.set(DX, 0, 0.2);
-    const shock = fx.add(plane(T.ring, ice, 0.01, 0)); shock.position.set(DX, 0, 0.03);
-    const frost = fx.add(plane(T.disc, C("#d8f2ff"), 0.01, 0, THREE.NormalBlending)); frost.position.set(DX, 0, 0.012);
-    const frostRing = fx.add(plane(T.ring, blue, 0.01, 0)); frostRing.position.set(DX, 0, 0.014);
+    const ice = C("#bdf1ff"), deep = C("#3fb3ff"), white = C("#ffffff");
+    const mat = fx.track(iceMaterial());
+    const geo = fx.track(new THREE.ConeGeometry(1, 1, 5));
+    const spikes = [];
+    for (let i = 0; i < 18; i++) {
+      const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 0.85;
+      const tilt = 0.25 + r * 0.9;
+      const dir = new THREE.Vector3(Math.cos(a) * tilt, Math.sin(a) * tilt, 1);
+      const s = spike(geo, mat, Math.cos(a) * r, Math.sin(a) * r, dir, rand(0.06, 0.13));
+      fx.add(s);
+      spikes.push({ s, h: rand(0.35, 0.85) * (1.1 - r * 0.4), d: rand(0, 0.18) });
+    }
+    const frost = fx.add(plane(T.disc, deep, 0.01, 0));
+    const ring = fx.add(plane(T.ring, ice, 0.01, 0));
+    const shards = fx.particles(500);
     const mist = fx.particles(120, { tex: T.smoke, blending: THREE.NormalBlending });
-    const shards = fx.particles(300);
-    // ผลึกน้ำแข็ง: กรวยเหลี่ยม 5 ด้าน ปลายแหลม + แกนเรืองแสงข้างใน · แผ่เป็นดาวเอียงออกจากศูนย์กลาง
-    const iceMat = fx.track(new THREE.MeshStandardMaterial({ color: 0xcdeeff, emissive: 0x3f8fd8, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0, flatShading: true }));
-    const coreMat = fx.track(new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const geoA = fx.track(new THREE.ConeGeometry(1, 1, 5)); geoA.translate(0, 0.5, 0);      // ฐานที่จุดกำเนิด ปลายชี้ +y
-    const crystals = new THREE.Group(); crystals.position.set(DX, 0, 0); fx.root.add(crystals);
-    const list = [];
-    const upV = new THREE.Vector3(0, 1, 0);
-    const addCrystal = (r, a, len, wid, tilt) => {
-      const g = new THREE.Group();
-      const d = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.sin(a) * Math.sin(tilt), Math.cos(tilt));
-      g.quaternion.setFromUnitVectors(upV, d); g.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.01);
-      len *= 1.35; wid *= 2.1;                                                  // ผลึกอ้วนใหญ่ขึ้น (แบบในคลิป)
-      const m = new THREE.Mesh(geoA, iceMat); m.scale.set(wid, len, wid * 0.8); m.rotation.y = rand(0, TAU); g.add(m);
-      const c = new THREE.Mesh(geoA, coreMat); c.scale.set(wid * 0.45, len * 0.85, wid * 0.4); g.add(c);
-      if (r > 0.15) { const s2 = new THREE.Mesh(geoA, iceMat); s2.scale.set(wid * 0.6, len * 0.6, wid * 0.5); s2.rotation.set(0, 0, rand(-0.5, 0.5)); s2.position.x = wid * 0.5; g.add(s2); }   // ผลึกลูกเกาะข้าง
-      g.scale.setScalar(0.001); crystals.add(g);
-      list.push({ g, r, delay: r * 0.22 + rand(0, 0.05), fall: rand(0.2, 0.6), spin: rand(-3, 3) });
-    };
-    addCrystal(0, 0, 0.9, 0.09, 0.05);                                              // แท่งกลางสูง
-    for (let i = 0; i < 7; i++) addCrystal(0.06, (i / 7) * TAU, rand(0.55, 0.75), rand(0.06, 0.08), rand(0.25, 0.45));
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + rand(-0.1, 0.1); addCrystal(rand(0.22, 0.38), a, rand(0.45, 0.7), rand(0.05, 0.075), rand(0.7, 0.95)); }
-    for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + rand(-0.12, 0.12); addCrystal(rand(0.5, 0.75), a, rand(0.3, 0.55), rand(0.04, 0.06), rand(1.0, 1.25)); }
-    for (let i = 0; i < 20; i++) { const a = rand(0, TAU); addCrystal(rand(0.8, 1.1), a, rand(0.18, 0.32), rand(0.03, 0.045), rand(1.15, 1.35)); }
-    let boomed = false, shot = false;
-    const colS = () => (Math.random() < 0.5 ? white : ice);
+    // ไอน้ำแข็ง (v2.33.1): ไอเย็นขาวฟ้าไหลเรี่ยพื้นออกจากวง + ไอระเหยลอยขึ้นจากผลึก + ไอเย็นก้อนใหญ่ตอนผลึกผุด
+    const vapor = fx.particles(360, { tex: T.smoke, blending: THREE.NormalBlending });
+    const frostGlow = fx.add(plane(T.glow, ice, 0.01, 0)); frostGlow.position.z = 0.05;
+    const ticks = [0.0, 0.8, 1.5, 2.2];
+    const done = new Set();
     return {
-      duration: END,
+      duration: 3.2,
       update(t) {
-        // ---------- ชาร์จ
-        const ck = seg(t, 0, CHARGE), cOn = t < CHARGE + 0.25 ? 1 - seg(t, CHARGE, CHARGE + 0.25) : 0;
-        rune.scale.setScalar((0.12 + 0.16 * easeOut(ck)) * (DX ? 1 : 1.5)); rune.material.opacity = 0.9 * ck * cOn; rune.rotation.z = t * 3;
-        rune2.scale.setScalar(0.2 + 0.2 * ck); rune2.material.opacity = 0.6 * ck * cOn;
-        glowC.scale.setScalar(0.08 + 0.12 * ck); glowC.material.opacity = 0.9 * ck * cOn;
-        if (t < CHARGE) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(0.35, 0.6); snow.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.4 + rand(-0.2, 0.2), vx: -Math.cos(a) * r * 2.2, vy: -Math.sin(a) * r * 2.2, vz: 0, ttl: 0.4, size: rand(0.02, 0.04), size1: 0, color: colS() }); }
-        // ---------- ยิงขึ้นฟ้า
-        if (t >= CHARGE && !shot) { shot = true; for (let i = 0; i < 30; i++) { const a = rand(0, TAU), s = rand(0.4, 1.4); snow.emit({ x: 0, y: 0, z: 0.4, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0, 1.5), drag: 2.5, ttl: rand(0.3, 0.7), size: rand(0.02, 0.04), size1: 0, color: colS() }); } }
-        { const k = seg(t, CHARGE, CHARGE + 0.3), on = t >= CHARGE ? 1 - seg(t, CHARGE + 0.2, CHARGE + 0.45) : 0;
-          const top = 0.4 + (H - 0.4) * easeOut(k), len = Math.min(1.2, top - 0.4) + 0.001;
-          up.scale.set(1, len, 1); up.position.set(0, 0, top - len / 2); up.material.opacity = 0.9 * on; }
-        // ---------- ดิ่งลงที่เป้า
-        const fs = HIT - 0.35;
-        if (t >= fs && t < HIT + 0.15) {
-          const k = seg(t, fs, HIT), z = H - (H - 0.05) * k * k, len = Math.min(1.4, H - z) + 0.001;
-          down.scale.set(1.4, len, 1.4); down.position.set(DX, 0, z + len / 2); down.material.opacity = 1 - seg(t, HIT, HIT + 0.15);
-          arrowHead.position.set(DX, 0, z); arrowHead.scale.setScalar(0.2); arrowHead.material.opacity = 1 - seg(t, HIT, HIT + 0.1);
-          if (Math.random() < 0.8) snow.emit({ x: DX + rand(-0.05, 0.05), y: rand(-0.05, 0.05), z, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(0, 0.5), ttl: rand(0.2, 0.5), size: rand(0.02, 0.04), size1: 0, color: colS() });
-        } else { down.material.opacity = 0; arrowHead.material.opacity = 0; }
-        // ---------- โดน: ผลึกผุด
-        if (t >= HIT) {
-          if (!boomed) {
-            boomed = true; fx.shake(0.3, 0.45); fx.flash(0.45, 0.3);
-            for (let i = 0; i < 24; i++) { const a = rand(0, TAU), s = rand(0.3, 1); mist.emit({ x: DX + Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: 0.08, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 0.15, drag: 1.8, ttl: rand(1.2, 2), size: 0.25, size1: 0.6, color: C("#dff4ff"), alpha: 0.45 }); }
-            for (let i = 0; i < 120; i++) { const a = rand(0, TAU), s = rand(1, 3); snow.emit({ x: DX, y: 0, z: 0.1, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(0.5, 2.5), grav: -3, drag: 1.2, ttl: rand(0.5, 1.2), size: rand(0.02, 0.05), size1: 0, color: colS() }); }
-          }
-          const q = t - HIT;
-          const f = seg(q, 0, 0.3); flash.scale.setScalar(0.3 + 1.2 * easeOut(f)); flash.material.opacity = 1 - f;
-          const s = seg(q, 0, 0.6); shock.scale.setScalar(0.2 + 1.3 * easeOut(s)); shock.material.opacity = 0.9 * (1 - s);
-          const fade = 1 - seg(t, END - 0.6, END);
-          frost.scale.setScalar(1.1 * easeOut(seg(q, 0, 0.4))); frost.material.opacity = 0.35 * fade;
-          frostRing.scale.setScalar(1.05 * easeOut(seg(q, 0, 0.4))); frostRing.material.opacity = 0.5 * fade;
-          const MELT = END - HIT - 0.8;                                             // เริ่มแตก/ละลาย
-          iceMat.opacity = 0.88 * Math.min(1, q / 0.1) * (1 - seg(q, MELT, MELT + 0.5));
-          coreMat.opacity = 0.35 * Math.min(1, q / 0.1) * (1 - seg(q, MELT, MELT + 0.4)) * (0.8 + 0.2 * Math.sin(t * 7));
-          for (const c of list) {
-            const g = seg(q, c.delay, c.delay + 0.18);
-            let sc = g < 1 ? easeOut(g) * 1.08 : 1;
-            if (q > MELT) sc = Math.max(0.001, 1 - seg(q, MELT + c.r * 0.2, MELT + c.r * 0.2 + c.fall));
-            c.g.scale.setScalar(Math.max(0.001, sc));
-          }
-          if (q > MELT && q < MELT + 0.1) for (let i = 0; i < 6; i++) { const a = rand(0, TAU), r = rand(0, 1); shards.emit({ x: DX + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.05, 0.5), vx: Math.cos(a) * rand(0.3, 1.2), vy: Math.sin(a) * rand(0.3, 1.2), vz: rand(0.5, 1.5), grav: -5, drag: 0.8, ttl: rand(0.4, 0.8), size: rand(0.02, 0.045), size1: 0, color: colS() }); }
-          if (q < MELT && Math.random() < 0.5) { const a = rand(0, TAU), r = rand(0.1, 0.9); shards.emit({ x: DX + Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.1, 0.6), vx: 0, vy: 0, vz: 0, ttl: rand(0.2, 0.4), size: rand(0.04, 0.08), size1: 0, color: white }); }   // ประกายวิบวับ
+        for (const p of spikes) {
+          const grow = easeOutBack(seg(t, p.d, p.d + 0.3));
+          const sink = seg(t, 2.5, 3.2);
+          p.s.scale.set(1, Math.max(0.0001, p.h * grow * (1 - sink * 0.6)), 1);
         }
+        mat.opacity = 0.88 * (1 - seg(t, 2.6, 3.2));
+        const f = seg(t, 0, 0.5);
+        frost.scale.setScalar(0.3 + 1.0 * easeOut(f));
+        frost.material.opacity = 0.45 * (1 - seg(t, 2.2, 3.2));
+        ring.scale.setScalar(0.2 + 1.2 * easeOut(seg(t, 0, 0.45)));
+        ring.material.opacity = 1 - seg(t, 0.1, 0.7);
+        // ไอน้ำแข็งต่อเนื่อง
+        const vOn = 1 - seg(t, 2.4, 3.1);
+        if (vOn > 0) {
+          for (let i = 0; i < 3; i++) {                                           // ไอเรี่ยพื้นไหลออก
+            const a = rand(0, TAU), r = rand(0.15, 0.8);
+            vapor.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0.02, 0.08), vx: Math.cos(a) * rand(0.15, 0.4), vy: Math.sin(a) * rand(0.15, 0.4), vz: 0.02,
+              drag: 0.8, ttl: rand(1.2, 2), size: rand(0.18, 0.3), size1: rand(0.5, 0.8), color: Math.random() < 0.5 ? C("#e6f8ff") : C("#bfe6ff"), alpha: 0.32 * vOn });
+          }
+          if (Math.random() < 0.7) {                                              // ไอระเหยลอยขึ้นจากผลึก
+            const p = spikes[(Math.random() * spikes.length) | 0], sp = p.s.position;
+            vapor.emit({ x: sp.x + rand(-0.05, 0.05), y: sp.y + rand(-0.05, 0.05), z: rand(0.1, 0.5) * p.h, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.05), vz: rand(0.15, 0.35),
+              drag: 0.5, ttl: rand(0.9, 1.5), size: rand(0.08, 0.14), size1: rand(0.3, 0.45), color: C("#f2fbff"), alpha: 0.38 * vOn });
+          }
+        }
+        frostGlow.scale.setScalar(0.6 + 0.6 * easeOut(seg(t, 0, 0.5)) + 0.04 * Math.sin(t * 3)); frostGlow.material.opacity = 0.35 * vOn * seg(t, 0, 0.3);
+        ticks.forEach((tk, idx) => {
+          if (t >= tk && !done.has(idx)) {
+            done.add(idx);
+            const n = idx === 0 ? 220 : 60;
+            for (let i = 0; i < n; i++) {
+              const a = rand(0, TAU), sp = rand(0.3, idx === 0 ? 2.6 : 1.2);
+              shards.emit({ x: Math.cos(a) * 0.15, y: Math.sin(a) * 0.15, z: rand(0.05, 0.4),
+                vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0.5, 3),
+                grav: -5, drag: 1.2, ttl: rand(0.6, 1.4), size: rand(0.03, 0.08), size1: 0.01,
+                color: Math.random() < 0.5 ? ice : white });
+            }
+            for (let i = 0; i < (idx === 0 ? 40 : 18); i++) {
+              const a = rand(0, TAU), r = rand(0.2, 0.9);
+              mist.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vx: Math.cos(a) * 0.15, vy: Math.sin(a) * 0.15, vz: 0.1,
+                ttl: rand(1, 1.8), size: rand(0.35, 0.5), size1: 0.8, color: C("#d8f6ff"), alpha: 0.6 });
+            }
+          }
+        });
       },
     };
   },
