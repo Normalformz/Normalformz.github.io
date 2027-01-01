@@ -1,6 +1,6 @@
 // หน้าต่างเสียงของ Attack FX: ผู้เล่นแตะ 1 ครั้งเพื่อปลดล็อกเสียง แล้วหน้าต่างนี้เล่นเสียงเวททั้งหมด (ของตัวเองและของคนอื่น)
 import OBR from "@owlbear-rodeo/sdk";
-import { SOUND_CH, SOUNDS } from "./spells.js?v=2.32.0";
+import { SOUND_CH, SOUNDS } from "./spells.js?v=2.33.0";
 
 const btn = document.getElementById("btn");
 const MUTE_KEY = "th.invoker-fx/sound-muted";
