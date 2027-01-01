@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.30.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.31.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -284,6 +284,66 @@ function fresnelSphere(color, opacity = 1) {
   });
   return new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), mat);
 }
+
+// ---------- EMP แบบริบบิ้นพลังรุ้ง (v2.31) ----------
+// ทรงกลม/โดมพลังผิวลายหินอ่อนรุ้ง ฟ้า-ชมพู-ม่วง ขอบเรืองแสง ไหลวนตามเวลา · uDark = เปลี่ยนเป็นม่วงเข้มตอนท้าย
+function iriSphere() {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uDark: { value: 0 } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main() {
+        vP = position; vN = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uTime, uOpacity, uDark; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      float n3(vec3 p) { return sin(p.x * 3.1 + sin(p.y * 2.3 + uTime * 1.3) * 1.7) * sin(p.y * 2.7 + sin(p.z * 3.3 - uTime) * 1.5) * sin(p.z * 2.9 + sin(p.x * 1.9 + uTime * 0.7) * 1.3); }
+      void main() {
+        float f = pow(1.0 - abs(dot(vN, vV)), 2.0);
+        float m = n3(vP * 2.2) * 0.5 + 0.5, m2 = n3(vP * 4.7 + 3.0) * 0.5 + 0.5;
+        vec3 cyan = vec3(0.45, 0.95, 1.0), pink = vec3(1.0, 0.45, 0.85), vio = vec3(0.55, 0.35, 1.0), deep = vec3(0.35, 0.08, 0.6);
+        vec3 col = mix(mix(cyan, pink, smoothstep(0.3, 0.7, m)), vio, smoothstep(0.55, 0.95, m2));
+        col = mix(col, deep, uDark * 0.85);
+        float vein = smoothstep(0.92, 1.0, 1.0 - abs(m - 0.5) * 2.0) * 0.8;   // เส้นสายพลังเรืองแสงบนผิว
+        gl_FragColor = vec4(col * (0.4 + f * 0.95 + vein * 0.8) , (0.2 + f * 0.6 + vein * 0.4) * uOpacity);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(1, 48, 28), mat);
+}
+// ริบบิ้นแสงแบน ๆ ตามเส้นทางจุด (อัปเดตทุกเฟรม) · หัวสว่าง หางจางหาย · สีไล่จาก c0 (หัว) ไป c1
+class Ribbon {
+  constructor(n, c0, c1) {
+    this.n = n; this.c0 = C(c0); this.c1 = C(c1);
+    this.pos = new Float32Array(n * 2 * 3); this.col = new Float32Array(n * 2 * 3);
+    const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("color", new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false;
+    this.t = new THREE.Vector3(); this.s = new THREE.Vector3(); this.view = new THREE.Vector3(0, -0.35, 1).normalize(); this.tmp = new THREE.Color();
+  }
+  // pts: Vector3[n] จากหัว (0) ไปหาง · width(k) ความกว้างที่สัดส่วน k · bright 0..1
+  set(pts, width, bright = 1) {
+    const { n, pos, col, t, s, view, tmp } = this;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+      t.subVectors(q, o); if (t.lengthSq() < 1e-9) t.set(1, 0, 0); t.normalize();
+      s.crossVectors(t, view); if (s.lengthSq() < 1e-6) s.set(1, 0, 0); s.normalize();
+      const k = i / (n - 1), w = width(k);
+      pos[i * 6] = p.x + s.x * w; pos[i * 6 + 1] = p.y + s.y * w; pos[i * 6 + 2] = p.z + s.z * w;
+      pos[i * 6 + 3] = p.x - s.x * w; pos[i * 6 + 4] = p.y - s.y * w; pos[i * 6 + 5] = p.z - s.z * w;
+      tmp.copy(this.c0).lerp(this.c1, Math.min(1, k * 1.6)).multiplyScalar(bright * (1 - k) ** 1.4 * (k < 0.05 ? k / 0.05 * 0.6 + 0.4 : 1));
+      for (const j of [0, 3]) { col[i * 6 + j] = tmp.r; col[i * 6 + j + 1] = tmp.g; col[i * 6 + j + 2] = tmp.b; }
+    }
+    this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+}
+
 // เส้นสายฟ้า
 class Bolt {
   constructor(color, segs = 14) {
@@ -778,80 +838,106 @@ const SPELL_FX = {
   },
 
   // ------------------------------ WWW
+  // EMP (v2.31 ตามคลิปตัวอย่าง): ลูกพลังริบบิ้นรุ้ง ฟ้า-ชมพู-ม่วง ก่อตัวหมุนวนที่พื้น → แสงวาบดาวสี่แฉก
+  // → ดาวหางริบบิ้นบิดเกลียวพุ่งขึ้นฟ้าแล้วโค้งดิ่งลงกลางวง → ตูม (2.1 วิ ตรงเสียง): โดมพลังผิวลายรุ้งขยายเต็มรัศมี
+  //   มีใบมีดพลังหมุนวนข้างใน ขอบเรืองแสง คลื่นกระแทก ประกายกระจาย → โดมเปลี่ยนเป็นม่วงเข้มแล้วจางหาย
   emp(fx) {
     const T = textures();
-    const violet = C("#8f6bff"), cyan = C("#7fe3ff"), white = C("#f2eaff");
-    const sphere = fx.add(fresnelSphere("#8a63ff", 0));
-    const inner = fx.add(fresnelSphere("#c9b6ff", 0));
-    const ground = fx.add(plane(T.disc, violet, 1, 0));
-    const shock = fx.add(plane(T.ring, cyan, 0.01, 0));
-    const flash = fx.add(plane(T.glow, white, 0.01, 0));
-    const bolts = [];
-    for (let i = 0; i < 6; i++) { const b = new Bolt(i % 2 ? cyan : white, 12); fx.add(b.line); bolts.push(b); }
-    const suck = fx.particles(500);
-    const burst = fx.particles(500);
-    const BOOM = 2.1;
-    let boomed = false, nextBolt = 0;
-    const v = new THREE.Vector3(), w = new THREE.Vector3();
-    const randOnSphere = (out, r) => {
-      const u = rand(-1, 1), a = rand(0, TAU), s = Math.sqrt(1 - u * u);
-      return out.set(s * Math.cos(a) * r, s * Math.sin(a) * r, Math.abs(u) * r);
+    const cyan = C("#7fefff"), pink = C("#ff79d8"), vio = C("#9b6bff"), white = C("#ffffff");
+    const H = Math.min(2.4, fx.zCap || 2.4);
+    const FORM = 0.9, BOOM = 2.1, END = 3.9;
+    const SX = -1.55, SY = 0.35;                                            // จุดก่อตัวของลูกพลัง (ข้างวง)
+    // --- ช่วงก่อตัว: ลูกพลังเล็ก + ริบบิ้นวงโค้งหมุนรอบ
+    const orb = fx.add(iriSphere()); orb.position.set(SX, SY, 0.32);
+    const arcs = new THREE.Group(); arcs.position.set(SX, SY, 0.32); fx.root.add(arcs);
+    const arcCols = ["#7fefff", "#ff79d8", "#c9b6ff", "#ffffff", "#7fefff", "#ff9be6"];
+    const arcM = arcCols.map((c, i) => {
+      const m = new THREE.Mesh(fx.track(new THREE.TorusGeometry(1, 0.035, 4, 40, Math.PI * (1.1 + (i % 3) * 0.25))), fx.track(new THREE.MeshBasicMaterial({ color: C(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
+      m.rotation.set(rand(0, TAU), rand(0, TAU), rand(0, TAU)); m.userData.spin = new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(2, 5)); arcs.add(m); return m;
+    });
+    const sparkle = fx.particles(700);
+    const star = fx.add(plane(T.glow, white, 0.01, 0)); star.position.set(SX, SY, 0.35);
+    const starH = fx.add(plane(T.glow, white, 0.01, 0)); starH.position.set(SX, SY, 0.36);
+    const gring = fx.add(plane(T.ring, vio, 0.01, 0)); gring.position.set(SX, SY, 0.02);
+    // --- ดาวหางริบบิ้น
+    const N = 40, strands = [0, 1, 2, 3, 4, 5].map((i) => { const r = new Ribbon(N, i % 2 ? "#ffffff" : "#d8fbff", ["#7fefff", "#ff79d8", "#9b6bff"][i % 3]); fx.add(r.mesh); return r; });
+    const pts = Array.from({ length: N }, () => new THREE.Vector3());
+    const path = (u) => {                                                     // จากจุดก่อตัว (ข้างวง) พุ่งโค้งขึ้นฟ้าแล้วดิ่งลงกลางวง
+      u = Math.min(1, u);
+      const z = (0.32 * (1 - u) + 0.05 * u) + (H - 0.3) * Math.sin(u * Math.PI) ** 0.9;
+      return new THREE.Vector3(SX * (1 - u) ** 1.3, SY * (1 - u) + Math.sin(u * Math.PI * 2) * 0.12, Math.max(0.05, z));
     };
+    const head = fx.add(plane(T.glow, white, 0.01, 0));
+    // --- โดมหลังระเบิด
+    const dome = fx.add(iriSphere()); dome.visible = false;
+    const blades = new THREE.Group(); fx.root.add(blades);
+    const bladeM = [0, 1, 2, 3, 4].map((i) => {
+      const m = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.75, 0.05, 3, 48, Math.PI * 0.9)), fx.track(new THREE.MeshBasicMaterial({ color: C(["#e8fbff", "#7fefff", "#ff9be6", "#c9b6ff", "#ffffff"][i]), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
+      m.scale.set(1, 0.35, 1); m.rotation.set(rand(0.3, 1.2), rand(0, TAU), rand(0, TAU)); m.userData.w = rand(1.5, 3) * (i % 2 ? 1 : -1); blades.add(m); return m;
+    });
+    const rim = fx.add(plane(T.ring, cyan, 0.01, 0)); rim.position.z = 0.03;
+    const shock = fx.add(plane(T.ring, pink, 0.01, 0)); shock.position.z = 0.025;
+    const flash = fx.add(plane(T.glow, white, 0.01, 0)); flash.position.z = 0.5;
+    const burst = fx.particles(600);
+    let boomed = false, flashed = false;
+    const colOf = () => [cyan, pink, vio, white][(Math.random() * 4) | 0];
     return {
-      duration: 3.3,
+      duration: END,
       update(t) {
-        const charge = seg(t, 0, BOOM);
-        const pulse = 1 + Math.sin(t * 18) * 0.04 * charge;
-        if (t < BOOM) {
-          const r = (0.25 + 0.75 * easeOut(charge)) * pulse;
-          sphere.scale.set(r, r, r);
-          inner.scale.setScalar(r * 0.5);
-          sphere.material.uniforms.uOpacity.value = 0.4 + 0.6 * charge;
-          inner.material.uniforms.uOpacity.value = 0.5 * charge;
-          ground.material.opacity = 0.35 * charge;
-          ground.scale.setScalar(r * 1.1);
-          for (let i = 0; i < 5; i++) {
-            const a = rand(0, TAU), rr = rand(1.1, 1.5);
-            suck.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0, 0.8),
-              vx: -Math.cos(a) * rr * 1.6, vy: -Math.sin(a) * rr * 1.6, vz: -0.3,
-              ttl: 0.6, size: rand(0.03, 0.06), size1: 0.01, color: Math.random() < 0.5 ? cyan : violet });
+        orb.material.uniforms.uTime.value = t; dome.material.uniforms.uTime.value = t;
+        // ---------- ก่อตัว
+        if (t < FORM + 0.15) {
+          const k = seg(t, 0, FORM), r = 0.08 + 0.2 * easeOut(k);
+          orb.scale.setScalar(r * (1 + Math.sin(t * 20) * 0.05)); orb.material.uniforms.uOpacity.value = 0.9 * seg(t, 0, 0.2) * (1 - seg(t, FORM, FORM + 0.12));
+          arcs.scale.setScalar(r * 1.25);
+          for (const m of arcM) { m.rotation.x += m.userData.spin.x * 0.016; m.rotation.y += m.userData.spin.y * 0.016; m.rotation.z += m.userData.spin.z * 0.016; m.material.opacity = 0.85 * seg(t, 0, 0.25) * (1 - seg(t, FORM, FORM + 0.1)); }
+          for (let i = 0; i < 4; i++) {                                      // ประกายถูกดูดเข้าหาลูกพลัง
+            const a = rand(0, TAU), rr = rand(0.5, 0.9);
+            sparkle.emit({ x: SX + Math.cos(a) * rr, y: SY + Math.sin(a) * rr, z: 0.32 + rand(-0.3, 0.3), vx: -Math.cos(a) * rr * 2, vy: -Math.sin(a) * rr * 2, vz: 0, ttl: 0.45, size: rand(0.02, 0.04), size1: 0, color: colOf() });
           }
-          if (t > nextBolt) {
-            nextBolt = t + 0.07;
-            for (const b of bolts) {
-              if (Math.random() < 0.6) { b.set(randOnSphere(v, r * 0.95), randOnSphere(w, r * 0.95), 0.25); b.line.material.opacity = 1; }
-              else b.line.material.opacity = 0;
+          gring.scale.setScalar(0.18 + 0.12 * k); gring.material.opacity = 0.5 * k;
+        } else { orb.material.uniforms.uOpacity.value = 0; for (const m of arcM) m.material.opacity = 0; }
+        // ---------- แสงวาบดาวสี่แฉกตอนพุ่งขึ้น
+        if (t >= FORM && !flashed) { flashed = true; for (let i = 0; i < 60; i++) { const a = rand(0, TAU), s = rand(0.5, 2); sparkle.emit({ x: SX, y: SY, z: 0.35, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rand(-0.5, 1), drag: 2.5, ttl: rand(0.4, 0.8), size: rand(0.02, 0.05), size1: 0, color: colOf() }); } }
+        { const k = seg(t, FORM, FORM + 0.35), on = t >= FORM ? 1 - k : 0;
+          star.scale.set(0.9 * on + 0.001, 0.06 * on + 0.001, 1); star.material.opacity = on;
+          starH.scale.setScalar(0.35 * on + 0.001); starH.material.opacity = on;
+          if (t >= FORM) { gring.scale.setScalar(0.3 + 0.4 * k); gring.material.opacity = 0.5 * (1 - seg(t, FORM, BOOM)); } }
+        // ---------- ดาวหางริบบิ้น
+        const fly = t >= FORM && t < BOOM + 0.25;
+        if (fly) {
+          const uh = Math.min(1, seg(t, FORM, BOOM)), tailLen = 0.42;
+          strands.forEach((rb, si) => {
+            const ph = (si / strands.length) * TAU;
+            for (let i = 0; i < N; i++) {
+              const k = i / (N - 1), u = Math.max(0, uh - k * tailLen);
+              const p = path(u), rad = (0.03 + 0.22 * k ** 0.9) * (1 + 0.3 * Math.sin(si * 1.7)), ang = ph + u * 26 - t * 6 + k * 3;
+              pts[i].set(p.x + Math.cos(ang) * rad * 0.6, p.y + Math.sin(ang) * rad, p.z + Math.cos(ang + 1.3) * rad * 0.5);
             }
-          }
-        } else {
-          if (!boomed) {
-            boomed = true;
-            for (let i = 0; i < 320; i++) {
-              const a = rand(0, TAU), sp = rand(1.2, 4);
-              burst.emit({ x: 0, y: 0, z: rand(0.05, 0.5), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.5, 1.5),
-                drag: 2.2, ttl: rand(0.5, 1.1), size: rand(0.04, 0.1), size1: 0.0, color: Math.random() < 0.5 ? cyan : white });
-            }
-          }
-          const k = seg(t, BOOM, BOOM + 0.18);
-          const r = Math.max(0.0001, 1.05 * (1 - k));
-          sphere.scale.setScalar(r); inner.scale.setScalar(r * 0.5);
-          sphere.material.uniforms.uOpacity.value = 1 - k;
-          inner.material.uniforms.uOpacity.value = 0.5 * (1 - k);
-          ground.material.opacity = 0.35 * (1 - seg(t, BOOM, BOOM + 0.6));
-          const s = seg(t, BOOM, BOOM + 0.6);
-          shock.scale.setScalar(0.3 + 1.5 * easeOut(s));
-          shock.material.opacity = 1 - s;
-          const f = seg(t, BOOM, BOOM + 0.4);
-          flash.scale.setScalar(0.6 + 2.2 * easeOut(f));
-          flash.material.opacity = 1 - f;
-          const bk = seg(t, BOOM, BOOM + 0.35);
-          bolts.forEach((b, i) => {
-            if (bk < 1 && Math.random() < 0.5) {
-              const a = (i / bolts.length) * TAU + rand(-0.3, 0.3);
-              b.set(v.set(0, 0, 0.2), w.set(Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0.02), 0.18);
-            }
-            b.line.material.opacity = 1 - bk;
+            const fade = 1 - seg(t, BOOM, BOOM + 0.2);
+            rb.set(pts, (k) => (0.018 + 0.03 * (1 - Math.abs(k - 0.35) * 2)) * (si % 2 ? 0.7 : 1), fade * (si % 2 ? 0.9 : 1.3));
           });
+          const hp = path(uh); head.position.set(hp.x, hp.y, hp.z + 0.02); head.scale.setScalar(0.18 + 0.04 * Math.sin(t * 30)); head.material.opacity = 1 - seg(t, BOOM, BOOM + 0.1);
+          if (Math.random() < 0.9) sparkle.emit({ x: hp.x + rand(-0.08, 0.08), y: hp.y + rand(-0.08, 0.08), z: hp.z, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3), vz: rand(-0.6, 0.1), ttl: rand(0.3, 0.7), size: rand(0.02, 0.04), size1: 0, color: colOf() });
+        } else { for (const rb of strands) rb.mesh.visible = t < FORM ? false : rb.mesh.visible && false; head.material.opacity = 0; }
+        if (t >= FORM && t < BOOM + 0.25) for (const rb of strands) rb.mesh.visible = true;
+        // ---------- ตูม: โดมพลัง
+        if (t >= BOOM) {
+          if (!boomed) {
+            boomed = true; dome.visible = true; fx.shake(0.35, 0.5); fx.flash(0.5, 0.35);
+            for (let i = 0; i < 360; i++) { const a = rand(0, TAU), sp = rand(1, 3.5); burst.emit({ x: 0, y: 0, z: rand(0.05, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.3, 1.6), drag: 2.2, ttl: rand(0.6, 1.3), size: rand(0.03, 0.08), size1: 0, color: colOf() }); }
+          }
+          const q = t - BOOM, grow = easeOut(seg(q, 0, 0.35)), fade = 1 - seg(t, END - 0.7, END);
+          const wob = 1 + Math.sin(q * 7) * 0.03;
+          dome.scale.set(1.02 * grow * wob, 0.95 * grow / wob, 0.78 * grow); dome.position.z = 0.02;
+          dome.material.uniforms.uOpacity.value = Math.min(1, q / 0.12) * fade;
+          dome.material.uniforms.uDark.value = seg(t, BOOM + 0.9, END - 0.5);
+          blades.scale.setScalar(grow); blades.position.z = 0.35 * grow;
+          for (const m of bladeM) { m.rotation.z += m.userData.w * 0.016; m.material.opacity = 0.75 * Math.min(1, q / 0.2) * (1 - seg(t, BOOM + 0.9, END - 0.6)); }
+          rim.scale.setScalar(1.05 * grow); rim.material.opacity = 0.8 * fade;
+          const s = seg(q, 0, 0.7); shock.scale.setScalar(0.4 + 1.6 * easeOut(s)); shock.material.opacity = 0.9 * (1 - s);
+          const f = seg(q, 0, 0.35); flash.scale.setScalar(0.6 + 1.8 * easeOut(f)); flash.material.opacity = 1 - f;
+          if (q < 1.2 && Math.random() < 0.7) { const a = rand(0, TAU), rr = rand(0.2, 0.95); burst.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0.05, 0.6), vx: 0, vy: 0, vz: rand(0.1, 0.5), ttl: rand(0.3, 0.6), size: rand(0.03, 0.05), size1: 0, color: colOf() }); }
         }
       },
     };
