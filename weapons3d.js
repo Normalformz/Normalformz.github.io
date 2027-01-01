@@ -1,7 +1,7 @@
 // โมเดลอาวุธ 3D ตามลิสต์อาวุธ D&D (Attack FX) · หน่วย 1 = 1 ช่อง grid
 // ทุกชิ้น: ปลาย/หัวอาวุธชี้ +x · ช่วงจับอยู่ฝั่ง -x · ด้ามอยู่บนแกน x · ด้านแบนของใบอยู่ในระนาบ xy (หน้าใบชี้ +z)
 // โทนเดียวกับอาวุธเดิม: เหล็กเงา + ทองเหลือง/ทอง + หนัง + อัญมณีเรืองแสงเล็กน้อย
-// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.35.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
+// ใช้: import { WEAPON_MODELS } from "./weapons3d.js?v=2.36.0" · WEAPON_MODELS[id](fx) → THREE.Group (fx ต้องมี fx.track(x) คืน x)
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
@@ -362,13 +362,49 @@ const RAW = {
     g.add(at(coneX(fx, 0.022, 0.12, 8), metal(fx, 0xd6dde8), 0.96));
     return g;
   },
-  maul(fx) {                                  // ค้อนใหญ่: ด้ามยาว หัวค้อนสี่เหลี่ยมใหญ่สองหน้า
-    const g = new THREE.Group();
-    haft(fx, g, -0.65, 0.55, 0.028, { grip: 0.3, wood: 0x4a301c, bands: [0.0, 0.4] });
-    const iron = metal(fx, 0x6a717c), dark = metal(fx, 0x3e434a);
-    g.add(at(box(fx, 0.2, 0.2, 0.42), iron, 0.6));
-    for (const z of [0.22, -0.22]) g.add(at(box(fx, 0.23, 0.23, 0.04), dark, 0.6, 0, z));
-    g.add(at(box(fx, 0.22, 0.03, 0.3), brass(fx), 0.6, 0.1));
+  maul(fx) {                                  // ค้อนใหญ่ "ค้อนหินรูน": หัวเหล็กดำแปดเหลี่ยม ขอบทอง อักษรรูนอำพันเรืองแสง อัญมณีกลาง หนามยอด
+    const g = new THREE.Group();                // ด้ามไม้มะเกลือพันลวดทองเกลียว · ช่วงจับหนังพันไขว้ · ปลอกคอกลีบทอง · ปุ่มท้ายทองมีอัญมณี
+    const ebony = mat(fx, 0x24160f, 0.45), leather = mat(fx, 0x3a2216, 0.9), strap = mat(fx, 0x1c110b, 0.95);
+    const gold = brass(fx), iron = metal(fx, 0x2e343d, 0.32), stone = metal(fx, 0x56606e, 0.5), amber = glow(fx, 0xffb347), core = glow(fx, 0xfff0c0);
+    for (const m of [iron, stone]) { m.metalness = 0.28; m.emissive.set(0x141a24); }   // < 0.3 = ไม่ถูกย้อมสีธาตุ คงสีเหล็กดำ
+    // ด้าม
+    g.add(at(cylX(fx, 0.024, 1.22, 12, 0.03), ebony, -0.1));
+    const pts = []; for (let i = 0; i <= 160; i++) { const u = i / 160, a = u * TAU * 6; pts.push(new THREE.Vector3(-0.32 + u * 0.76, Math.cos(a) * 0.03, Math.sin(a) * 0.03)); }
+    g.add(new THREE.Mesh(fx.track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.0045, 5)), gold));
+    for (const x of [-0.05, 0.2]) g.add(ring(fx, 0.031, 0.006, amber, x));            // วงรูนเรืองแสงบนด้าม
+    // ช่วงจับหนัง + สายพันไขว้
+    g.add(at(cylX(fx, 0.031, 0.3), leather, -0.53));
+    for (let i = 0; i < 7; i++) { const r = ring(fx, 0.032, 0.005, strap, -0.66 + i * 0.044); r.rotation.z = (i % 2 ? 0.35 : -0.35); g.add(r); }
+    for (const x of [-0.37, -0.69]) g.add(ring(fx, 0.034, 0.007, gold, x));
+    // ปุ่มท้าย: กลีบทอง + อัญมณี
+    g.add(at(coneX(fx, 0.045, 0.06, 8), gold, -0.73).rotateZ(Math.PI));
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4; const f = at(box(fx, 0.06, 0.012, 0.03), gold, -0.75, Math.cos(a) * 0.035, Math.sin(a) * 0.035); f.rotation.x = a; g.add(f); }
+    g.add(sphere(fx, 0.03, gold, -0.79)); g.add(gem(fx, 0xffb347, 0.02, -0.82));
+    // ปลอกคอใต้หัว: ชั้นทอง + กลีบยาว 4 แฉกลงมาตามด้าม
+    for (const [x, r] of [[0.44, 0.036], [0.47, 0.042], [0.5, 0.036]]) g.add(ring(fx, r, 0.008, gold, x));
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + TAU / 8, l = flat(fx, [[0.5, 0.014], [0.33, 0], [0.5, -0.014]], 0.004, gold, 0.002);
+      delete l.userData.blade; const p = new THREE.Group(); p.rotation.x = a; l.position.z = 0.03; p.add(l); g.add(p);
+    }
+    // หัวค้อน (ยาวตามแกน y)
+    const H = 0.64;
+    g.add(at(box(fx, 0.2, 0.36, 0.17), iron, H));
+    g.add(at(box(fx, 0.215, 0.06, 0.185), gold, H));                                     // แถบทองกลาง
+    for (const s of [1, -1]) {
+      const cap = at(fx.track(new THREE.CylinderGeometry(0.135, 0.12, 0.06, 8)), gold, H, s * 0.2); cap.rotation.y = Math.PI / 8; g.add(cap);
+      const face = at(fx.track(new THREE.CylinderGeometry(0.115, 0.13, 0.05, 8)), stone, H, s * 0.245); face.rotation.y = Math.PI / 8; g.add(face);
+      const rr = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.075, 0.006, 5, 8)), amber); rr.rotation.set(Math.PI / 2, 0, Math.PI / 8); rr.position.set(H, s * 0.272, 0); g.add(rr);
+      g.add(at(fx.track(new THREE.OctahedronGeometry(0.03)), amber, H, s * 0.272));
+      for (const z of [0.088, -0.088]) g.add(at(box(fx, 0.205, 0.018, 0.006), gold, H, s * 0.158, z));   // ขอบทองบางใกล้หน้าค้อน
+      // รูนบนหน้าข้าง (หันหากล้อง)
+      for (const [dx, dy, w, h] of [[0, 0.02, 0.008, 0.07], [-0.03, 0.04, 0.05, 0.007], [0.03, 0.0, 0.05, 0.007]]) g.add(at(box(fx, w, h, 0.004), amber, H + dx, s * (0.125 + dy - 0.02), 0.093));
+    }
+    // อัญมณีกลางหัว (หน้าหันกล้อง) + กรอบทอง
+    { const fr = new THREE.Mesh(fx.track(new THREE.TorusGeometry(0.045, 0.008, 6, 18)), gold); fr.position.set(H, 0, 0.095); g.add(fr); }
+    g.add(at(fx.track(new THREE.OctahedronGeometry(0.042)), amber, H, 0, 0.1)); g.add(at(fx.track(new THREE.OctahedronGeometry(0.02)), core, H, 0, 0.13));
+    // หนามยอด + หนามมุม
+    g.add(at(coneX(fx, 0.05, 0.16, 6), gold, H + 0.17));
+    for (const s of [1, -1]) { const c = at(coneX(fx, 0.025, 0.08, 6), gold, H + 0.11, s * 0.15); c.rotation.z = s * 0.5; g.add(c); }
     return g;
   },
   pike(fx) {                                  // ทวน: ด้ามยาวมาก ปลายใบแคบยาว + ลังกาเหล็ก (langet)
