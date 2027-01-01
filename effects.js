@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.36.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.36.1";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -416,10 +416,16 @@ function wmodel(fx, builder, ...args) {
   let g;
   if (!make) g = builder(fx, ...args);
   else {
-    const inner = make(fx), mb = new THREE.Box3().setFromObject(inner);
-    const BIG = { greatsword: 1.4, greataxe: 1.25, maul: 1.25, greatclub: 1.25, halberd: 1.15, glaive: 1.15 };   // อาวุธสองมือ: ใหญ่กว่าโมเดลเดิม (ปลายยังตรงเป้า)
+    const HEAD = builder === buildHammer ? { maul: 0.64 }[fx.weapon] : undefined;   // ค้อนหัวทุบ: x กลางหัวในโมเดลใหม่
+    const inner = make(fx);
+    if (HEAD != null) inner.rotation.x = Math.PI / 2;   // หัวยาวตามแกน y → หมุนให้หน้าค้อนหันลงพื้น (ท่าทุบหมุนรอบแกน y)
+    const mb = new THREE.Box3().setFromObject(inner);
+    const BIG = { greatsword: 1.4, greataxe: 1.25, maul: 1.5, greatclub: 1.25, halberd: 1.15, glaive: 1.15 };   // อาวุธสองมือ: ใหญ่กว่าโมเดลเดิม (ปลายยังตรงเป้า)
     const k = (fb.max.x - fb.min.x) / Math.max(0.01, mb.max.x - mb.min.x) * (BIG[fx.weapon] || 1);
-    inner.scale.multiplyScalar(k); inner.position.x = fb.max.x - mb.max.x * k;
+    if (HEAD != null) {   // กลางหัวค้อนใหม่ = ตำแหน่งหัวค้อนเดิม → หน้าค้อนลงตรงจุดโดนพอดี
+      const kk = (HAMMER.headX - fb.min.x) / (HEAD - mb.min.x) * (BIG[fx.weapon] || 1);
+      inner.scale.multiplyScalar(kk); inner.position.x = HAMMER.headX - HEAD * kk;
+    } else { inner.scale.multiplyScalar(k); inner.position.x = fb.max.x - mb.max.x * k; }
     g = new THREE.Group(); g.add(inner);
     const th = THEME[fx.weapon], gm = gem(fx, th ? th[1] : 0x9fe8ff, 0.028, fb.max.x - (fb.max.x - fb.min.x) * 0.14, 0, 0.035);
     g.add(gm);
