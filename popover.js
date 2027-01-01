@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.34.1";
+import { SPELLS, WEAPONS, WEAPON_GROUPS, MENU_TABS, tabOf, ORB_COLORS, TOOL_ID, MODE_ID, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.35.0";
 
 const $ = (id) => document.getElementById(id);
 let settings = loadSettings();
