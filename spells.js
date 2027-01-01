@@ -138,7 +138,7 @@ const INVOKER = [
   { id: "coldsnap",       name: "Cold Snap",       orbs: "QQQ", radiusFt: 10 },
   { id: "ghostwalk",      name: "Ghost Walk",      orbs: "QQW", radiusFt: 10 },
   { id: "icewall",        name: "Ice Wall",        orbs: "QQE", radiusFt: 15, directional: true, hint: "รัศมี = ครึ่งความยาวกำแพง" },
-  { id: "emp",            name: "E.M.P.",          orbs: "WWW", radiusFt: 20 },
+  { id: "emp",            name: "E.M.P.",          orbs: "WWW", radiusFt: 20, fromCaster: true, hint: "ลากจากตัวผู้ร่ายไปจุดที่จะให้ระเบิด (ลูกพลังจะออกจากผู้ร่าย) · แตะเฉย ๆ = ระเบิดตรงนั้น" },
   { id: "tornado",        name: "Tornado",         orbs: "WWQ", radiusFt: 10, directional: true, travelFt: 50, hint: "พายุวิ่งไปข้างหน้าตามทิศตามระยะที่กรอก" },
   { id: "alacrity",       name: "Alacrity",        orbs: "WWE", radiusFt: 5 },
   { id: "sunstrike",      name: "Sun Strike",      orbs: "EEE", radiusFt: 10 },

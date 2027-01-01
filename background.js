@@ -3,7 +3,7 @@
 //  - คลิก = ร่ายตรงนั้นด้วยทิศเดิม / กดค้างแล้วลาก = เล็งทิศ ปล่อยแล้วร่าย
 //  - ส่งคำสั่งร่ายให้ทุกคนในห้อง แล้วเปิด overlay โปร่งใสเล่นเอฟเฟกต์ 3D
 import OBR, { buildLine } from "@owlbear-rodeo/sdk";
-import { WEAPONS, SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.31.0";
+import { WEAPONS, SPELLS, TOOL_ID, MODE_ID, CHANNEL, WALL_MODAL, SOUND_POP, loadSettings, saveSettings, radiusFor, travelFor, getWalls, setWalls, wallsFromMeta } from "./spells.js?v=2.32.0";
 
 const ICON = new URL("/icon.svg", location.origin).href;
 const AIM_COLOR = "#ff8a2a";
@@ -49,10 +49,12 @@ async function castAt(pos, angleOverride, dragDist = 0) {
     x: pos.x,
     y: pos.y,
     r: (radiusUnits / multiplier) * dpi * s.mult, // รัศมีในพิกัดฉาก
-    angle: spell.directional ? s.angle : 0,
+    angle: spell.directional || (spell.fromCaster && dragDist > 0) ? s.angle : 0,
     // ระยะเคลื่อนที่ในหน่วยรัศมี (คงระยะจริงไว้แม้ปรับตัวคูณ)
     travel: spell.travelFt ? travelFor(s, spell.id) / (radiusUnits * s.mult) : 0,
   };
+  // เวทที่ออกจากตัวผู้ร่าย (E.M.P.): ลากจากผู้ร่าย → จุดระเบิด · travel = ระยะลากในหน่วยรัศมี (เอฟเฟกต์วาดจุดระเบิดที่ปลายทาง)
+  if (spell.fromCaster && dragDist > 0) cast.travel = dragDist / cast.r;
   // Ice Wall: บันทึกลงฉาก ค้างอยู่จนกว่ามีคนกดลบ (overlay ของทุกคนจะวาดให้เอง)
   if (spell.persist || spell.id === "icewall") {
     cast.t = Date.now();
@@ -136,7 +138,7 @@ async function startAim(pos) {
   aim = mine;
   const s = loadSettings();
   const spell = SPELLS.find((x) => x.id === s.spell);
-  if (!spell?.directional && !spell?.attack) return; // เวทไม่มีทิศ ไม่ต้องโชว์เส้นเล็ง
+  if (!spell?.directional && !spell?.attack && !spell?.fromCaster) return; // เวทไม่มีทิศ ไม่ต้องโชว์เส้นเล็ง
   const { dpi } = await gridInfo();
   lastDpi = dpi;
   if (aim !== mine) return;

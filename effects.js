@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.31.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.32.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -846,7 +846,10 @@ const SPELL_FX = {
     const cyan = C("#7fefff"), pink = C("#ff79d8"), vio = C("#9b6bff"), white = C("#ffffff");
     const H = Math.min(2.4, fx.zCap || 2.4);
     const FORM = 0.9, BOOM = 2.1, END = 3.9;
-    const SX = -1.55, SY = 0.35;                                            // จุดก่อตัวของลูกพลัง (ข้างวง)
+    // ลากจากผู้ร่าย (travel > 0): ลูกพลังก่อตัวที่ผู้ร่าย (จุดเริ่ม 0,0) แล้วไประเบิดที่ปลายทาง (DX,0)
+    // แตะเฉย ๆ: ระเบิดตรงจุดที่แตะ ลูกพลังก่อตัวข้างวง
+    const DX = fx.travel > 0.3 ? fx.travel : 0;
+    const SX = DX ? 0 : -1.55, SY = DX ? 0 : 0.35;
     // --- ช่วงก่อตัว: ลูกพลังเล็ก + ริบบิ้นวงโค้งหมุนรอบ
     const orb = fx.add(iriSphere()); orb.position.set(SX, SY, 0.32);
     const arcs = new THREE.Group(); arcs.position.set(SX, SY, 0.32); fx.root.add(arcs);
@@ -865,7 +868,8 @@ const SPELL_FX = {
     const path = (u) => {                                                     // จากจุดก่อตัว (ข้างวง) พุ่งโค้งขึ้นฟ้าแล้วดิ่งลงกลางวง
       u = Math.min(1, u);
       const z = (0.32 * (1 - u) + 0.05 * u) + (H - 0.3) * Math.sin(u * Math.PI) ** 0.9;
-      return new THREE.Vector3(SX * (1 - u) ** 1.3, SY * (1 - u) + Math.sin(u * Math.PI * 2) * 0.12, Math.max(0.05, z));
+      const e2 = 1 - (1 - u) ** 1.3;
+      return new THREE.Vector3(SX + (DX - SX) * e2, SY * (1 - u) + Math.sin(u * Math.PI * 2) * 0.12, Math.max(0.05, z));
     };
     const head = fx.add(plane(T.glow, white, 0.01, 0));
     // --- โดมหลังระเบิด
@@ -879,6 +883,7 @@ const SPELL_FX = {
     const shock = fx.add(plane(T.ring, pink, 0.01, 0)); shock.position.z = 0.025;
     const flash = fx.add(plane(T.glow, white, 0.01, 0)); flash.position.z = 0.5;
     const burst = fx.particles(600);
+    for (const o of [dome, blades, rim, shock, flash]) o.position.x += DX;   // จุดระเบิดอยู่ที่ปลายทาง
     let boomed = false, flashed = false;
     const colOf = () => [cyan, pink, vio, white][(Math.random() * 4) | 0];
     return {
@@ -925,11 +930,11 @@ const SPELL_FX = {
         if (t >= BOOM) {
           if (!boomed) {
             boomed = true; dome.visible = true; fx.shake(0.35, 0.5); fx.flash(0.5, 0.35);
-            for (let i = 0; i < 360; i++) { const a = rand(0, TAU), sp = rand(1, 3.5); burst.emit({ x: 0, y: 0, z: rand(0.05, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.3, 1.6), drag: 2.2, ttl: rand(0.6, 1.3), size: rand(0.03, 0.08), size1: 0, color: colOf() }); }
+            for (let i = 0; i < 360; i++) { const a = rand(0, TAU), sp = rand(1, 3.5); burst.emit({ x: DX, y: 0, z: rand(0.05, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-0.3, 1.6), drag: 2.2, ttl: rand(0.6, 1.3), size: rand(0.03, 0.08), size1: 0, color: colOf() }); }
           }
           const q = t - BOOM, grow = easeOut(seg(q, 0, 0.35)), fade = 1 - seg(t, END - 0.7, END);
           const wob = 1 + Math.sin(q * 7) * 0.03;
-          dome.scale.set(1.02 * grow * wob, 0.95 * grow / wob, 0.78 * grow); dome.position.z = 0.02;
+          dome.scale.set(1.02 * grow * wob, 0.95 * grow / wob, 0.78 * grow); dome.position.set(DX, 0, 0.02);
           dome.material.uniforms.uOpacity.value = Math.min(1, q / 0.12) * fade;
           dome.material.uniforms.uDark.value = seg(t, BOOM + 0.9, END - 0.5);
           blades.scale.setScalar(grow); blades.position.z = 0.35 * grow;
@@ -937,7 +942,7 @@ const SPELL_FX = {
           rim.scale.setScalar(1.05 * grow); rim.material.opacity = 0.8 * fade;
           const s = seg(q, 0, 0.7); shock.scale.setScalar(0.4 + 1.6 * easeOut(s)); shock.material.opacity = 0.9 * (1 - s);
           const f = seg(q, 0, 0.35); flash.scale.setScalar(0.6 + 1.8 * easeOut(f)); flash.material.opacity = 1 - f;
-          if (q < 1.2 && Math.random() < 0.7) { const a = rand(0, TAU), rr = rand(0.2, 0.95); burst.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0.05, 0.6), vx: 0, vy: 0, vz: rand(0.1, 0.5), ttl: rand(0.3, 0.6), size: rand(0.03, 0.05), size1: 0, color: colOf() }); }
+          if (q < 1.2 && Math.random() < 0.7) { const a = rand(0, TAU), rr = rand(0.2, 0.95); burst.emit({ x: DX + Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0.05, 0.6), vx: 0, vy: 0, vz: rand(0.1, 0.5), ttl: rand(0.3, 0.6), size: rand(0.03, 0.05), size1: 0, color: colOf() }); }
         }
       },
     };
