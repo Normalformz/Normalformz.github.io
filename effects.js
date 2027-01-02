@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.39.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.40.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -683,16 +683,37 @@ const SPELL_FX = {
     const T = textures();
     const H = Math.min(10, fx.zCap);
     const gold = C("#ffc14d"), white = C("#fff8e4"), orange = C("#ff7a1a"), red = C("#ff3d0a"), rock = C("#2a1a10");
-    // ---- ช่วงเตือน: วงเวทพิธีกรรม (v2.37) — กางออก ชั้นหมุนสวนกัน แกนแดงมีเส้นสายฟ้าเต้น
-    const RT = ritualTex(), amber = C("#ffb04a");
-    const ring = (tex, col, z, blend) => { const m = fx.add(plane(tex, col, 1, 0, blend)); m.position.z = z; return m; };
-    const coreMat = ritualCoreMat(fx);                      // แกน: shader จาก RitualVFX (กลุ่มดาว + ramp สี)
-    const coreDisc = fx.add(new THREE.Mesh(fx.track(new THREE.PlaneGeometry(2, 2)), coreMat)); coreDisc.position.z = 0.0045; coreDisc.scale.setScalar(0.3);
-    const cOuter = ring(RT.outer, amber, 0.006), cRunes = ring(RT.runes, gold, 0.007), cInner = ring(RT.inner, amber, 0.008);
-    const halo = ring(T.glow, orange, 0.003); halo.scale.setScalar(1.3);
-    const LAYERS = [[cOuter, 0.18, 0], [cRunes, -0.45, 0.1], [cInner, 0.3, 0.2]];   // [mesh, ความเร็วหมุน, หน่วงเวลากาง]
+    // ---- ช่วงเตือน
+    const marker = fx.add(plane(T.ring, gold, 1, 0));
+    const rune = fx.add(plane(T.ring, orange, 1, 0));
+    const markerFill = fx.add(plane(T.disc, orange, 1, 0));
+    const thin = fx.add(beam(gold, 0)); thin.scale.set(0.06, 0.06, H);
+    // ---- ตอนผ่าลง
+    const corona = fx.add(beam(orange, 0)); corona.scale.set(0.001, 0.001, H);
+    const outer = fx.add(beam(gold, 0)); outer.scale.set(0.001, 0.001, H);
+    const core = fx.add(beam(white, 0)); core.scale.set(0.001, 0.001, H);
+    const flash = fx.add(plane(T.glow, white, 0.01, 0));
+    const shock1 = fx.add(plane(T.ring, white, 0.01, 0));
+    const shock2 = fx.add(plane(T.ring, orange, 0.01, 0));
+    const molten = fx.add(plane(T.disc, red, 1, 0));
+    const scorch = fx.add(plane(T.disc, C("#1e0b00"), 1.05, 0, THREE.NormalBlending));
+    const rays = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + rand(-0.15, 0.15), len = rand(1.2, 2.1);
+      const r = fx.add(plane(T.glow, i % 2 ? gold : white, 1, 0));
+      r.scale.set(len / 2, rand(0.05, 0.09), 1);
+      r.rotation.z = a;
+      r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.01);
+      rays.push(r);
+    }
+    const fall = fx.particles(300);
+    const embers = fx.particles(900);
+    const pillar = fx.particles(600);
+    const debris = fx.particles(140, { blending: THREE.NormalBlending });
+    const smoke = fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending });
+    const HIT = 1.1;
     // ---- หลุมดำหลังผ่า (v2.39): ทรงกลมดำ + จานพอกพูนหมุนวน (shader) + วงแสงโฟตอน + อนุภาคถูกดูดเป็นเกลียว
-    const BH_Z = 0.35, BH0 = 1.1 + 0.3, BH1 = 3.9;   // 1.1 = HIT (ประกาศด้านล่าง)   // เกิด / ยุบ
+    const BH_Z = 0.35, BH0 = HIT + 0.3, BH1 = 3.9;   // เกิด / ยุบ
     const bhCore = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
     bhCore.position.z = BH_Z; bhCore.scale.setScalar(0.001);
     const diskMat = fx.track(new THREE.ShaderMaterial({
@@ -719,54 +740,19 @@ const SPELL_FX = {
     const suck = fx.particles(500);
     const pop = fx.particles(260);
     let popped = false;
-    // (RitualVFX: Effect.Rate) hit-stop — นาฬิกาเอฟเฟกต์เดินช้าลงชั่วครู่ตอนกระแทก
-    let te = 0, lastReal = 0;
-    const RATE = (x) => (x >= 1.1 && x < 1.16 ? 0.18 : x >= 1.16 && x < 1.28 ? 0.18 + 0.82 * (x - 1.16) / 0.12 : 1);
-    const thin = fx.add(beam(gold, 0)); thin.scale.set(0.06, 0.06, H);
-    // ---- ตอนผ่าลง
-    const corona = fx.add(beam(orange, 0)); corona.scale.set(0.001, 0.001, H);
-    const outer = fx.add(beam(gold, 0)); outer.scale.set(0.001, 0.001, H);
-    const core = fx.add(beam(white, 0)); core.scale.set(0.001, 0.001, H);
-    const flash = fx.add(plane(T.glow, white, 0.01, 0));
-    const shock1 = fx.add(plane(T.ring, white, 0.01, 0));
-    const shock2 = fx.add(plane(T.ring, orange, 0.01, 0));
-    const molten = fx.add(plane(T.disc, red, 1, 0));
-    const scorch = fx.add(plane(T.disc, C("#1e0b00"), 1.05, 0, THREE.NormalBlending));
-    const rays = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU + rand(-0.15, 0.15), len = rand(1.2, 2.1);
-      const r = fx.add(plane(T.glow, i % 2 ? gold : white, 1, 0));
-      r.scale.set(len / 2, rand(0.05, 0.09), 1);
-      r.rotation.z = a;
-      r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.01);
-      rays.push(r);
-    }
-    const fall = fx.particles(300);
-    const embers = fx.particles(900);
-    const pillar = fx.particles(600);
-    const debris = fx.particles(140, { blending: THREE.NormalBlending });
-    const smoke = fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending });
-    const HIT = 1.1;
     let hit = false;
     return {
       duration: BH1 + 0.9,
-      update(tReal) {
-        te += Math.max(0, tReal - lastReal) * RATE(te); lastReal = tReal;
-        const t = te;
+      update(t) {
         const w = seg(t, 0, HIT);
-        // ---- เตือน: วงเวทกางออกทีละชั้น หมุนสวนกัน เร่งเมื่อใกล้ผ่า · ตอนผ่า: วาบขาวแล้วขยายจาง
-        const after = seg(t, HIT, HIT + 0.9), flare = t >= HIT ? Math.max(0, 1 - seg(t, HIT, HIT + 0.3)) : 0;
-        for (const [m, sp, d] of LAYERS) {
-          const o = rvGrow(t - d, 0.5);
-          m.scale.setScalar(Math.max(0.001, (0.55 + 0.45 * o) * (1 - 0.85 * easeIn(after))));   // ถูกดูดเข้าหลุมดำ
-          m.rotation.z = sp * t * (1 + 1.5 * w * w) + sp * 6 * after * after;
-          m.material.opacity = (Math.min(1, seg(t, d, d + 0.3)) * (0.75 + 0.25 * w + 0.08 * Math.sin(t * 23 + d * 9)) + flare * 0.6) * (1 - after);
-          m.material.color.copy(amber).lerp(white, flare * 0.8 + 0.25 * w * w);
-        }
-        const cin = seg(t, 0.15, 0.6);
-        coreMat.uniforms.uTime.value = t * 2; coreMat.uniforms.uHeat.value = w * w + flare;
-        coreMat.uniforms.uOpacity.value = cin * 0.95 * (1 - after); coreDisc.scale.setScalar(0.3 * (0.5 + 0.5 * rvGrow(t - 0.15, 0.45))); coreDisc.rotation.z = -t * 0.4;
-        halo.material.opacity = (0.18 + 0.3 * w * w + flare * 0.5) * (1 - after);
+        // ---- เตือน: วงทองหดเข้า วงรูนหมุน แสงจากฟ้าไหลลงมารวมกลางวง
+        marker.material.opacity = t < HIT ? 0.45 + 0.5 * w + Math.sin(t * 34) * 0.12 : Math.max(0, 1 - seg(t, HIT, HIT + 0.25));
+        marker.scale.setScalar(1.25 - 0.25 * w);
+        rune.rotation.z = t * 4;
+        rune.scale.setScalar(0.65 + 0.1 * Math.sin(t * 10));
+        rune.material.opacity = t < HIT ? 0.6 * w : 0;
+        markerFill.material.opacity = t < HIT ? 0.35 * w * w : 0;
+        thin.material.opacity = t < HIT ? (0.3 + Math.random() * 0.5) * w : 0;
         // หลุมดำ: โตแบบสปริง หมุน ดูดอนุภาค แล้วยุบ + ระเบิดแสงตอนท้าย
         const life = t >= BH0 && t < BH1 + 0.25;
         const grow = rvGrow(t - BH0, 0.6), shrink = easeIn(seg(t, BH1 - 0.25, BH1 + 0.05));
