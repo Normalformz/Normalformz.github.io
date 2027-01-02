@@ -3,9 +3,9 @@
 //  - fx.html?walls=1  วาด Ice Wall ทุกอันที่ค้างอยู่ในฉาก (เปิด/ปิดโดย background)
 // ทั้งสองแบบตามตำแหน่งบนแผนที่ตลอด แม้ผู้เล่นจะเลื่อนหรือซูม
 import OBR from "@owlbear-rodeo/sdk";
-import { createStage } from "./effects.js?v=2.44.0";
-import { trackTokens } from "./tokens.js?v=2.44.0";
-import { wallsFromMeta, SOUND_CH, SOUNDS, SPELLS } from "./spells.js?v=2.44.0";
+import { createStage } from "./effects.js?v=2.45.0";
+import { trackTokens } from "./tokens.js?v=2.45.0";
+import { wallsFromMeta, SOUND_CH, SOUNDS, SPELLS } from "./spells.js?v=2.45.0";
 
 const params = new URLSearchParams(location.search);
 const wallsMode = params.get("walls") === "1";

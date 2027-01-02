@@ -38,7 +38,7 @@ export const CATEGORIES = [
   { id: "melee", name: "ระยะประชิด" },
   { id: "ranged", name: "ระยะไกล" },
   { id: "heal", name: "ฟื้นฟู" },
-  { id: "spell", name: "เวท Invoker" },
+  { id: "spell", name: "เวท Thaumaturge" },
 ];
 
 // แท็บอาวุธ (popover): เลือกอาวุธ → เลือกท่า · ท่าแต่ละท่าคือการโจมตีเดิมใน ATTACKS (ผูกด้วย weapon/act)
@@ -99,7 +99,7 @@ export const WEAPONS = [
   { id: "bite", g: "other", name: "เขี้ยว", en: "Bite", icon: "🦷", acts: [["กัด", "bite"]] },
 ];
 export const WEAPON_GROUPS = [["simple", "พื้นฐาน (ประชิด)"], ["martial", "สงคราม (ประชิด)"], ["ranged", "ระยะไกล"], ["dmg", "ปืน / ระเบิด (คู่มือ DM)"], ["other", "โล่ / ธรรมชาติ"]];
-export const MENU_TABS = [{ id: "weapon", name: "อาวุธ" }, { id: "heal", name: "ฟื้นฟู" }, { id: "spell", name: "เวท Invoker" }];
+export const MENU_TABS = [{ id: "weapon", name: "อาวุธ" }, { id: "heal", name: "ฟื้นฟู" }, { id: "spell", name: "เวท Thaumaturge" }];
 export const tabOf = (sp) => (sp.cat === "melee" || sp.cat === "ranged" ? "weapon" : sp.cat);
 
 // การโจมตี: ลากจากผู้โจมตีไปเป้า (แตะเฉยๆ = เกิดที่จุดที่แตะ) · ขนาดอิงช่อง grid × ตัวคูณ
@@ -135,16 +135,16 @@ const ATTACKS = [
 ].map((a) => ({ ...a, attack: true }));
 
 const INVOKER = [
-  { id: "coldsnap",       name: "Cold Snap",       orbs: "QQQ", radiusFt: 10 },
-  { id: "ghostwalk",      name: "Ghost Walk",      orbs: "QQW", radiusFt: 10 },
-  { id: "icewall",        name: "Ice Wall",        orbs: "QQE", radiusFt: 15, directional: true, hint: "รัศมี = ครึ่งความยาวกำแพง" },
-  { id: "emp",            name: "E.M.P.",          orbs: "WWW", radiusFt: 20, fromCaster: true, hint: "ลากจากตัวผู้ร่ายไปจุดที่จะให้ระเบิด (ลูกพลังจะออกจากผู้ร่าย) · แตะเฉย ๆ = ระเบิดตรงนั้น" },
-  { id: "tornado",        name: "Tornado",         orbs: "WWQ", radiusFt: 10, directional: true, travelFt: 50, hint: "พายุวิ่งไปข้างหน้าตามทิศตามระยะที่กรอก" },
-  { id: "alacrity",       name: "Alacrity",        orbs: "WWE", radiusFt: 5 },
-  { id: "sunstrike",      name: "Sun Strike",      orbs: "EEE", radiusFt: 10 },
-  { id: "forgespirit",    name: "Forge Spirit",    orbs: "EEQ", radiusFt: 5 },
-  { id: "chaosmeteor",    name: "Chaos Meteor",    orbs: "EEW", radiusFt: 10, directional: true, persist: true, travelFt: 50, hint: "กลิ้งไปตามทิศตามระยะทางไฟที่กรอก (ลากเพื่อเลือกทิศ) ทิ้งทางไฟลุกไว้จนกว่าจะกดลบ" },
-  { id: "deafeningblast", name: "Deafening Blast", orbs: "QWE", radiusFt: 30, directional: true, hint: "รัศมี = ความยาวคลื่นรูปกรวย" },
+  { id: "coldsnap",       name: "Frostbind",       orbs: "QQQ", radiusFt: 10 },
+  { id: "ghostwalk",      name: "Mistveil",      orbs: "QQW", radiusFt: 10 },
+  { id: "icewall",        name: "Glacier Rampart",        orbs: "QQE", radiusFt: 15, directional: true, hint: "รัศมี = ครึ่งความยาวกำแพง" },
+  { id: "emp",            name: "Mana Rupture",          orbs: "WWW", radiusFt: 20, fromCaster: true, hint: "ลากจากตัวผู้ร่ายไปจุดที่จะให้ระเบิด (ลูกพลังจะออกจากผู้ร่าย) · แตะเฉย ๆ = ระเบิดตรงนั้น" },
+  { id: "tornado",        name: "Cyclone",         orbs: "WWQ", radiusFt: 10, directional: true, travelFt: 50, hint: "พายุวิ่งไปข้างหน้าตามทิศตามระยะที่กรอก" },
+  { id: "alacrity",       name: "Blazing Haste",        orbs: "WWE", radiusFt: 5 },
+  { id: "sunstrike",      name: "Solar Lance",      orbs: "EEE", radiusFt: 10 },
+  { id: "forgespirit",    name: "Cinder Spirit",    orbs: "EEQ", radiusFt: 5 },
+  { id: "chaosmeteor",    name: "Falling Star",    orbs: "EEW", radiusFt: 10, directional: true, persist: true, travelFt: 50, hint: "กลิ้งไปตามทิศตามระยะทางไฟที่กรอก (ลากเพื่อเลือกทิศ) ทิ้งทางไฟลุกไว้จนกว่าจะกดลบ" },
+  { id: "deafeningblast", name: "Trine Burst", orbs: "QWE", radiusFt: 30, directional: true, hint: "รัศมี = ความยาวคลื่นรูปกรวย" },
 ].map((s) => ({ ...s, cat: "spell" }));
 
 export const SPELLS = [...ATTACKS, ...INVOKER];
