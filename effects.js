@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.45.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.46.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -997,48 +997,64 @@ const SPELL_FX = {
   //   ค้างอยู่: ผลึกเรืองแสงเต้นช้าๆ ประกายวิบวับบนยอด หิมะโปรย ไอเย็นไหลต่ำสองฝั่ง · ตอนลบ: แตกกระจายแล้วจมหาย
   icewall(fx) {
     const T = textures();
-    const ice = C("#bdf1ff"), white = C("#ffffff"), deep = C("#3fb3ff"), frost = C("#e3f8ff");
-    // v2.35: น้ำแข็งสมจริง — ผสม 3 แบบ: ใส / ขุ่น / ฟ้า + แกนขุ่นด้านใน + ขอบเหลี่ยมสะท้อนแสง
-    const clear = fx.track(new THREE.MeshPhysicalMaterial({ color: 0xe6fbff, emissive: 0x3a8fd0, emissiveIntensity: 0.35, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.42, flatShading: true, depthWrite: false }));
-    const cloudy = fx.track(new THREE.MeshPhysicalMaterial({ color: 0xf2fbff, emissive: 0x7ab8e0, emissiveIntensity: 0.3, roughness: 0.55, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.3, transparent: true, opacity: 0.9, flatShading: true }));
-    const blue = fx.track(new THREE.MeshPhysicalMaterial({ color: 0x8fd6ff, emissive: 0x2a78c8, emissiveIntensity: 0.45, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.72, flatShading: true }));
-    const core = fx.track(new THREE.MeshBasicMaterial({ color: 0xf4fcff, transparent: true, opacity: 0.55, depthWrite: false }));
-    const edgeM = fx.track(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-    const geo = fx.track(new THREE.CylinderGeometry(0.75, 1, 1, 6));
-    const coreGeo = fx.track(new THREE.IcosahedronGeometry(1, 0));
-    const edges = fx.track(new THREE.EdgesGeometry(geo));
-    const MATS = [clear, clear, cloudy, blue, blue], BASE = new Map([[clear, 0.42], [cloudy, 0.9], [blue, 0.72]]);
+    const ice = C("#8cc8ff"), white = C("#eaf6ff"), deep = C("#2f7dff"), frost = C("#7fb0ff");   // v2.46: โทนน้ำเงิน
+    // v2.46: ผลึกน้ำแข็งน้ำเงินเข้มแบบควอตซ์ปลายแหลม · ลายรอยร้าวเรืองแสงบนผิว (Voronoi 3D ใน shader) · ขอบเหลี่ยมฟ้าสว่าง
+    const crystalMat = (base, hi, vein) => fx.track(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: true, side: THREE.FrontSide,
+      uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 }, uBase: { value: C(base) }, uHi: { value: C(hi) }, uVein: { value: C(vein) } },
+      vertexShader: `varying vec3 vW; varying vec3 vL; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vL = position; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `
+        uniform float uOpacity, uTime; uniform vec3 uBase, uHi, uVein; varying vec3 vW; varying vec3 vL;
+        vec3 h3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+        float edgeV(vec3 p){ vec3 i = floor(p), f = fract(p); float d1 = 9., d2 = 9.;
+          for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+            vec3 g = vec3(float(x), float(y), float(z)); vec3 o = h3(i + g); float d = length(g + o - f);
+            if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+          return d2 - d1; }
+        void main(){
+          vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+          vec3 V = normalize(cameraPosition - vW);
+          float lam = .35 + .65 * clamp(dot(n, normalize(vec3(.4, .5, .8))), 0., 1.);
+          float fres = pow(1. - abs(dot(n, V)), 2.);
+          vec3 q = vL * vec3(3.2, 2.2, 3.2) + floor(vW.x * .02) * 7.31;   // สเกลตามตัวผลึก (ไม่ใช่พิกเซล) ไม่ให้ลายแตกเป็นจุด
+          float c1 = 1. - smoothstep(.0, .06, edgeV(q));                 // รอยร้าวใหญ่
+          float c2 = 1. - smoothstep(.0, .04, edgeV(q * 2.2 + 11.));       // รอยร้าวเล็ก
+          float cloud = .5 + .5 * sin(q.x * .7 + q.y * .9) * sin(q.z * .8 - q.x * .4);   // ลายหินอ่อนเข้ม-อ่อน
+          vec3 col = mix(uBase, uHi, lam * (.55 + .45 * cloud));
+          float shim = .8 + .2 * sin(uTime * 2. + vW.x * 6.);
+          col += uVein * (c1 * 1.25 + c2 * .5) * shim;
+          col += uHi * fres * .9;
+          gl_FragColor = vec4(col, uOpacity * (.88 + .12 * fres));
+        }`,
+    }));
+    const deepM = crystalMat("#050f33", "#1c4cb0", "#a9d6ff"), royalM = crystalMat("#0a2670", "#3576e0", "#dff1ff");
+    const MATS = [deepM, deepM, royalM];
+    const edgeM = fx.track(new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.6 }));
+    // ทรงผลึกควอตซ์: ปริซึมหกเหลี่ยม + ยอดแหลม (Lathe 6 ด้าน)
+    const geo = fx.track(new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.8, 0), new THREE.Vector2(1, 0.45), new THREE.Vector2(0.001, 1)], 6));
+    const edges = fx.track(new THREE.EdgesGeometry(geo, 20));
     const pick = () => MATS[(Math.random() * MATS.length) | 0];
-    const dress = (sp, m) => {   // แกนขุ่นในผลึกใส/ฟ้า + เส้นขอบเหลี่ยม
-      const mesh = sp.children[0];
-      mesh.add(new THREE.LineSegments(edges, edgeM));
-      if (m !== cloudy) {
-        const c = new THREE.Mesh(coreGeo, core);
-        c.scale.set(rand(0.3, 0.5), rand(0.2, 0.35), rand(0.3, 0.5)); c.position.y = rand(-0.25, 0.05); c.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
-        mesh.add(c);
-      }
-      return sp;
-    };
+    const dress = (sp) => { sp.children[0].add(new THREE.LineSegments(edges, edgeM)); return sp; };
     const blocks = [];
-    const N = 17;
+    const N = 21;
     const ROWS = [{ y: -0.09, h: [0.55, 0.85], w: [0.08, 0.12] }, { y: 0.0, h: [0.38, 0.6], w: [0.07, 0.1] }, { y: 0.1, h: [0.16, 0.3], w: [0.05, 0.08] }];
     for (let i = 0; i < N; i++) {
       const x = -1 + (2 * i) / (N - 1);
       for (const r of ROWS) {
-        const dir = new THREE.Vector3(rand(-0.15, 0.15), rand(-0.2, 0.2) + r.y * 1.5, 1);
+        const dir = new THREE.Vector3(rand(-0.3, 0.3) + x * 0.25, rand(-0.3, 0.3) + r.y * 3, 1);   // เอียงออกเป็นพุ่มผลึก
         const m = pick();
-        const sp = dress(spike(geo, m, x + rand(-0.04, 0.04), r.y + rand(-0.03, 0.03), dir, rand(r.w[0], r.w[1])), m);
+        const sp = dress(spike(geo, m, x + rand(-0.04, 0.04), r.y + rand(-0.03, 0.03), dir, rand(r.w[0], r.w[1]) * 0.85));
         fx.add(sp);
-        blocks.push({ s: sp, h: rand(r.h[0], r.h[1]), d: 0.25 + Math.abs(x) * 0.45 + rand(0, 0.04), x, y: r.y });
+        blocks.push({ s: sp, h: rand(r.h[0], r.h[1]) * 1.2, d: 0.25 + Math.abs(x) * 0.45 + rand(0, 0.04), x, y: r.y });
       }
     }
     // ผลึกยักษ์กลางแนว
     for (const x of [-0.78, -0.4, 0, 0.4, 0.78]) {
       const dir = new THREE.Vector3(rand(-0.08, 0.08), rand(-0.12, 0.05), 1);
-      const m = x === 0 ? clear : pick();
-      const sp = dress(spike(geo, m, x, -0.03, dir, rand(0.14, 0.18)), m);
+      const m = x === 0 ? royalM : pick();
+      const sp = dress(spike(geo, m, x, -0.03, dir, rand(0.13, 0.17)));
       fx.add(sp);
-      blocks.push({ s: sp, h: x === 0 ? 1.35 : rand(0.95, 1.15), d: 0.35 + Math.abs(x) * 0.45, x, y: -0.03, big: true });
+      blocks.push({ s: sp, h: x === 0 ? 1.5 : rand(0.95, 1.2), d: 0.35 + Math.abs(x) * 0.45, x, y: -0.03, big: true });
     }
     const tops = blocks.filter((b) => b.big || b.h > 0.5);
     const mist = fx.particles(360, { tex: T.smoke, blending: THREE.NormalBlending });
@@ -1088,8 +1104,8 @@ const SPELL_FX = {
         // ผลึกเรืองแสงเต้นช้าๆ ขณะค้าง
         const fadeOut = 1 - seg(t, E + 0.2, E + 0.9);
         const pulse = t > 1.5 ? 0.06 * Math.sin(t * 1.6) : 0;
-        for (const [m, o] of BASE) m.opacity = (o + pulse * 0.5) * fadeOut;
-        core.opacity = 0.55 * fadeOut; edgeM.opacity = (0.3 + pulse * 0.5) * fadeOut;
+        for (const m of [deepM, royalM]) { m.uniforms.uOpacity.value = fadeOut * Math.min(1, t / 0.2); m.uniforms.uTime.value = t; }
+        edgeM.opacity = (0.55 + pulse) * fadeOut;
         const lineIn = seg(t, 0, 0.5);
         glowLine.material.opacity = (0.45 + 0.12 * Math.sin(t * 2)) * lineIn * (1 - seg(t, E - 0.1, E + 0.9));
         frostFloor.material.opacity = 0.35 * seg(t, 0.2, 1.0) * fadeOut;
@@ -1108,7 +1124,7 @@ const SPELL_FX = {
           if (Math.random() < (calm ? 0.45 : 0.9)) {
             const side = Math.random() < 0.5 ? -1 : 1;
             mist.emit({ x: rand(-1.1, 1.1), y: side * rand(0.05, 0.2), z: rand(0, 0.12), vx: rand(-0.05, 0.05), vy: side * rand(0.08, 0.25), vz: rand(0.01, 0.06),
-              ttl: rand(1.4, 2.2), size: rand(0.2, 0.32), size1: 0.6, color: frost, alpha: 0.42 });
+              ttl: rand(1.4, 2.2), size: rand(0.22, 0.36), size1: 0.7, color: frost, alpha: 0.5 });
           }
           // หิมะโปรย
           if (t > 0.6 && Math.random() < (calm ? 0.5 : 0.9)) {
