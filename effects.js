@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.37.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.37.1";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -249,6 +249,58 @@ function flatMat(tex, color, opacity = 1, blending = THREE.AdditiveBlending) {
   });
 }
 // แผ่นเรียบบนพื้น (หันหน้าเข้ากล้อง)
+// ---- พอร์ตจาก RitualVFX (HLSL → GLSL): RV_Heat, RV_Grow, RV_Constellation
+// MIT License · Copyright (c) 2026 Mert Yorulmaz (Devotia 3D) · github.com/MertYorulmaz/RitualVFX (Shaders/RitualFX.ush)
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
+// (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,
+// publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+// subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or
+// substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+const rvGrow = (t, len) => { const x = Math.min(1, Math.max(0, t / len)); return x <= 0 ? 0 : 1 + 1.9 * Math.pow(x - 1, 3) + 0.9 * Math.pow(x - 1, 2); };   // โตแบบสปริง เกินนิดเดียว
+const RV_GLSL = `
+float RV_Band(float x, float e) { return smoothstep(e - .075, e + .075, x); }
+vec3 RV_Hash3(float n) { return fract(sin(vec3(n, n + 17.3, n + 41.9) * vec3(127.1, 311.7, 74.7)) * 43758.5453); }
+vec3 RV_Heat(float h, vec3 Ink, vec3 Body, vec3 Hot, float Gain) {
+  vec3 c = Ink * .6; c = mix(c, Body * .62, RV_Band(h, .13)); c = mix(c, Body * 1.15, RV_Band(h, .34));
+  c = mix(c, mix(Body, Hot, .48) * 1.7, RV_Band(h, .58)); return mix(c, Hot * (1.1 + Gain * .24), RV_Band(h, .80));
+}
+vec2 RV_Constellation(vec2 p, float Width, float Time) {
+  vec2 o = vec2(0.); vec2 i = floor(p);
+  for (int k = 0; k < 9; ++k) {
+    vec2 a = i + vec2(float(k - (k / 3) * 3) - 1., float(k / 3) - 1.);
+    vec3 h = RV_Hash3(dot(a, vec2(7.13, 57.7)) + 3.1);
+    vec2 A = a + .5 + (h.xy - .5) * .8; float d = length(p - A); float on = step(.35, h.z);
+    o.x += on * exp(-d * d / (Width * Width * (1.5 + 14. * h.z * h.z))) * (.6 + .4 * sin(Time * (1.5 + 3. * h.x) + h.y * 40.));
+    for (int q = 0; q < 2; ++q) {
+      vec2 b = a + (q == 1 ? vec2(0., 1.) : vec2(1., 0.));
+      vec3 g = RV_Hash3(dot(b, vec2(7.13, 57.7)) + 3.1);
+      if (on < .5 || g.z < .35 || fract(h.x * 13. + float(q) * .37) > .62) continue;
+      vec2 B = b + .5 + (g.xy - .5) * .8, e = B - A; float t = clamp(dot(p - A, e) / dot(e, e), 0., 1.);
+      o.y = max(o.y, exp(-length(p - A - e * t) / (Width * .55)));
+    }
+  }
+  return o;
+}`;
+// แกนวงเวท: จานแดงเข้ม + กลุ่มดาวเชื่อมเส้น (RV_Constellation) ลงสีด้วย RV_Heat
+function ritualCoreMat(fx) {
+  return fx.track(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uHeat: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: RV_GLSL + `
+      uniform float uTime, uOpacity, uHeat; varying vec2 vUv;
+      void main(){
+        vec2 q = vUv * 2. - 1.; float r = length(q);
+        float disc = smoothstep(1., .93, r);
+        vec2 c = RV_Constellation(q * 3.2 + 7.3, .09, uTime);
+        float h = .16 + .22 * (1. - r) + .55 * c.y + .9 * c.x + .35 * uHeat;
+        vec3 col = RV_Heat(h, vec3(.16, .01, .05), vec3(.62, .07, .16), vec3(1., .78, .45), 1. + uHeat * 2.);
+        float rim = smoothstep(.82, .97, r) * disc;
+        col += vec3(1., .6, .25) * rim * .6;
+        gl_FragColor = vec4(col, disc * uOpacity);
+      }`,
+  }));
+}
 // วงเวทพิธีกรรม (Sun Strike v2.37) — 4 ชั้นแยกกันหมุน: หนามแสงอาทิตย์+แถบกากบาท+เหรียญวง / วงอักษรรูน / ดาว+วงใน / แกนแดงเข้ม+เส้นสายฟ้า
 let RITUAL = null;
 function ritualTex() {
@@ -633,8 +685,8 @@ const SPELL_FX = {
     // ---- ช่วงเตือน: วงเวทพิธีกรรม (v2.37) — กางออก ชั้นหมุนสวนกัน แกนแดงมีเส้นสายฟ้าเต้น
     const RT = ritualTex(), amber = C("#ffb04a");
     const ring = (tex, col, z, blend) => { const m = fx.add(plane(tex, col, 1, 0, blend)); m.position.z = z; return m; };
-    const coreDisc = ring(RT.core, C("#ffffff"), 0.004, THREE.NormalBlending); coreDisc.scale.setScalar(0.3);
-    const veins = ring(RT.veins, C("#ffc2a0"), 0.0055); veins.scale.setScalar(0.27);
+    const coreMat = ritualCoreMat(fx);                      // แกน: shader จาก RitualVFX (กลุ่มดาว + ramp สี)
+    const coreDisc = fx.add(new THREE.Mesh(fx.track(new THREE.PlaneGeometry(2, 2)), coreMat)); coreDisc.position.z = 0.0045; coreDisc.scale.setScalar(0.3);
     const cOuter = ring(RT.outer, amber, 0.006), cRunes = ring(RT.runes, gold, 0.007), cInner = ring(RT.inner, amber, 0.008);
     const halo = ring(T.glow, orange, 0.003); halo.scale.setScalar(1.3);
     const LAYERS = [[cOuter, 0.18, 0], [cRunes, -0.45, 0.1], [cInner, 0.3, 0.2]];   // [mesh, ความเร็วหมุน, หน่วงเวลากาง]
@@ -671,15 +723,15 @@ const SPELL_FX = {
         // ---- เตือน: วงเวทกางออกทีละชั้น หมุนสวนกัน เร่งเมื่อใกล้ผ่า · ตอนผ่า: วาบขาวแล้วขยายจาง
         const after = seg(t, HIT, HIT + 0.9), flare = t >= HIT ? Math.max(0, 1 - seg(t, HIT, HIT + 0.3)) : 0;
         for (const [m, sp, d] of LAYERS) {
-          const o = easeOutBack(seg(t, d, d + 0.45));
+          const o = rvGrow(t - d, 0.5);
           m.scale.setScalar(Math.max(0.001, (0.55 + 0.45 * o) * (1 + 0.18 * easeOut(after))));
           m.rotation.z = sp * t * (1 + 1.5 * w * w);
           m.material.opacity = (Math.min(1, seg(t, d, d + 0.3)) * (0.75 + 0.25 * w + 0.08 * Math.sin(t * 23 + d * 9)) + flare * 0.6) * (1 - after);
           m.material.color.copy(amber).lerp(white, flare * 0.8 + 0.25 * w * w);
         }
         const cin = seg(t, 0.15, 0.6);
-        coreDisc.material.opacity = cin * 0.9 * (1 - after); coreDisc.scale.setScalar(0.3 * (0.5 + 0.5 * easeOut(cin)));
-        veins.material.opacity = cin * (0.45 + 0.55 * Math.abs(Math.sin(t * 7)) * (0.4 + w)) * (1 - after); veins.rotation.z = -t * 0.6;
+        coreMat.uniforms.uTime.value = t * 2; coreMat.uniforms.uHeat.value = w * w + flare;
+        coreMat.uniforms.uOpacity.value = cin * 0.95 * (1 - after); coreDisc.scale.setScalar(0.3 * (0.5 + 0.5 * rvGrow(t - 0.15, 0.45))); coreDisc.rotation.z = -t * 0.4;
         halo.material.opacity = (0.18 + 0.3 * w * w + flare * 0.5) * (1 - after);
         thin.material.opacity = t < HIT ? (0.3 + Math.random() * 0.5) * w : 0;
         if (t < HIT) {
