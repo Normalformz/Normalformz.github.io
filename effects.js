@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.43.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.44.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -684,7 +684,7 @@ const SPELL_FX = {
     const T = textures();
     const H = Math.min(10, fx.zCap);
     const gold = C("#ffc14d"), white = C("#fff8e4"), orange = C("#ff7a1a"), red = C("#ff3d0a"), rock = C("#2a1a10");
-    const BZ = 0.4, E = 2.65, END = 4.8;           // E = วินาทีระเบิด (เสียงหน่วงให้ตรง)
+    const BZ = 0.4, E = 2.65, END = 5.8;           // E = วินาทีระเบิด (เสียงหน่วงให้ตรง)
     // ---- หลุมดำ
     const core = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
     core.position.z = BZ; core.scale.setScalar(0.001);
@@ -743,6 +743,20 @@ const SPELL_FX = {
       const r = fx.add(plane(T.glow, i % 2 ? gold : white, 1, 0)); r.scale.set(len / 2, rand(0.06, 0.1), 1); r.rotation.z = a; r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.02);
       rays.push(r);
     }
+    // ---- ซูเปอร์โนวา (v2.44): แกนขาวฟ้าจ้า · เปลือกก๊าซขยาย · เส้นใยสสารพุ่งออก · เนบิวลาหลากสีค้าง
+    const cyan = C("#8fe8ff"), magenta = C("#ff5ad0"), violet = C("#9a6bff");
+    const nova = fx.add(plane(T.glow, C("#eaf8ff"), 0.01, 0)); nova.position.z = BZ + 0.05;
+    const novaHalo = fx.add(plane(T.glow, cyan, 0.01, 0)); novaHalo.position.z = BZ;
+    const shell = fx.add(fresnelSphere("#bfe6ff", 0)); fx.track(shell.material); fx.track(shell.geometry); shell.position.z = BZ;
+    const shell2 = fx.add(fresnelSphere("#ff8a3a", 0)); fx.track(shell2.material); fx.track(shell2.geometry); shell2.position.z = BZ;
+    const fil = [];
+    for (let i = 0; i < 70; i++) {
+      const a = rand(0, TAU), m = fx.add(plane(T.glow, [white, cyan, gold, orange, magenta][i % 5], 1, 0));
+      m.rotation.z = a; m.position.z = 0.03 + rand(0, 0.3); fil.push({ m, a, sp: rand(1.6, 4.2), len: rand(0.3, 0.9), w: rand(0.02, 0.05) });
+    }
+    const neb = [0, 1, 2].map((i) => { const m = fx.add(plane(T.ring, [magenta, cyan, orange][i], 0.01, 0)); m.position.z = 0.02 + i * 0.002; return m; });
+    const nebula = fx.particles(260, { tex: T.smoke });
+    const streak = fx.particles(500);
     const suck = fx.particles(700), embers = fx.particles(1200), trail = fx.particles(300);
     const debris = fx.particles(200, { blending: THREE.NormalBlending });
     const smoke = fx.particles(220, { tex: T.smoke, blending: THREE.NormalBlending });
@@ -814,7 +828,8 @@ const SPELL_FX = {
         // ---- ระเบิดครั้งใหญ่
         if (!boom && t >= E) {
           boom = true;
-          fx.flash(1, 0.6); fx.shake(0.55, 1.1);
+          fx.flash(1, 1.0); fx.shake(0.75, 1.5);
+          for (let i = 0; i < 480; i++) { const a = rand(0, TAU), sp = rand(5, 11); streak.emit({ x: 0, y: 0, z: BZ + rand(-0.1, 0.2), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-1, 3), drag: 2.2, ttl: rand(0.5, 1.2), size: rand(0.04, 0.09), size1: 0, color: Math.random() < 0.5 ? white : Math.random() < 0.5 ? cyan : gold }); }
           for (let i = 0; i < 1000; i++) {
             const a = rand(0, TAU), sp = rand(1, 7);
             embers.emit({ x: Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: BZ + rand(-0.2, 0.3), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1, 7),
@@ -826,6 +841,26 @@ const SPELL_FX = {
           }
         }
         if (t >= E) {
+          // แกนซูเปอร์โนวา: จ้าขาวฟ้า กระพริบ แล้วหรี่
+          const nv = seg(t, E, E + 1.2);
+          nova.scale.setScalar(0.6 + 3.5 * easeOut(seg(t, E, E + 0.25))); nova.material.opacity = (1 - nv) * (0.85 + 0.15 * Math.sin(t * 50));
+          novaHalo.scale.setScalar(1 + 6 * easeOut(seg(t, E, E + 0.6))); novaHalo.material.opacity = 0.8 * (1 - seg(t, E + 0.1, E + 1.4));
+          // เปลือกก๊าซสองชั้น (ฟ้าเร็ว / ส้มตาม)
+          const s1 = seg(t, E, E + 1.3), s2 = seg(t, E + 0.1, E + 1.9);
+          shell.scale.setScalar(0.2 + 3.6 * easeOut(s1)); shell.material.uniforms.uOpacity.value = 1.3 * (1 - s1);
+          shell2.scale.setScalar(0.2 + 2.8 * easeOut(s2)); shell2.material.uniforms.uOpacity.value = 1.1 * (1 - s2);
+          // เส้นใยสสารพุ่งออกรอบทิศ
+          for (const f of fil) {
+            const k = seg(t, E, E + 1.6), d = f.sp * easeOut(k) * 0.9, L = f.len * (0.4 + 1.6 * k);
+            f.m.scale.set(Math.max(0.001, L / 2), f.w, 1); f.m.position.x = Math.cos(f.a) * (d + L / 2); f.m.position.y = Math.sin(f.a) * (d + L / 2);
+            f.m.material.opacity = k > 0 ? (1 - k) * 0.9 : 0;
+          }
+          // เนบิวลาที่เหลือ: วงก๊าซหลากสีขยายช้าๆ
+          neb.forEach((m, i) => { const k = seg(t, E + 0.2 + i * 0.15, END); m.scale.setScalar(0.8 + (2.6 + i * 0.6) * easeOut(k)); m.material.opacity = 0.55 * Math.min(1, k * 6) * (1 - k); m.rotation.z = t * (i % 2 ? -0.2 : 0.15); });
+          if (t < END - 1.2 && Math.random() < 0.8) {
+            const a = rand(0, TAU), r = rand(0.6, 2.2) * (0.5 + seg(t, E, END));
+            nebula.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vx: Math.cos(a) * 0.3, vy: Math.sin(a) * 0.3, orbit: 0.15, ttl: rand(1.2, 2), size: rand(0.4, 0.7), size1: 1.1, color: [magenta, cyan, violet, orange][(Math.random() * 4) | 0], alpha: 0.28 });
+          }
           const b = seg(t, E, E + 0.55), bf = 1 - seg(t, E + 0.25, E + 1.0);
           ball.scale.setScalar(0.1 + 2.0 * easeOut(b)); ball.material.uniforms.uOpacity.value = bf;
           ballCore.scale.setScalar(0.1 + 1.3 * easeOut(seg(t, E, E + 0.35))); ballCore.material.opacity = 0.9 * (1 - seg(t, E + 0.1, E + 0.6));
