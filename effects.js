@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.40.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.41.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -738,6 +738,18 @@ const SPELL_FX = {
     const lens = fx.add(plane(T.disc, C("#000000"), 0.01, 0, THREE.NormalBlending)); lens.position.z = 0.02;   // พื้นรอบๆ มืดลง (แสงถูกกลืน)
     const lensRing = fx.add(plane(T.ring, C("#ffb46a"), 0.01, 0)); lensRing.position.z = BH_Z;
     const suck = fx.particles(500);
+    // เศษอุกกาบาตโคจรรอบหลุมดำ ค่อยๆ วนเข้า (ใกล้ยิ่งเร็ว) · ตอนยุบ ทุกก้อนถูกดูดเข้าไปหมด
+    const rockMatBH = fx.track(new THREE.MeshStandardMaterial({ color: 0x3a302a, roughness: 0.9, flatShading: true, emissive: 0x7a2200, emissiveIntensity: 0.15, transparent: true }));
+    const rockGeos = [fx.track(new THREE.DodecahedronGeometry(1, 0)), fx.track(new THREE.IcosahedronGeometry(1, 0)), fx.track(new THREE.OctahedronGeometry(1, 0))];
+    const meteors = [];
+    for (let i = 0; i < 20; i++) {
+      const m = new THREE.Mesh(rockGeos[i % 3], rockMatBH); m.visible = false; fx.root.add(m);
+      const sz = rand(0.025, 0.075);
+      meteors.push({ m, sz, a: rand(0, TAU), r: rand(0.55, 1.5), z: rand(-0.15, 0.25), d: rand(0, 0.8), dir: 1, spin: new THREE.Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), sq: rand(0.7, 1.3) });
+      m.scale.set(sz, sz * rand(0.6, 1), sz * rand(0.6, 1));
+    }
+    const trail = fx.particles(300);
+    let lastBH = 0;
     const pop = fx.particles(260);
     let popped = false;
     let hit = false;
@@ -769,6 +781,26 @@ const SPELL_FX = {
               orbit: rand(2.5, 4.5), ttl: r0 / sp * 0.9, size: rand(0.035, 0.07), size1: 0.005, color: Math.random() < 0.35 ? white : Math.random() < 0.6 ? gold : orange });
           }
         }
+        // อุกกาบาต
+        const dtb = Math.max(0, t - lastBH); lastBH = t;
+        const pull = easeIn(seg(t, BH1 - 0.7, BH1));            // ช่วงยุบ: ดูดแรงขึ้นเรื่อยๆ
+        for (const k of meteors) {
+          const on = t >= BH0 + k.d && t < BH1 + 0.05 && k.r > 0.02;
+          k.m.visible = on; if (!on) continue;
+          const appear = Math.min(1, seg(t, BH0 + k.d, BH0 + k.d + 0.35));
+          k.r -= dtb * (0.12 + 0.03 / Math.max(0.15, k.r) + pull * 4 * k.r);   // วนเข้าเป็นเกลียว
+          if (k.r < 0.1 && pull === 0) { k.r = rand(1.1, 1.5); k.a = rand(0, TAU); }  // ก้อนที่ตกลงไปก่อน → ก้อนใหม่ลอยเข้ามาแทน
+          k.a += dtb * (0.6 / Math.pow(Math.max(0.12, k.r), 1.5)) * (1 + pull * 2);
+          const zz = BH_Z + k.z * Math.min(1, k.r);
+          k.m.position.set(Math.cos(k.a) * k.r, Math.sin(k.a) * k.r * 0.9, zz);
+          k.m.rotation.x += k.spin.x * dtb; k.m.rotation.y += k.spin.y * dtb; k.m.rotation.z += k.spin.z * dtb;
+          const near = 1 - Math.min(1, k.r / 0.35);              // ใกล้ขอบหลุม: ถูกยืด หด และร้อนจนเรือง
+          const s = k.sz * appear * (1 - near * 0.85);
+          k.m.scale.set(s * (1 + near * 1.5), s * k.sq * (1 - near * 0.4), s * (1 - near * 0.4));
+          k.m.lookAt(0, 0, BH_Z); k.m.rotateX(k.spin.x * t * 0.2);
+          if (Math.random() < 0.25 + near) trail.emit({ x: k.m.position.x, y: k.m.position.y, z: zz, ttl: rand(0.2, 0.4), size: s * 0.9 + 0.01, size1: 0, color: near > 0.3 ? white : orange });
+        }
+        rockMatBH.emissiveIntensity = 0.15 + 0.9 * pull;
         if (!popped && t >= BH1) {
           popped = true; fx.flash(0.35, 0.3); fx.shake(0.12, 0.4);
           for (let i = 0; i < 200; i++) {
@@ -814,7 +846,7 @@ const SPELL_FX = {
           outer.scale.set(Math.max(0.001, rad), Math.max(0.001, rad), H);
           core.scale.set(Math.max(0.001, rad * 0.45), Math.max(0.001, rad * 0.45), H);
           corona.material.opacity = 0.45 * (1 - k);
-          outer.material.opacity = 0.95 * (1 - k * 0.5);
+          outer.material.opacity = 0.95 * (1 - k * 0.5) * (1 - seg(t, HIT + 0.9, HIT + 1.5));   // ไม่ให้เหลือเส้นบางค้าง
           core.material.opacity = 1 - seg(t, HIT + 0.9, HIT + 1.5);
           const f = seg(t, HIT, HIT + 0.6);
           flash.scale.setScalar(0.6 + 4.2 * easeOut(f));
