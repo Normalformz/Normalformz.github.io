@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.38.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.39.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -691,22 +691,34 @@ const SPELL_FX = {
     const cOuter = ring(RT.outer, amber, 0.006), cRunes = ring(RT.runes, gold, 0.007), cInner = ring(RT.inner, amber, 0.008);
     const halo = ring(T.glow, orange, 0.003); halo.scale.setScalar(1.3);
     const LAYERS = [[cOuter, 0.18, 0], [cRunes, -0.45, 0.1], [cInner, 0.3, 0.2]];   // [mesh, ความเร็วหมุน, หน่วงเวลากาง]
-    // (RitualVFX "Sevenfold Decree") วงซ้อนลอยฟ้า 4 ชั้นเหนือเป้า ค่อยๆ เลื่อนลงมารวมกับวงพื้นก่อนผ่า
-    const crimson = C("#ff4a5a");
-    const SKY = [0, 1, 2, 3].map((i) => {
-      const m = fx.add(plane(i % 2 ? RT.runes : RT.inner, i % 2 ? gold : crimson, 0.01, 0));
-      return { m, z0: Math.min(H * 0.8, 0.9 + i * 0.6), s: 0.95 - i * 0.12, sp: (i % 2 ? -1 : 1) * (0.5 + i * 0.2), d: 0.15 + i * 0.1 };
-    });
-    // (RitualVFX "Thousand Seals") วงเวทเส้นบางโคจรรอบลำแสงเป็นทรงกลม
-    const orbMat = fx.track(new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const orbGeo = fx.track(new THREE.TorusGeometry(1, 0.012, 4, 96));
-    const ORB = [];
-    for (let i = 0; i < 7; i++) {
-      const piv = new THREE.Group(); piv.position.z = rand(0.5, Math.min(H * 0.5, 2.2)); fx.root.add(piv);
-      const m = new THREE.Mesh(orbGeo, orbMat); m.rotation.set(rand(0.4, 1.4), rand(0, TAU), 0); piv.add(m);
-      ORB.push({ piv, m, r: rand(0.35, 0.7), sp: rand(-2.5, 2.5) || 1, tilt: rand(-1.5, 1.5) });
-    }
-    const orbTicks = fx.particles(240);
+    // ---- หลุมดำหลังผ่า (v2.39): ทรงกลมดำ + จานพอกพูนหมุนวน (shader) + วงแสงโฟตอน + อนุภาคถูกดูดเป็นเกลียว
+    const BH_Z = 0.35, BH0 = 1.1 + 0.3, BH1 = 3.9;   // 1.1 = HIT (ประกาศด้านล่าง)   // เกิด / ยุบ
+    const bhCore = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
+    bhCore.position.z = BH_Z; bhCore.scale.setScalar(0.001);
+    const diskMat = fx.track(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: RV_GLSL + `
+        uniform float uTime, uOpacity; varying vec2 vUv;
+        void main(){
+          vec2 q = vUv * 2. - 1.; float r = length(q), a = atan(q.y, q.x);
+          float mask = smoothstep(.3, .36, r) * smoothstep(1., .5, r);
+          float sw = a * 3. + 4.5 * log(max(r, .01)) - uTime * 4.;
+          float st = .5 + .5 * sin(sw) * (.6 + .4 * sin(sw * 2.3 + uTime));
+          float h = mask * (.12 + .5 * st * st) + mask * smoothstep(.6, .33, r) * .45;
+          vec3 col = RV_Heat(h, vec3(.2, .02, .04), vec3(.9, .3, .06), vec3(1., .9, .7), .5) * mask * .8;
+          float ph = exp(-abs(r - .33) * 55.);                       // วงแสงโฟตอน (ขอบขอบฟ้าเหตุการณ์)
+          col += vec3(1., .86, .6) * ph * 1.6;
+          gl_FragColor = vec4(col, uOpacity * clamp(max(mask, ph * 1.6), 0., 1.));   // alpha ตามลาย: ขอบสี่เหลี่ยมโปร่งใสจริง
+        }`,
+    }));
+    const disk = fx.add(new THREE.Mesh(fx.track(new THREE.PlaneGeometry(2, 2)), diskMat)); disk.position.z = BH_Z; disk.rotation.x = 0.45; disk.scale.setScalar(0.001);
+    const lens = fx.add(plane(T.disc, C("#000000"), 0.01, 0, THREE.NormalBlending)); lens.position.z = 0.02;   // พื้นรอบๆ มืดลง (แสงถูกกลืน)
+    const lensRing = fx.add(plane(T.ring, C("#ffb46a"), 0.01, 0)); lensRing.position.z = BH_Z;
+    const suck = fx.particles(500);
+    const pop = fx.particles(260);
+    let popped = false;
     // (RitualVFX: Effect.Rate) hit-stop — นาฬิกาเอฟเฟกต์เดินช้าลงชั่วครู่ตอนกระแทก
     let te = 0, lastReal = 0;
     const RATE = (x) => (x >= 1.1 && x < 1.16 ? 0.18 : x >= 1.16 && x < 1.28 ? 0.18 + 0.82 * (x - 1.16) / 0.12 : 1);
@@ -737,7 +749,7 @@ const SPELL_FX = {
     const HIT = 1.1;
     let hit = false;
     return {
-      duration: 3.75,
+      duration: BH1 + 0.9,
       update(tReal) {
         te += Math.max(0, tReal - lastReal) * RATE(te); lastReal = tReal;
         const t = te;
@@ -746,8 +758,8 @@ const SPELL_FX = {
         const after = seg(t, HIT, HIT + 0.9), flare = t >= HIT ? Math.max(0, 1 - seg(t, HIT, HIT + 0.3)) : 0;
         for (const [m, sp, d] of LAYERS) {
           const o = rvGrow(t - d, 0.5);
-          m.scale.setScalar(Math.max(0.001, (0.55 + 0.45 * o) * (1 + 0.18 * easeOut(after))));
-          m.rotation.z = sp * t * (1 + 1.5 * w * w);
+          m.scale.setScalar(Math.max(0.001, (0.55 + 0.45 * o) * (1 - 0.85 * easeIn(after))));   // ถูกดูดเข้าหลุมดำ
+          m.rotation.z = sp * t * (1 + 1.5 * w * w) + sp * 6 * after * after;
           m.material.opacity = (Math.min(1, seg(t, d, d + 0.3)) * (0.75 + 0.25 * w + 0.08 * Math.sin(t * 23 + d * 9)) + flare * 0.6) * (1 - after);
           m.material.color.copy(amber).lerp(white, flare * 0.8 + 0.25 * w * w);
         }
@@ -755,27 +767,29 @@ const SPELL_FX = {
         coreMat.uniforms.uTime.value = t * 2; coreMat.uniforms.uHeat.value = w * w + flare;
         coreMat.uniforms.uOpacity.value = cin * 0.95 * (1 - after); coreDisc.scale.setScalar(0.3 * (0.5 + 0.5 * rvGrow(t - 0.15, 0.45))); coreDisc.rotation.z = -t * 0.4;
         halo.material.opacity = (0.18 + 0.3 * w * w + flare * 0.5) * (1 - after);
-        // วงลอยฟ้า: กางทีละชั้น ลอยค้าง แล้วตกลงมารวมกับพื้นตอน 0.8–1.05
-        const drop = easeIn(seg(t, 0.8, 1.05));
-        for (const k of SKY) {
-          const o = rvGrow(t - k.d, 0.45);
-          k.m.position.z = k.z0 * (1 - drop) + 0.01;
-          k.m.scale.setScalar(Math.max(0.001, k.s * o * (1 + 0.5 * drop)));
-          k.m.rotation.z = k.sp * t * (1 + 2 * w);
-          k.m.material.opacity = Math.min(1, seg(t, k.d, k.d + 0.25)) * (0.75 + 0.25 * w) * (1 - seg(t, 1.0, HIT + 0.05));
-        }
-        // วงโคจรรอบลำแสง: เกิดตอนผ่า หมุนรอบแกน z + ส่ายเอียง แล้วหดเข้าแกนและจาง
-        const ob = seg(t, HIT, HIT + 0.25), oe = seg(t, HIT + 0.9, HIT + 1.7);
-        orbMat.opacity = t >= HIT ? 0.65 * ob * (1 - oe) : 0;
-        for (const o of ORB) {
-          const rr = Math.max(0.001, o.r * rvGrow(t - HIT, 0.35) * (1 - 0.6 * oe));
-          o.m.scale.setScalar(rr);
-          o.piv.rotation.z = o.sp * t; o.m.rotation.y += 0.02 * o.tilt;
-          if (t >= HIT && oe < 1 && Math.random() < 0.15) {
-            const a = rand(0, TAU); orbTicks.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: o.piv.position.z, vz: rand(-0.3, 0.3), ttl: rand(0.3, 0.6), size: rand(0.03, 0.06), size1: 0, color: Math.random() < 0.5 ? white : gold });
+        // หลุมดำ: โตแบบสปริง หมุน ดูดอนุภาค แล้วยุบ + ระเบิดแสงตอนท้าย
+        const life = t >= BH0 && t < BH1 + 0.25;
+        const grow = rvGrow(t - BH0, 0.6), shrink = easeIn(seg(t, BH1 - 0.25, BH1 + 0.05));
+        const R = 0.55 * grow * (1 - shrink) * (1 + 0.03 * Math.sin(t * 13));
+        bhCore.scale.setScalar(Math.max(0.001, R * 0.3));
+        disk.scale.setScalar(Math.max(0.001, R * 1.0)); disk.rotation.z = -t * 1.5;
+        diskMat.uniforms.uTime.value = t; diskMat.uniforms.uOpacity.value = life ? Math.min(1, seg(t, BH0, BH0 + 0.3)) * (1 - shrink) : 0;
+        lens.scale.setScalar(Math.max(0.01, R * 2.4)); lens.material.opacity = life ? 0.55 * grow * (1 - shrink) : 0;
+        lensRing.scale.setScalar(Math.max(0.01, R * (0.42 + 0.04 * Math.sin(t * 20)))); lensRing.material.opacity = life ? 0.5 * (1 - shrink) : 0;
+        if (life && shrink < 1) {
+          for (let i = 0; i < 6; i++) {                                 // อนุภาคไหลเข้าเป็นเกลียว
+            const a = rand(0, TAU), r0 = rand(0.9, 1.6), sp = rand(0.9, 1.6);
+            suck.emit({ x: Math.cos(a) * r0, y: Math.sin(a) * r0, z: rand(0.02, 0.6), vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, vz: (BH_Z - 0.3) * sp / r0,
+              orbit: rand(2.5, 4.5), ttl: r0 / sp * 0.9, size: rand(0.035, 0.07), size1: 0.005, color: Math.random() < 0.35 ? white : Math.random() < 0.6 ? gold : orange });
           }
         }
-        thin.material.opacity = t < HIT ? (0.3 + Math.random() * 0.5) * w : 0;
+        if (!popped && t >= BH1) {
+          popped = true; fx.flash(0.35, 0.3); fx.shake(0.12, 0.4);
+          for (let i = 0; i < 200; i++) {
+            const a = rand(0, TAU), sp = rand(1, 4);
+            pop.emit({ x: 0, y: 0, z: BH_Z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-1, 2), drag: 2, ttl: rand(0.4, 0.9), size: rand(0.04, 0.1), size1: 0, color: Math.random() < 0.5 ? white : gold });
+          }
+        }
         if (t < HIT) {
           for (let i = 0; i < 3; i++) {
             const a = rand(0, TAU), r = rand(0, 0.5) * (1 - w * 0.6);
@@ -815,7 +829,7 @@ const SPELL_FX = {
           core.scale.set(Math.max(0.001, rad * 0.45), Math.max(0.001, rad * 0.45), H);
           corona.material.opacity = 0.45 * (1 - k);
           outer.material.opacity = 0.95 * (1 - k * 0.5);
-          core.material.opacity = 1;
+          core.material.opacity = 1 - seg(t, HIT + 0.9, HIT + 1.5);
           const f = seg(t, HIT, HIT + 0.6);
           flash.scale.setScalar(0.6 + 4.2 * easeOut(f));
           flash.material.opacity = 1 - f;
