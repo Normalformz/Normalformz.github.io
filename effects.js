@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.46.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.46.1";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1016,20 +1016,20 @@ const SPELL_FX = {
           vec3 V = normalize(cameraPosition - vW);
           float lam = .35 + .65 * clamp(dot(n, normalize(vec3(.4, .5, .8))), 0., 1.);
           float fres = pow(1. - abs(dot(n, V)), 2.);
-          vec3 q = vL * vec3(3.2, 2.2, 3.2) + floor(vW.x * .02) * 7.31;   // สเกลตามตัวผลึก (ไม่ใช่พิกเซล) ไม่ให้ลายแตกเป็นจุด
-          float c1 = 1. - smoothstep(.0, .06, edgeV(q));                 // รอยร้าวใหญ่
-          float c2 = 1. - smoothstep(.0, .04, edgeV(q * 2.2 + 11.));       // รอยร้าวเล็ก
-          float cloud = .5 + .5 * sin(q.x * .7 + q.y * .9) * sin(q.z * .8 - q.x * .4);   // ลายหินอ่อนเข้ม-อ่อน
-          vec3 col = mix(uBase, uHi, lam * (.55 + .45 * cloud));
+          vec3 q = vL * vec3(1.8, 1.2, 1.8) + floor(vW.x * .02) * 7.31;   // v2.46.1: เซลล์ใหญ่ขึ้น ลายน้อยลง   // สเกลตามตัวผลึก (ไม่ใช่พิกเซล) ไม่ให้ลายแตกเป็นจุด
+          float c1 = 1. - smoothstep(.0, .035, edgeV(q));                 // รอยร้าวใหญ่
+          float c2 = 0.;       // รอยร้าวเล็ก
+          float cloud = .5 + .5 * sin(q.x * 1.6 + q.y * 2.1) * sin(q.z * 1.7 - q.x * .9 + q.y);   // ลายเมฆน้ำเงินเข้ม-อ่อนนุ่มๆ   // ลายหินอ่อนเข้ม-อ่อน
+          vec3 col = mix(uBase, uHi, clamp(lam * (.35 + .75 * cloud), 0., 1.));
           float shim = .8 + .2 * sin(uTime * 2. + vW.x * 6.);
-          col += uVein * (c1 * 1.25 + c2 * .5) * shim;
+          col += uVein * c1 * .45 * shim;
           col += uHi * fres * .9;
           gl_FragColor = vec4(col, uOpacity * (.88 + .12 * fres));
         }`,
     }));
-    const deepM = crystalMat("#050f33", "#1c4cb0", "#a9d6ff"), royalM = crystalMat("#0a2670", "#3576e0", "#dff1ff");
+    const deepM = crystalMat("#0a2466", "#4a8ae8", "#cfe6ff"), royalM = crystalMat("#10338a", "#6aa6f5", "#e6f3ff");
     const MATS = [deepM, deepM, royalM];
-    const edgeM = fx.track(new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.6 }));
+    const edgeM = fx.track(new THREE.LineBasicMaterial({ color: 0xb8e0ff, transparent: true, opacity: 0.6 }));
     // ทรงผลึกควอตซ์: ปริซึมหกเหลี่ยม + ยอดแหลม (Lathe 6 ด้าน)
     const geo = fx.track(new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.8, 0), new THREE.Vector2(1, 0.45), new THREE.Vector2(0.001, 1)], 6));
     const edges = fx.track(new THREE.EdgesGeometry(geo, 20));
@@ -1105,7 +1105,7 @@ const SPELL_FX = {
         const fadeOut = 1 - seg(t, E + 0.2, E + 0.9);
         const pulse = t > 1.5 ? 0.06 * Math.sin(t * 1.6) : 0;
         for (const m of [deepM, royalM]) { m.uniforms.uOpacity.value = fadeOut * Math.min(1, t / 0.2); m.uniforms.uTime.value = t; }
-        edgeM.opacity = (0.55 + pulse) * fadeOut;
+        edgeM.opacity = (0.4 + pulse) * fadeOut;
         const lineIn = seg(t, 0, 0.5);
         glowLine.material.opacity = (0.45 + 0.12 * Math.sin(t * 2)) * lineIn * (1 - seg(t, E - 0.1, E + 0.9));
         frostFloor.material.opacity = 0.35 * seg(t, 0.2, 1.0) * fadeOut;
