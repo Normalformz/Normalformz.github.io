@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.41.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.42.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -712,6 +712,18 @@ const SPELL_FX = {
     const debris = fx.particles(140, { blending: THREE.NormalBlending });
     const smoke = fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending });
     const HIT = 1.1;
+    // ---- ความรุนแรงเพิ่ม (v2.42): หัวลำแสงพุ่งลงจากฟ้า · สายฟ้าแตกรอบลำ · คลื่นกระแทก 3 ชั้น · รอยแยกลาวาบนพื้น · เกลียวพลังรอบลำ
+    const head = fx.add(plane(T.glow, white, 0.01, 0)); 
+    const arcs = []; for (let i = 0; i < 7; i++) { const b = new Bolt(i % 2 ? gold : white, 14); b.line.material.opacity = 0; fx.add(b.line); arcs.push(b); }
+    const waves = [0, 1, 2].map((i) => { const m = fx.add(plane(T.ring, i === 1 ? orange : white, 0.01, 0)); m.position.z = 0.025 + i * 0.002; return m; });
+    const lava = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + rand(-0.2, 0.2), len = rand(0.7, 1.4);
+      const c = fx.add(plane(T.glow, i % 2 ? orange : red, 1, 0)); c.rotation.z = a;
+      c.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.013); lava.push({ c, len, w: rand(0.03, 0.055) });
+    }
+    const helix = fx.particles(500);
+    const V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
     // ---- หลุมดำหลังผ่า (v2.39): ทรงกลมดำ + จานพอกพูนหมุนวน (shader) + วงแสงโฟตอน + อนุภาคถูกดูดเป็นเกลียว
     const BH_Z = 0.35, BH0 = HIT + 0.3, BH1 = 3.9;   // เกิด / ยุบ
     const bhCore = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
@@ -820,34 +832,51 @@ const SPELL_FX = {
               ttl: 0.7, size: 0.06, size1: 0.01, color: orange });
           }
         }
+        { const dh = seg(t, HIT - 0.08, HIT); head.position.z = H * (1 - easeIn(dh)); head.scale.setScalar(0.6 + 0.6 * dh); head.material.opacity = t >= HIT - 0.08 && t < HIT + 0.05 ? 1 : 0; }
         if (!hit && t >= HIT) {
           hit = true;
-          fx.flash(0.75, 0.45);
-          fx.shake(0.22, 0.7);
-          for (let i = 0; i < 520; i++) {
-            const a = rand(0, TAU), sp = rand(0.8, 4.5);
+          fx.flash(0.95, 0.5);
+          fx.shake(0.42, 0.9);
+          for (let i = 0; i < 800; i++) {
+            const a = rand(0, TAU), sp = rand(1, 6);
             embers.emit({ x: Math.cos(a) * 0.25, y: Math.sin(a) * 0.25, z: rand(0, 0.5),
               vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.5, 6),
               grav: -7, drag: 1.2, ttl: rand(0.8, 1.9), size: rand(0.05, 0.14), size1: 0.01,
               color: Math.random() < 0.4 ? white : Math.random() < 0.6 ? gold : orange });
           }
-          for (let i = 0; i < 70; i++) {
-            const a = rand(0, TAU), sp = rand(1, 3.2);
+          for (let i = 0; i < 120; i++) {
+            const a = rand(0, TAU), sp = rand(1.2, 4.2);
             debris.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(2, 5),
               grav: -9, drag: 0.6, ttl: rand(0.8, 1.4), size: rand(0.03, 0.06), size1: 0.03, color: rock, alpha: 1 });
           }
         }
         if (t >= HIT) {
           const k = seg(t, HIT, HIT + 1.5);
-          const punch = t - HIT < 0.12 ? 1.35 : 1;               // ช่วงแรกลำแสงใหญ่กว่าปกติ
-          const rad = (1 - easeOut(k)) * 0.95 * punch;
+          const punch = t - HIT < 0.18 ? 1.8 - 0.8 * seg(t, HIT, HIT + 0.18) : 1;               // ช่วงแรกลำแสงใหญ่กว่าปกติ
+          const rad = (1 - easeOut(k)) * 1.2 * punch;
           const flick = 1 + Math.sin(t * 60) * 0.05;
-          corona.scale.set(Math.max(0.001, rad * 1.45 * flick), Math.max(0.001, rad * 1.45 * flick), H);
+          // ลำแสงกระแทกลงแรง: ช่วง 0.06 วิแรกหัวลำพุ่งจากฟ้าถึงพื้น
+          const dn = easeIn(seg(t, HIT - 0.06, HIT + 0.0001));
+          const flick2 = 1 + Math.sin(t * 90) * 0.08 + (Math.random() - 0.5) * 0.12 * (1 - k);
+          corona.scale.set(Math.max(0.001, rad * 1.6 * flick2), Math.max(0.001, rad * 1.6 * flick2), H);
           outer.scale.set(Math.max(0.001, rad), Math.max(0.001, rad), H);
           core.scale.set(Math.max(0.001, rad * 0.45), Math.max(0.001, rad * 0.45), H);
           corona.material.opacity = 0.45 * (1 - k);
           outer.material.opacity = 0.95 * (1 - k * 0.5) * (1 - seg(t, HIT + 0.9, HIT + 1.5));   // ไม่ให้เหลือเส้นบางค้าง
           core.material.opacity = 1 - seg(t, HIT + 0.9, HIT + 1.5);
+          // สายฟ้าแตกรอบลำแสง
+          arcs.forEach((b, i) => {
+            const on = k < 0.75 && Math.random() < 0.7;
+            b.line.material.opacity = on ? (0.9 - k) : 0;
+            if (on) { const a = rand(0, TAU), z0 = rand(0, H * 0.5), rr = rad * rand(1, 1.6); V0.set(Math.cos(a) * rad * 0.5, Math.sin(a) * rad * 0.5, z0); V1.set(Math.cos(a + rand(-1, 1)) * rr * 1.6, Math.sin(a + rand(-1, 1)) * rr * 1.6, Math.max(0.02, z0 + rand(-1.2, 0.4))); b.set(V0, V1, 0.25); }
+          });
+          // คลื่นกระแทก 3 ชั้น
+          waves.forEach((m, i) => { const s = seg(t, HIT + i * 0.12, HIT + 0.7 + i * 0.25); m.scale.setScalar(0.2 + (2.6 + i * 0.9) * easeOut(s)); m.material.opacity = (1 - s) * (i === 1 ? 0.8 : 0.95) * (s > 0 ? 1 : 0); });
+          // รอยแยกลาวาเรือง
+          const lv = seg(t, HIT, HIT + 0.25);
+          for (const L of lava) { L.c.scale.set(L.len / 2 * easeOut(lv), L.w, 1); L.c.material.opacity = lv * (0.9 - 0.9 * seg(t, HIT + 0.8, 3.4)) * (0.8 + 0.2 * Math.sin(t * 20 + L.len * 9)); }
+          // เกลียวพลังพันรอบลำแสง
+          if (k < 0.8) for (let i = 0; i < 10; i++) { const a = t * 14 + i * (TAU / 10) + rand(-0.1, 0.1), rr = rad * 1.25; helix.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0, 0.3), vz: rand(3, 6), orbit: 5, ttl: rand(0.4, 0.8), size: rand(0.04, 0.08), size1: 0.01, color: i % 3 ? gold : white }); }
           const f = seg(t, HIT, HIT + 0.6);
           flash.scale.setScalar(0.6 + 4.2 * easeOut(f));
           flash.material.opacity = 1 - f;
