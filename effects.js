@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.36.1";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.37.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -249,6 +249,106 @@ function flatMat(tex, color, opacity = 1, blending = THREE.AdditiveBlending) {
   });
 }
 // แผ่นเรียบบนพื้น (หันหน้าเข้ากล้อง)
+// วงเวทพิธีกรรม (Sun Strike v2.37) — 4 ชั้นแยกกันหมุน: หนามแสงอาทิตย์+แถบกากบาท+เหรียญวง / วงอักษรรูน / ดาว+วงใน / แกนแดงเข้ม+เส้นสายฟ้า
+let RITUAL = null;
+function ritualTex() {
+  if (RITUAL) return RITUAL;
+  const S = 1024, c = S / 2, R = S / 2;
+  const glowStroke = (g, path, w) => {           // เส้นเรือง: ชั้นเบลอกว้าง + เส้นคม
+    g.save(); g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = w * 3.2; g.shadowColor = "#fff"; g.shadowBlur = w * 5; path(); g.stroke(); g.restore();
+    g.save(); g.strokeStyle = "#fff"; g.lineWidth = w; path(); g.stroke(); g.restore();
+  };
+  const circ = (g, r, w) => glowStroke(g, () => { g.beginPath(); g.arc(c, c, r, 0, TAU); }, w);
+  const outer = canvasTex(S, S, (g) => {
+    g.lineCap = "round"; g.lineJoin = "round";
+    // หนามแสงอาทิตย์รอบนอก (เปลวแหลมสลับยาวสั้น)
+    glowStroke(g, () => {
+      g.beginPath();
+      for (let i = 0; i < 72; i++) {
+        const a = (i / 72) * TAU, a2 = ((i + 0.5) / 72) * TAU, a3 = ((i + 1) / 72) * TAU;
+        const tip = R * (i % 3 === 0 ? 0.985 : i % 3 === 1 ? 0.93 : 0.9), base = R * 0.84;
+        const p = (ang, r) => [c + Math.cos(ang) * r, c + Math.sin(ang) * r];
+        const [x0, y0] = p(a, base), [x1, y1] = p(a2 + 0.02, tip), [x2, y2] = p(a3, base);
+        g.moveTo(x0, y0); g.quadraticCurveTo(...p(a2 - 0.01, base + (tip - base) * 0.55), x1, y1); g.quadraticCurveTo(...p(a2 + 0.03, base + (tip - base) * 0.4), x2, y2);
+      }
+    }, 3);
+    circ(g, R * 0.835, 5); circ(g, R * 0.8, 2.5); circ(g, R * 0.7, 2.5); circ(g, R * 0.67, 5);
+    // แถบกากบาท XXXX ระหว่างวง
+    glowStroke(g, () => {
+      g.beginPath();
+      const n = 110, r0 = R * 0.705, r1 = R * 0.795;
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU;
+        if (i % 14 >= 12) continue;          // ช่องว่างให้เหรียญวง
+        g.moveTo(c + Math.cos(a0) * r0, c + Math.sin(a0) * r0); g.lineTo(c + Math.cos(a1) * r1, c + Math.sin(a1) * r1);
+        g.moveTo(c + Math.cos(a0) * r1, c + Math.sin(a0) * r1); g.lineTo(c + Math.cos(a1) * r0, c + Math.sin(a1) * r0);
+      }
+    }, 2.2);
+    // เหรียญวงเล็ก 8 จุด (วงซ้อน + ดาวแปดแฉก)
+    for (let k = 0; k < 8; k++) {
+      const a = ((k * 14 + 13) / 110) * TAU, x = c + Math.cos(a) * R * 0.75, y = c + Math.sin(a) * R * 0.75, m = R * 0.055;
+      glowStroke(g, () => { g.beginPath(); g.arc(x, y, m, 0, TAU); g.moveTo(x + m * 0.65, y); g.arc(x, y, m * 0.65, 0, TAU); }, 2.5);
+      glowStroke(g, () => { g.beginPath(); for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU; g.moveTo(x, y); g.lineTo(x + Math.cos(b) * m * 0.62, y + Math.sin(b) * m * 0.62); } }, 1.6);
+    }
+  });
+  const runes = canvasTex(S, S, (g) => {
+    g.lineCap = "round"; g.lineJoin = "round";
+    circ(g, R * 0.63, 2.5); circ(g, R * 0.6, 1.5); circ(g, R * 0.47, 1.5); circ(g, R * 0.445, 3);
+    // อักษรรูนสุ่มแบบเส้น (คงที่ด้วย seed)
+    let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, r = R * 0.535, h = R * 0.038;
+      g.save(); g.translate(c + Math.cos(a) * r, c + Math.sin(a) * r); g.rotate(a + Math.PI / 2);
+      glowStroke(g, () => {
+        g.beginPath(); g.moveTo(0, -h); g.lineTo(0, h);
+        const k = (rnd() * 6) | 0;
+        if (k === 0) { g.moveTo(0, -h * 0.3); g.lineTo(h * 0.7, -h); g.moveTo(0, h * 0.2); g.lineTo(-h * 0.7, -h * 0.4); }
+        if (k === 1) { g.moveTo(-h * 0.7, -h * 0.6); g.lineTo(h * 0.7, -h * 0.6); g.moveTo(0, h); g.lineTo(h * 0.6, h * 0.4); }
+        if (k === 2) { g.moveTo(0, -h); g.lineTo(h * 0.7, -h * 0.3); g.lineTo(0, h * 0.3); }
+        if (k === 3) { g.moveTo(-h * 0.6, h); g.lineTo(0, 0); g.lineTo(h * 0.6, h); g.moveTo(-h * 0.5, -h * 0.5); g.lineTo(h * 0.5, -h * 0.5); }
+        if (k === 4) { g.moveTo(h * 0.7, -h); g.lineTo(-h * 0.5, 0); g.lineTo(h * 0.7, h); }
+        if (k === 5) { g.moveTo(-h * 0.6, -h * 0.2); g.lineTo(h * 0.6, h * 0.2); g.moveTo(-h * 0.6, h * 0.5); g.lineTo(h * 0.6, h * 0.9); }
+      }, 2.4);
+      g.restore();
+    }
+  });
+  const inner = canvasTex(S, S, (g) => {
+    g.lineCap = "round"; g.lineJoin = "round";
+    circ(g, R * 0.42, 3); circ(g, R * 0.29, 5); circ(g, R * 0.265, 2);
+    // ดาวแปดแฉก {8/3} + สามเหลี่ยมแหลมยาวยื่นออก
+    glowStroke(g, () => {
+      g.beginPath();
+      for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + ((i * 3) % 8) / 8 * TAU, x = c + Math.cos(a) * R * 0.42, y = c + Math.sin(a) * R * 0.42; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    }, 3);
+    glowStroke(g, () => {
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI / 2 + (i / 8) * TAU + TAU / 16, w = 0.09;
+        g.moveTo(c + Math.cos(a - w) * R * 0.3, c + Math.sin(a - w) * R * 0.3); g.lineTo(c + Math.cos(a) * R * 0.44, c + Math.sin(a) * R * 0.44); g.lineTo(c + Math.cos(a + w) * R * 0.3, c + Math.sin(a + w) * R * 0.3);
+      }
+    }, 2);
+  });
+  const core = canvasTex(512, 512, (g, s) => {      // แกนแดงเข้ม (NormalBlending) + ลายเส้นสายฟ้า/กลุ่มดาว
+    const k = s / 2;
+    const gr = g.createRadialGradient(k, k, 0, k, k, k);
+    gr.addColorStop(0, "rgba(120,20,40,0.95)"); gr.addColorStop(0.85, "rgba(70,8,24,0.95)"); gr.addColorStop(1, "rgba(40,4,14,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(k, k, k, 0, TAU); g.fill();
+  });
+  const veins = canvasTex(512, 512, (g, s) => {
+    const k = s / 2; let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    g.lineCap = "round"; g.strokeStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = 8;
+    const pts = []; for (let i = 0; i < 16; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * k * 0.8; pts.push([k + Math.cos(a) * r, k + Math.sin(a) * r]); }
+    g.lineWidth = 2;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+      if (d < k * 0.45 && rnd() < 0.6) { g.beginPath(); g.moveTo(...pts[i]); g.lineTo(...pts[j]); g.stroke(); }
+    }
+    for (const p of pts) { g.beginPath(); g.arc(p[0], p[1], 4, 0, TAU); g.fillStyle = "#fff"; g.fill(); }
+  });
+  RITUAL = { outer, runes, inner, core, veins };
+  return RITUAL;
+}
 function plane(tex, color, size = 1, opacity = 1, blending) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), flatMat(tex, color, opacity, blending));
   m.scale.setScalar(size);
@@ -530,10 +630,14 @@ const SPELL_FX = {
     const T = textures();
     const H = Math.min(10, fx.zCap);
     const gold = C("#ffc14d"), white = C("#fff8e4"), orange = C("#ff7a1a"), red = C("#ff3d0a"), rock = C("#2a1a10");
-    // ---- ช่วงเตือน
-    const marker = fx.add(plane(T.ring, gold, 1, 0));
-    const rune = fx.add(plane(T.ring, orange, 1, 0));
-    const markerFill = fx.add(plane(T.disc, orange, 1, 0));
+    // ---- ช่วงเตือน: วงเวทพิธีกรรม (v2.37) — กางออก ชั้นหมุนสวนกัน แกนแดงมีเส้นสายฟ้าเต้น
+    const RT = ritualTex(), amber = C("#ffb04a");
+    const ring = (tex, col, z, blend) => { const m = fx.add(plane(tex, col, 1, 0, blend)); m.position.z = z; return m; };
+    const coreDisc = ring(RT.core, C("#ffffff"), 0.004, THREE.NormalBlending); coreDisc.scale.setScalar(0.3);
+    const veins = ring(RT.veins, C("#ffc2a0"), 0.0055); veins.scale.setScalar(0.27);
+    const cOuter = ring(RT.outer, amber, 0.006), cRunes = ring(RT.runes, gold, 0.007), cInner = ring(RT.inner, amber, 0.008);
+    const halo = ring(T.glow, orange, 0.003); halo.scale.setScalar(1.3);
+    const LAYERS = [[cOuter, 0.18, 0], [cRunes, -0.45, 0.1], [cInner, 0.3, 0.2]];   // [mesh, ความเร็วหมุน, หน่วงเวลากาง]
     const thin = fx.add(beam(gold, 0)); thin.scale.set(0.06, 0.06, H);
     // ---- ตอนผ่าลง
     const corona = fx.add(beam(orange, 0)); corona.scale.set(0.001, 0.001, H);
@@ -564,13 +668,19 @@ const SPELL_FX = {
       duration: 3.6,
       update(t) {
         const w = seg(t, 0, HIT);
-        // ---- เตือน: วงทองหดเข้า วงรูนหมุน แสงจากฟ้าไหลลงมารวมกลางวง
-        marker.material.opacity = t < HIT ? 0.45 + 0.5 * w + Math.sin(t * 34) * 0.12 : Math.max(0, 1 - seg(t, HIT, HIT + 0.25));
-        marker.scale.setScalar(1.25 - 0.25 * w);
-        rune.rotation.z = t * 4;
-        rune.scale.setScalar(0.65 + 0.1 * Math.sin(t * 10));
-        rune.material.opacity = t < HIT ? 0.6 * w : 0;
-        markerFill.material.opacity = t < HIT ? 0.35 * w * w : 0;
+        // ---- เตือน: วงเวทกางออกทีละชั้น หมุนสวนกัน เร่งเมื่อใกล้ผ่า · ตอนผ่า: วาบขาวแล้วขยายจาง
+        const after = seg(t, HIT, HIT + 0.9), flare = t >= HIT ? Math.max(0, 1 - seg(t, HIT, HIT + 0.3)) : 0;
+        for (const [m, sp, d] of LAYERS) {
+          const o = easeOutBack(seg(t, d, d + 0.45));
+          m.scale.setScalar(Math.max(0.001, (0.55 + 0.45 * o) * (1 + 0.18 * easeOut(after))));
+          m.rotation.z = sp * t * (1 + 1.5 * w * w);
+          m.material.opacity = (Math.min(1, seg(t, d, d + 0.3)) * (0.75 + 0.25 * w + 0.08 * Math.sin(t * 23 + d * 9)) + flare * 0.6) * (1 - after);
+          m.material.color.copy(amber).lerp(white, flare * 0.8 + 0.25 * w * w);
+        }
+        const cin = seg(t, 0.15, 0.6);
+        coreDisc.material.opacity = cin * 0.9 * (1 - after); coreDisc.scale.setScalar(0.3 * (0.5 + 0.5 * easeOut(cin)));
+        veins.material.opacity = cin * (0.45 + 0.55 * Math.abs(Math.sin(t * 7)) * (0.4 + w)) * (1 - after); veins.rotation.z = -t * 0.6;
+        halo.material.opacity = (0.18 + 0.3 * w * w + flare * 0.5) * (1 - after);
         thin.material.opacity = t < HIT ? (0.3 + Math.random() * 0.5) * w : 0;
         if (t < HIT) {
           for (let i = 0; i < 3; i++) {
