@@ -4,7 +4,7 @@
 //  แล้ว stage จะย่อ/ขยายตามขนาดจริงบนจอ (pixel) ให้เอง
 // ===============================================================
 import * as THREE from "three";
-import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.42.0";
+import { WEAPON_MODELS, WEAPON_THEME } from "./weapons3d.js?v=2.43.0";
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -680,230 +680,171 @@ function elementLayer(fx, logic) {
 const SPELL_FX = {
   // ------------------------------ EEE
   sunstrike(fx) {
+    // v2.43: หลุมดำเกิดก่อน → ค่อยๆ ขยาย ลาวา/ไฟถูกดูดเข้าเพิ่มขึ้นเรื่อยๆ → หดตัวแวบ → ระเบิดครั้งใหญ่ (E)
     const T = textures();
     const H = Math.min(10, fx.zCap);
     const gold = C("#ffc14d"), white = C("#fff8e4"), orange = C("#ff7a1a"), red = C("#ff3d0a"), rock = C("#2a1a10");
-    // ---- ช่วงเตือน
-    const marker = fx.add(plane(T.ring, gold, 1, 0));
-    const rune = fx.add(plane(T.ring, orange, 1, 0));
-    const markerFill = fx.add(plane(T.disc, orange, 1, 0));
-    const thin = fx.add(beam(gold, 0)); thin.scale.set(0.06, 0.06, H);
-    // ---- ตอนผ่าลง
-    const corona = fx.add(beam(orange, 0)); corona.scale.set(0.001, 0.001, H);
-    const outer = fx.add(beam(gold, 0)); outer.scale.set(0.001, 0.001, H);
-    const core = fx.add(beam(white, 0)); core.scale.set(0.001, 0.001, H);
-    const flash = fx.add(plane(T.glow, white, 0.01, 0));
-    const shock1 = fx.add(plane(T.ring, white, 0.01, 0));
-    const shock2 = fx.add(plane(T.ring, orange, 0.01, 0));
-    const molten = fx.add(plane(T.disc, red, 1, 0));
-    const scorch = fx.add(plane(T.disc, C("#1e0b00"), 1.05, 0, THREE.NormalBlending));
-    const rays = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU + rand(-0.15, 0.15), len = rand(1.2, 2.1);
-      const r = fx.add(plane(T.glow, i % 2 ? gold : white, 1, 0));
-      r.scale.set(len / 2, rand(0.05, 0.09), 1);
-      r.rotation.z = a;
-      r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.01);
-      rays.push(r);
-    }
-    const fall = fx.particles(300);
-    const embers = fx.particles(900);
-    const pillar = fx.particles(600);
-    const debris = fx.particles(140, { blending: THREE.NormalBlending });
-    const smoke = fx.particles(160, { tex: T.smoke, blending: THREE.NormalBlending });
-    const HIT = 1.1;
-    // ---- ความรุนแรงเพิ่ม (v2.42): หัวลำแสงพุ่งลงจากฟ้า · สายฟ้าแตกรอบลำ · คลื่นกระแทก 3 ชั้น · รอยแยกลาวาบนพื้น · เกลียวพลังรอบลำ
-    const head = fx.add(plane(T.glow, white, 0.01, 0)); 
-    const arcs = []; for (let i = 0; i < 7; i++) { const b = new Bolt(i % 2 ? gold : white, 14); b.line.material.opacity = 0; fx.add(b.line); arcs.push(b); }
-    const waves = [0, 1, 2].map((i) => { const m = fx.add(plane(T.ring, i === 1 ? orange : white, 0.01, 0)); m.position.z = 0.025 + i * 0.002; return m; });
-    const lava = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU + rand(-0.2, 0.2), len = rand(0.7, 1.4);
-      const c = fx.add(plane(T.glow, i % 2 ? orange : red, 1, 0)); c.rotation.z = a;
-      c.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.013); lava.push({ c, len, w: rand(0.03, 0.055) });
-    }
-    const helix = fx.particles(500);
-    const V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
-    // ---- หลุมดำหลังผ่า (v2.39): ทรงกลมดำ + จานพอกพูนหมุนวน (shader) + วงแสงโฟตอน + อนุภาคถูกดูดเป็นเกลียว
-    const BH_Z = 0.35, BH0 = HIT + 0.3, BH1 = 3.9;   // เกิด / ยุบ
-    const bhCore = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
-    bhCore.position.z = BH_Z; bhCore.scale.setScalar(0.001);
+    const BZ = 0.4, E = 2.65, END = 4.8;           // E = วินาทีระเบิด (เสียงหน่วงให้ตรง)
+    // ---- หลุมดำ
+    const core = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 28, 20)), fx.track(new THREE.MeshBasicMaterial({ color: 0x000000 }))));
+    core.position.z = BZ; core.scale.setScalar(0.001);
     const diskMat = fx.track(new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uHeat: { value: 0 } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: RV_GLSL + `
-        uniform float uTime, uOpacity; varying vec2 vUv;
+        uniform float uTime, uOpacity, uHeat; varying vec2 vUv;
         void main(){
           vec2 q = vUv * 2. - 1.; float r = length(q), a = atan(q.y, q.x);
           float mask = smoothstep(.3, .36, r) * smoothstep(1., .5, r);
-          float sw = a * 3. + 4.5 * log(max(r, .01)) - uTime * 4.;
+          float sw = a * 3. + 4.5 * log(max(r, .01)) - uTime * (4. + 6. * uHeat);
           float st = .5 + .5 * sin(sw) * (.6 + .4 * sin(sw * 2.3 + uTime));
-          float h = mask * (.12 + .5 * st * st) + mask * smoothstep(.6, .33, r) * .45;
-          vec3 col = RV_Heat(h, vec3(.2, .02, .04), vec3(.9, .3, .06), vec3(1., .9, .7), .5) * mask * .8;
-          float ph = exp(-abs(r - .33) * 55.);                       // วงแสงโฟตอน (ขอบขอบฟ้าเหตุการณ์)
-          col += vec3(1., .86, .6) * ph * 1.6;
-          gl_FragColor = vec4(col, uOpacity * clamp(max(mask, ph * 1.6), 0., 1.));   // alpha ตามลาย: ขอบสี่เหลี่ยมโปร่งใสจริง
+          float h = mask * (.12 + .5 * st * st) + mask * smoothstep(.6, .33, r) * .45 + uHeat * .35 * mask;
+          vec3 col = RV_Heat(h, vec3(.2, .02, .04), vec3(.9, .3, .06), vec3(1., .9, .7), .5 + uHeat) * mask * .8;
+          float ph = exp(-abs(r - .33) * 55.);
+          col += vec3(1., .86, .6) * ph * (1.6 + uHeat * 2.);
+          gl_FragColor = vec4(col, uOpacity * clamp(max(mask, ph * 1.6), 0., 1.));
         }`,
     }));
-    const disk = fx.add(new THREE.Mesh(fx.track(new THREE.PlaneGeometry(2, 2)), diskMat)); disk.position.z = BH_Z; disk.rotation.x = 0.45; disk.scale.setScalar(0.001);
-    const lens = fx.add(plane(T.disc, C("#000000"), 0.01, 0, THREE.NormalBlending)); lens.position.z = 0.02;   // พื้นรอบๆ มืดลง (แสงถูกกลืน)
-    const lensRing = fx.add(plane(T.ring, C("#ffb46a"), 0.01, 0)); lensRing.position.z = BH_Z;
-    const suck = fx.particles(500);
-    // เศษอุกกาบาตโคจรรอบหลุมดำ ค่อยๆ วนเข้า (ใกล้ยิ่งเร็ว) · ตอนยุบ ทุกก้อนถูกดูดเข้าไปหมด
-    const rockMatBH = fx.track(new THREE.MeshStandardMaterial({ color: 0x3a302a, roughness: 0.9, flatShading: true, emissive: 0x7a2200, emissiveIntensity: 0.15, transparent: true }));
+    const disk = fx.add(new THREE.Mesh(fx.track(new THREE.PlaneGeometry(2, 2)), diskMat)); disk.position.z = BZ; disk.rotation.x = 0.45;
+    const dark = fx.add(plane(T.disc, C("#000000"), 0.01, 0, THREE.NormalBlending)); dark.position.z = 0.02;
+    const rim = fx.add(plane(T.ring, C("#ffb46a"), 0.01, 0)); rim.position.z = BZ;
+    const fireRing = fx.add(plane(T.glow, orange, 0.01, 0)); fireRing.position.z = 0.03;
+    // ---- ลาวาบนพื้น: บ่อหลอมกลาง + รอยแยกยาวขึ้นเรื่อยๆ
+    const molten = fx.add(plane(T.disc, red, 0.01, 0)); molten.position.z = 0.012;
+    const cracks = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + rand(-0.2, 0.2), len = rand(0.6, 1.2);
+      const c = fx.add(plane(T.glow, red, 1, 0)); c.rotation.z = a; c.position.z = 0.013;
+      cracks.push({ c, a, len, w: rand(0.018, 0.03), d: rand(0, 0.6) });
+    }
+    // ---- อุกกาบาตโคจร
+    const rockMat = fx.track(new THREE.MeshStandardMaterial({ color: 0x3a302a, roughness: 0.9, flatShading: true, emissive: 0x7a2200, emissiveIntensity: 0.15, transparent: true }));
     const rockGeos = [fx.track(new THREE.DodecahedronGeometry(1, 0)), fx.track(new THREE.IcosahedronGeometry(1, 0)), fx.track(new THREE.OctahedronGeometry(1, 0))];
     const meteors = [];
     for (let i = 0; i < 20; i++) {
-      const m = new THREE.Mesh(rockGeos[i % 3], rockMatBH); m.visible = false; fx.root.add(m);
-      const sz = rand(0.025, 0.075);
-      meteors.push({ m, sz, a: rand(0, TAU), r: rand(0.55, 1.5), z: rand(-0.15, 0.25), d: rand(0, 0.8), dir: 1, spin: new THREE.Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), sq: rand(0.7, 1.3) });
-      m.scale.set(sz, sz * rand(0.6, 1), sz * rand(0.6, 1));
+      const m = new THREE.Mesh(rockGeos[i % 3], rockMat); m.visible = false; fx.root.add(m);
+      meteors.push({ m, sz: rand(0.025, 0.075), a: rand(0, TAU), r: rand(0.7, 1.6), z: rand(-0.15, 0.3), d: rand(0.2, 1.4), sq: rand(0.6, 1), spin: [rand(-6, 6), rand(-6, 6), rand(-6, 6)] });
     }
-    const trail = fx.particles(300);
-    let lastBH = 0;
-    const pop = fx.particles(260);
-    let popped = false;
-    let hit = false;
+    const arcs = []; for (let i = 0; i < 5; i++) { const b = new Bolt(i % 2 ? gold : white, 12); b.line.material.opacity = 0; fx.add(b.line); arcs.push(b); }
+    const V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
+    // ---- ระเบิด
+    const ball = fx.add(fresnelSphere("#ffd07a", 0)); fx.track(ball.material); fx.track(ball.geometry); ball.position.z = BZ;
+    const ballCore = fx.add(new THREE.Mesh(fx.track(new THREE.SphereGeometry(1, 24, 16)), fx.track(new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))));
+    ballCore.position.z = BZ;
+    const flashP = fx.add(plane(T.glow, white, 0.01, 0)); flashP.position.z = 0.05;
+    const waves = [0, 1, 2].map((i) => { const m = fx.add(plane(T.ring, i === 1 ? orange : white, 0.01, 0)); m.position.z = 0.025 + i * 0.002; return m; });
+    const column = fx.add(beam(gold, 0)); column.scale.set(0.001, 0.001, H * 0.6);
+    const columnCore = fx.add(beam(white, 0)); columnCore.scale.set(0.001, 0.001, H * 0.6);
+    const scorch = fx.add(plane(T.disc, C("#1e0b00"), 0.01, 0, THREE.NormalBlending)); scorch.position.z = 0.011;
+    const rays = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + rand(-0.15, 0.15), len = rand(1.6, 2.8);
+      const r = fx.add(plane(T.glow, i % 2 ? gold : white, 1, 0)); r.scale.set(len / 2, rand(0.06, 0.1), 1); r.rotation.z = a; r.position.set(Math.cos(a) * len / 2, Math.sin(a) * len / 2, 0.02);
+      rays.push(r);
+    }
+    const suck = fx.particles(700), embers = fx.particles(1200), trail = fx.particles(300);
+    const debris = fx.particles(200, { blending: THREE.NormalBlending });
+    const smoke = fx.particles(220, { tex: T.smoke, blending: THREE.NormalBlending });
+    const flames = fx.particles(500, { tex: T.smoke });
+    let boom = false, last = 0;
     return {
-      duration: BH1 + 0.9,
+      duration: END,
       update(t) {
-        const w = seg(t, 0, HIT);
-        // ---- เตือน: วงทองหดเข้า วงรูนหมุน แสงจากฟ้าไหลลงมารวมกลางวง
-        marker.material.opacity = t < HIT ? 0.45 + 0.5 * w + Math.sin(t * 34) * 0.12 : Math.max(0, 1 - seg(t, HIT, HIT + 0.25));
-        marker.scale.setScalar(1.25 - 0.25 * w);
-        rune.rotation.z = t * 4;
-        rune.scale.setScalar(0.65 + 0.1 * Math.sin(t * 10));
-        rune.material.opacity = t < HIT ? 0.6 * w : 0;
-        markerFill.material.opacity = t < HIT ? 0.35 * w * w : 0;
-        thin.material.opacity = t < HIT ? (0.3 + Math.random() * 0.5) * w : 0;
-        // หลุมดำ: โตแบบสปริง หมุน ดูดอนุภาค แล้วยุบ + ระเบิดแสงตอนท้าย
-        const life = t >= BH0 && t < BH1 + 0.25;
-        const grow = rvGrow(t - BH0, 0.6), shrink = easeIn(seg(t, BH1 - 0.25, BH1 + 0.05));
-        const R = 0.55 * grow * (1 - shrink) * (1 + 0.03 * Math.sin(t * 13));
-        bhCore.scale.setScalar(Math.max(0.001, R * 0.3));
-        disk.scale.setScalar(Math.max(0.001, R * 1.0)); disk.rotation.z = -t * 1.5;
-        diskMat.uniforms.uTime.value = t; diskMat.uniforms.uOpacity.value = life ? Math.min(1, seg(t, BH0, BH0 + 0.3)) * (1 - shrink) : 0;
-        lens.scale.setScalar(Math.max(0.01, R * 2.4)); lens.material.opacity = life ? 0.55 * grow * (1 - shrink) : 0;
-        lensRing.scale.setScalar(Math.max(0.01, R * (0.42 + 0.04 * Math.sin(t * 20)))); lensRing.material.opacity = life ? 0.5 * (1 - shrink) : 0;
-        if (life && shrink < 1) {
-          for (let i = 0; i < 6; i++) {                                 // อนุภาคไหลเข้าเป็นเกลียว
-            const a = rand(0, TAU), r0 = rand(0.9, 1.6), sp = rand(0.9, 1.6);
-            suck.emit({ x: Math.cos(a) * r0, y: Math.sin(a) * r0, z: rand(0.02, 0.6), vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, vz: (BH_Z - 0.3) * sp / r0,
-              orbit: rand(2.5, 4.5), ttl: r0 / sp * 0.9, size: rand(0.035, 0.07), size1: 0.005, color: Math.random() < 0.35 ? white : Math.random() < 0.6 ? gold : orange });
+        const dt = Math.max(0, t - last); last = t;
+        const grow = easeIn(seg(t, 0.3, E - 0.2));              // 0→1 ขยายขึ้นเรื่อยๆ
+        const implode = easeIn(seg(t, E - 0.2, E));             // หดตัวแวบก่อนระเบิด
+        const alive = t < E;
+        const R = alive ? (0.18 * rvGrow(t, 0.4) + 0.62 * grow) * (1 - 0.85 * implode) * (1 + 0.04 * Math.sin(t * (10 + 30 * grow))) : 0;
+        core.scale.setScalar(Math.max(0.001, R * 0.3));
+        disk.scale.setScalar(Math.max(0.001, R)); disk.rotation.z = -t * (1.5 + 4 * grow);
+        diskMat.uniforms.uTime.value = t; diskMat.uniforms.uHeat.value = grow + implode;
+        diskMat.uniforms.uOpacity.value = alive ? Math.min(1, t / 0.25) : 0;
+        dark.scale.setScalar(Math.max(0.01, R * 2.6)); dark.material.opacity = alive ? 0.55 * Math.min(1, t / 0.3) : 0.55 * (1 - seg(t, E, E + 0.1));
+        rim.scale.setScalar(Math.max(0.01, R * (0.42 + 0.04 * Math.sin(t * 20)))); rim.material.opacity = alive ? 0.5 + 0.4 * grow : 0;
+        fireRing.scale.setScalar(Math.max(0.01, R * 2 + 0.2)); fireRing.material.opacity = alive ? 0.15 + 0.5 * grow : 0;
+        if (alive && t > 0.5) fx.shake(0.01 + 0.05 * grow, 0.1);    // พื้นสั่นแรงขึ้นเรื่อยๆ
+        // ไฟ/ลาวาไหลเข้าหลุม: อัตราเพิ่มตาม grow
+        if (alive) {
+          const n = Math.floor(3 + 14 * grow);
+          for (let i = 0; i < n; i++) {
+            const a = rand(0, TAU), r0 = rand(0.9, 1.8), sp = rand(0.9, 1.7) * (1 + grow);
+            suck.emit({ x: Math.cos(a) * r0, y: Math.sin(a) * r0, z: rand(0.02, 0.5), vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, vz: (BZ - 0.25) * sp / r0,
+              orbit: rand(2.5, 4.5), ttl: r0 / sp * 0.9, size: rand(0.035, 0.08), size1: 0.005, color: Math.random() < 0.3 ? white : Math.random() < 0.5 ? gold : orange });
           }
+          if (Math.random() < 0.3 + grow) {       // ลิ้นไฟลุกจากพื้นลาวาวนเข้าหลุม
+            const a = rand(0, TAU), r0 = rand(0.3, 1.1) * (0.5 + grow);
+            flames.emit({ x: Math.cos(a) * r0, y: Math.sin(a) * r0, z: 0.03, vx: -Math.cos(a) * 0.6, vy: -Math.sin(a) * 0.6, vz: rand(0.3, 0.8), orbit: 3,
+              ttl: rand(0.5, 0.9), size: rand(0.12, 0.2) * (0.6 + grow), size1: 0.02, color: Math.random() < 0.5 ? orange : red, alpha: 0.8 });
+          }
+        }
+        // ลาวาบนพื้น
+        const lv = seg(t, 0.4, E);
+        molten.scale.setScalar(Math.max(0.01, 0.2 + 0.7 * lv + (t >= E ? 0.3 * seg(t, E, E + 0.3) : 0)));
+        molten.material.opacity = (0.25 + 0.6 * lv) * (0.85 + 0.15 * Math.sin(t * 15)) * (1 - seg(t, E + 0.8, END - 0.3));
+        for (const k of cracks) {
+          const g = easeOut(seg(t, 0.6 + k.d, E)) * (t >= E ? 1 + 0.4 * seg(t, E, E + 0.3) : 1);
+          const L = k.len * g;
+          k.c.scale.set(Math.max(0.001, L / 2), k.w * (1 + 0.5 * grow), 1); k.c.position.set(Math.cos(k.a) * L / 2, Math.sin(k.a) * L / 2, 0.013);
+          k.c.material.opacity = Math.min(1, g * 2) * (0.7 + 0.3 * Math.sin(t * 18 + k.len * 9)) * (1 - seg(t, E + 0.8, END - 0.3));
         }
         // อุกกาบาต
-        const dtb = Math.max(0, t - lastBH); lastBH = t;
-        const pull = easeIn(seg(t, BH1 - 0.7, BH1));            // ช่วงยุบ: ดูดแรงขึ้นเรื่อยๆ
+        const pull = implode;
         for (const k of meteors) {
-          const on = t >= BH0 + k.d && t < BH1 + 0.05 && k.r > 0.02;
+          const on = t >= k.d && t < E && k.r > 0.02;
           k.m.visible = on; if (!on) continue;
-          const appear = Math.min(1, seg(t, BH0 + k.d, BH0 + k.d + 0.35));
-          k.r -= dtb * (0.12 + 0.03 / Math.max(0.15, k.r) + pull * 4 * k.r);   // วนเข้าเป็นเกลียว
-          if (k.r < 0.1 && pull === 0) { k.r = rand(1.1, 1.5); k.a = rand(0, TAU); }  // ก้อนที่ตกลงไปก่อน → ก้อนใหม่ลอยเข้ามาแทน
-          k.a += dtb * (0.6 / Math.pow(Math.max(0.12, k.r), 1.5)) * (1 + pull * 2);
-          const zz = BH_Z + k.z * Math.min(1, k.r);
+          const ap = Math.min(1, seg(t, k.d, k.d + 0.35));
+          k.r -= dt * (0.1 + 0.03 / Math.max(0.15, k.r) + 0.15 * grow + pull * 6 * k.r);
+          if (k.r < Math.max(0.1, R * 0.35) && pull === 0) { k.r = rand(1.1, 1.6); k.a = rand(0, TAU); }
+          k.a += dt * (0.6 / Math.pow(Math.max(0.12, k.r), 1.5)) * (1 + grow + pull * 2);
+          const zz = BZ + k.z * Math.min(1, k.r);
           k.m.position.set(Math.cos(k.a) * k.r, Math.sin(k.a) * k.r * 0.9, zz);
-          k.m.rotation.x += k.spin.x * dtb; k.m.rotation.y += k.spin.y * dtb; k.m.rotation.z += k.spin.z * dtb;
-          const near = 1 - Math.min(1, k.r / 0.35);              // ใกล้ขอบหลุม: ถูกยืด หด และร้อนจนเรือง
-          const s = k.sz * appear * (1 - near * 0.85);
-          k.m.scale.set(s * (1 + near * 1.5), s * k.sq * (1 - near * 0.4), s * (1 - near * 0.4));
-          k.m.lookAt(0, 0, BH_Z); k.m.rotateX(k.spin.x * t * 0.2);
-          if (Math.random() < 0.25 + near) trail.emit({ x: k.m.position.x, y: k.m.position.y, z: zz, ttl: rand(0.2, 0.4), size: s * 0.9 + 0.01, size1: 0, color: near > 0.3 ? white : orange });
+          const near = 1 - Math.min(1, k.r / Math.max(0.35, R * 0.8)), s = k.sz * ap * (1 - near * 0.85);
+          k.m.lookAt(0, 0, BZ); k.m.rotateX(k.spin[0] * t * 0.3); k.m.rotateY(k.spin[1] * t * 0.3);
+          k.m.scale.set(Math.max(0.0001, s * (1 + near * 1.5)), Math.max(0.0001, s * k.sq), Math.max(0.0001, s * (1 - near * 0.4)));
+          if (Math.random() < 0.2 + near) trail.emit({ x: k.m.position.x, y: k.m.position.y, z: zz, ttl: rand(0.2, 0.4), size: s + 0.01, size1: 0, color: near > 0.3 ? white : orange });
         }
-        rockMatBH.emissiveIntensity = 0.15 + 0.9 * pull;
-        if (!popped && t >= BH1) {
-          popped = true; fx.flash(0.35, 0.3); fx.shake(0.12, 0.4);
-          for (let i = 0; i < 200; i++) {
-            const a = rand(0, TAU), sp = rand(1, 4);
-            pop.emit({ x: 0, y: 0, z: BH_Z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(-1, 2), drag: 2, ttl: rand(0.4, 0.9), size: rand(0.04, 0.1), size1: 0, color: Math.random() < 0.5 ? white : gold });
+        rockMat.emissiveIntensity = 0.15 + 0.5 * grow + pull;
+        // สายฟ้าไม่เสถียรช่วงท้าย
+        arcs.forEach((b) => {
+          const on = alive && grow > 0.45 && Math.random() < grow * 0.8;
+          b.line.material.opacity = on ? 0.9 : 0;
+          if (on) { const a = rand(0, TAU); V0.set(Math.cos(a) * R * 0.35, Math.sin(a) * R * 0.35, BZ); V1.set(Math.cos(a + rand(-0.8, 0.8)) * R * rand(1.3, 2.2), Math.sin(a + rand(-0.8, 0.8)) * R * rand(1.3, 2.2), rand(0.02, BZ * 2)); b.set(V0, V1, 0.3); }
+        });
+        // ---- ระเบิดครั้งใหญ่
+        if (!boom && t >= E) {
+          boom = true;
+          fx.flash(1, 0.6); fx.shake(0.55, 1.1);
+          for (let i = 0; i < 1000; i++) {
+            const a = rand(0, TAU), sp = rand(1, 7);
+            embers.emit({ x: Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, z: BZ + rand(-0.2, 0.3), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1, 7),
+              grav: -7, drag: 1.1, ttl: rand(0.8, 2.0), size: rand(0.05, 0.15), size1: 0.01, color: Math.random() < 0.4 ? white : Math.random() < 0.6 ? gold : orange });
           }
-        }
-        if (t < HIT) {
-          for (let i = 0; i < 3; i++) {
-            const a = rand(0, TAU), r = rand(0, 0.5) * (1 - w * 0.6);
-            fall.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: H * rand(0.5, 1), vz: -H * 1.6,
-              ttl: 0.55, size: rand(0.05, 0.1), size1: 0.02, color: Math.random() < 0.5 ? gold : white });
-          }
-          if (Math.random() < 0.8) {
-            const a = rand(0, TAU), r = 1.2;
-            fall.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.02, vx: -Math.cos(a) * 1.4, vy: -Math.sin(a) * 1.4, vz: 0.15,
-              ttl: 0.7, size: 0.06, size1: 0.01, color: orange });
-          }
-        }
-        { const dh = seg(t, HIT - 0.08, HIT); head.position.z = H * (1 - easeIn(dh)); head.scale.setScalar(0.6 + 0.6 * dh); head.material.opacity = t >= HIT - 0.08 && t < HIT + 0.05 ? 1 : 0; }
-        if (!hit && t >= HIT) {
-          hit = true;
-          fx.flash(0.95, 0.5);
-          fx.shake(0.42, 0.9);
-          for (let i = 0; i < 800; i++) {
-            const a = rand(0, TAU), sp = rand(1, 6);
-            embers.emit({ x: Math.cos(a) * 0.25, y: Math.sin(a) * 0.25, z: rand(0, 0.5),
-              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(1.5, 6),
-              grav: -7, drag: 1.2, ttl: rand(0.8, 1.9), size: rand(0.05, 0.14), size1: 0.01,
-              color: Math.random() < 0.4 ? white : Math.random() < 0.6 ? gold : orange });
-          }
-          for (let i = 0; i < 120; i++) {
-            const a = rand(0, TAU), sp = rand(1.2, 4.2);
-            debris.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(2, 5),
-              grav: -9, drag: 0.6, ttl: rand(0.8, 1.4), size: rand(0.03, 0.06), size1: 0.03, color: rock, alpha: 1 });
+          for (let i = 0; i < 140; i++) {
+            const a = rand(0, TAU), sp = rand(1.5, 4.5);
+            debris.emit({ x: Math.cos(a) * 0.3, y: Math.sin(a) * 0.3, z: 0.15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(2, 6), grav: -9, drag: 0.6, ttl: rand(0.8, 1.5), size: rand(0.03, 0.07), size1: 0.03, color: rock, alpha: 1 });
           }
         }
-        if (t >= HIT) {
-          const k = seg(t, HIT, HIT + 1.5);
-          const punch = t - HIT < 0.18 ? 1.8 - 0.8 * seg(t, HIT, HIT + 0.18) : 1;               // ช่วงแรกลำแสงใหญ่กว่าปกติ
-          const rad = (1 - easeOut(k)) * 1.2 * punch;
-          const flick = 1 + Math.sin(t * 60) * 0.05;
-          // ลำแสงกระแทกลงแรง: ช่วง 0.06 วิแรกหัวลำพุ่งจากฟ้าถึงพื้น
-          const dn = easeIn(seg(t, HIT - 0.06, HIT + 0.0001));
-          const flick2 = 1 + Math.sin(t * 90) * 0.08 + (Math.random() - 0.5) * 0.12 * (1 - k);
-          corona.scale.set(Math.max(0.001, rad * 1.6 * flick2), Math.max(0.001, rad * 1.6 * flick2), H);
-          outer.scale.set(Math.max(0.001, rad), Math.max(0.001, rad), H);
-          core.scale.set(Math.max(0.001, rad * 0.45), Math.max(0.001, rad * 0.45), H);
-          corona.material.opacity = 0.45 * (1 - k);
-          outer.material.opacity = 0.95 * (1 - k * 0.5) * (1 - seg(t, HIT + 0.9, HIT + 1.5));   // ไม่ให้เหลือเส้นบางค้าง
-          core.material.opacity = 1 - seg(t, HIT + 0.9, HIT + 1.5);
-          // สายฟ้าแตกรอบลำแสง
-          arcs.forEach((b, i) => {
-            const on = k < 0.75 && Math.random() < 0.7;
-            b.line.material.opacity = on ? (0.9 - k) : 0;
-            if (on) { const a = rand(0, TAU), z0 = rand(0, H * 0.5), rr = rad * rand(1, 1.6); V0.set(Math.cos(a) * rad * 0.5, Math.sin(a) * rad * 0.5, z0); V1.set(Math.cos(a + rand(-1, 1)) * rr * 1.6, Math.sin(a + rand(-1, 1)) * rr * 1.6, Math.max(0.02, z0 + rand(-1.2, 0.4))); b.set(V0, V1, 0.25); }
-          });
-          // คลื่นกระแทก 3 ชั้น
-          waves.forEach((m, i) => { const s = seg(t, HIT + i * 0.12, HIT + 0.7 + i * 0.25); m.scale.setScalar(0.2 + (2.6 + i * 0.9) * easeOut(s)); m.material.opacity = (1 - s) * (i === 1 ? 0.8 : 0.95) * (s > 0 ? 1 : 0); });
-          // รอยแยกลาวาเรือง
-          const lv = seg(t, HIT, HIT + 0.25);
-          for (const L of lava) { L.c.scale.set(L.len / 2 * easeOut(lv), L.w, 1); L.c.material.opacity = lv * (0.9 - 0.9 * seg(t, HIT + 0.8, 3.4)) * (0.8 + 0.2 * Math.sin(t * 20 + L.len * 9)); }
-          // เกลียวพลังพันรอบลำแสง
-          if (k < 0.8) for (let i = 0; i < 10; i++) { const a = t * 14 + i * (TAU / 10) + rand(-0.1, 0.1), rr = rad * 1.25; helix.emit({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: rand(0, 0.3), vz: rand(3, 6), orbit: 5, ttl: rand(0.4, 0.8), size: rand(0.04, 0.08), size1: 0.01, color: i % 3 ? gold : white }); }
-          const f = seg(t, HIT, HIT + 0.6);
-          flash.scale.setScalar(0.6 + 4.2 * easeOut(f));
-          flash.material.opacity = 1 - f;
-          const s1 = seg(t, HIT, HIT + 0.45), s2 = seg(t, HIT + 0.08, HIT + 1.0);
-          shock1.scale.setScalar(0.2 + 2.3 * easeOut(s1)); shock1.material.opacity = 1 - s1;
-          shock2.scale.setScalar(0.2 + 3.0 * easeOut(s2)); shock2.material.opacity = 0.9 * (1 - s2);
-          const rk = seg(t, HIT, HIT + 0.7);
-          rays.forEach((r, i) => { r.material.opacity = (1 - rk) * (0.7 + 0.3 * Math.sin(t * 40 + i)); });
-          molten.material.opacity = 0.8 * (1 - seg(t, HIT + 0.3, 3.4)) * (0.85 + 0.15 * Math.sin(t * 15));
-          molten.scale.setScalar(0.75 + 0.15 * seg(t, HIT, HIT + 0.3));
-          scorch.material.opacity = 0.6 * seg(t, HIT, HIT + 0.2) * (1 - seg(t, 2.8, 3.6));
-          if (k < 0.9) {
-            for (let i = 0; i < 9; i++) {
-              const a = rand(0, TAU), r = rand(0, rad * 0.9);
-              pillar.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rand(0, H * 0.3), vz: rand(2, 5),
-                ttl: rand(0.4, 0.9), size: rand(0.06, 0.14), size1: 0.02, color: Math.random() < 0.5 ? white : gold });
-            }
-          }
-          if (t > HIT + 0.4 && t < 3.0 && Math.random() < 0.5) {
-            const a = rand(0, TAU), r = rand(0, 0.6);
-            smoke.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.05, vz: rand(0.3, 0.6), orbit: 0.4,
-              ttl: rand(1.2, 1.8), size: 0.25, size1: 0.7, color: C("#3a2a22"), alpha: 0.4 });
+        if (t >= E) {
+          const b = seg(t, E, E + 0.55), bf = 1 - seg(t, E + 0.25, E + 1.0);
+          ball.scale.setScalar(0.1 + 2.0 * easeOut(b)); ball.material.uniforms.uOpacity.value = bf;
+          ballCore.scale.setScalar(0.1 + 1.3 * easeOut(seg(t, E, E + 0.35))); ballCore.material.opacity = 0.9 * (1 - seg(t, E + 0.1, E + 0.6));
+          const f = seg(t, E, E + 0.7); flashP.scale.setScalar(0.8 + 5 * easeOut(f)); flashP.material.opacity = 1 - f;
+          waves.forEach((m, i) => { const s = seg(t, E + i * 0.1, E + 0.8 + i * 0.3); m.scale.setScalar(0.2 + (3 + i * 1.1) * easeOut(s)); m.material.opacity = s > 0 ? (1 - s) * 0.95 : 0; });
+          const c = seg(t, E, E + 1.1), cr = (1 - easeOut(c)) * 0.9;
+          column.scale.set(Math.max(0.001, cr), Math.max(0.001, cr), H * 0.6); column.material.opacity = 0.8 * (1 - c);
+          columnCore.scale.set(Math.max(0.001, cr * 0.45), Math.max(0.001, cr * 0.45), H * 0.6); columnCore.material.opacity = 1 - c;
+          const rk = seg(t, E, E + 0.8); rays.forEach((r, i) => { r.material.opacity = (1 - rk) * (0.7 + 0.3 * Math.sin(t * 40 + i)); });
+          scorch.scale.setScalar(1.3); scorch.material.opacity = 0.6 * seg(t, E, E + 0.2) * (1 - seg(t, END - 0.8, END));
+          if (t < END - 1 && Math.random() < 0.6) {
+            const a = rand(0, TAU), r = rand(0, 0.8);
+            smoke.emit({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0.1, vz: rand(0.4, 0.9), orbit: 0.4, ttl: rand(1.2, 1.8), size: 0.3, size1: 0.9, color: C("#3a2a22"), alpha: 0.45 });
           }
         }
       },
     };
   },
+
 
   // ------------------------------ QQQ
   coldsnap(fx) {

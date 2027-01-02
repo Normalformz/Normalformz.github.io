@@ -10,7 +10,7 @@ export const SOUND_POP = `${EXT_ID}/sound-popover`;
 // skip = ข้ามต้นไฟล์ไปกี่วินาที ให้เสียงระเบิด (วินาทีที่ 1.27 ของไฟล์) ตรงกับลำแสงกระแทกพื้น (วินาทีที่ 1.1 ของภาพ)
 // emp: ตัดต้นไฟล์ไว้แล้ว ให้เสียงระเบิดตรงกับลูกพลังแตก (วินาทีที่ 2.1 ของภาพ)
 export const SOUNDS = {
-  sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17 },
+  sunstrike: { src: "/sounds/sunstrike.mp3", vol: 0.85, skip: 0.17, delay: 1.55 },   // delay: หลุมดำก่อน ระเบิดที่ 2.65 วิ
   emp: { src: "/sounds/emp.mp3", vol: 0.85, skip: 0 },
   chaosmeteor: { src: "/sounds/chaosmeteor.mp3", vol: 0.85, skip: 0 },   // ตัดต้นไฟล์แล้ว ให้เสียงกระแทกตรงกับอุกกาบาตตกถึงพื้น (วินาทีที่ 1.15)
 };

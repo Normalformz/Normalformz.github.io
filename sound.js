@@ -1,6 +1,6 @@
 // หน้าต่างเสียงของ Attack FX: ผู้เล่นแตะ 1 ครั้งเพื่อปลดล็อกเสียง แล้วหน้าต่างนี้เล่นเสียงเวททั้งหมด (ของตัวเองและของคนอื่น)
 import OBR from "@owlbear-rodeo/sdk";
-import { SOUND_CH, SOUNDS } from "./spells.js?v=2.42.0";
+import { SOUND_CH, SOUNDS } from "./spells.js?v=2.43.0";
 
 const btn = document.getElementById("btn");
 const MUTE_KEY = "th.invoker-fx/sound-muted";
@@ -45,7 +45,7 @@ async function play(spell) {
     const buf = await load(spell);
     const src = ctx.createBufferSource(); src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = SOUNDS[spell].vol;
-    src.connect(g).connect(ctx.destination); src.start(0, Math.min(SOUNDS[spell].skip || 0, buf.duration - 0.05));
+    src.connect(g).connect(ctx.destination); src.start(ctx.currentTime + (SOUNDS[spell].delay || 0), Math.min(SOUNDS[spell].skip || 0, buf.duration - 0.05));
   } catch (e) { console.warn("เล่นเสียงไม่ได้", e); }
 }
 
